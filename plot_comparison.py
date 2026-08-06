@@ -109,6 +109,44 @@ def plot_spectrum(ax, elow, ehigh, vals, label, color, ls="-"):
     ax.stairs(vals, np.append(elow, ehigh[-1]),
               label=label, color=color, linestyle=ls, linewidth=1.5)
 
+_ENERGY_RE = re.compile(r"([\d.]+)\s*MeV")
+
+def beam_energy_gev_from_tag(tag):
+    """Extract the primary beam energy (in GeV) from a run tag such as
+    'G4_W_50cm_500MeV' or 'W50_500MeV'. Returns None if no match."""
+    m = _ENERGY_RE.search(tag)
+    return float(m.group(1)) / 1000. if m else None
+
+def draw_beam_energy_line(ax, beam_energy_gev):
+    """Mark the primary beam kinetic energy on a neutron spectrum plot --
+    useful context since the leakage spectrum is dominated by degraded
+    (post-interaction) neutrons well below this value."""
+    if beam_energy_gev is None:
+        return
+    ax.axvline(beam_energy_gev, color="dimgray", linestyle=":",
+               linewidth=1.2, zorder=1,
+               label=f"Beam energy ({beam_energy_gev*1000:.3g} MeV)")
+
+def autoscale_ratio_axis(axr, ratio):
+    """Set the ratio-panel y-limits from the actual data instead of a fixed
+    0-2 window, which silently clips real discrepancies (e.g. BdxCHad ratios
+    as low as ~0.01, or BdxElec ratios approaching 2). Switches to a log
+    scale when the ratio spans more than a decade, since a linear axis can't
+    show a 0.01-1 spread and a ~1 spread on the same panel."""
+    valid = ratio[np.isfinite(ratio) & (ratio > 0)]
+    if valid.size == 0:
+        axr.set_ylim(0, 2)
+        return
+    lo, hi = float(np.min(valid)), float(np.max(valid))
+    # Always keep 1.0 (perfect agreement) in view for reference.
+    lo, hi = min(lo, 1.0), max(hi, 1.0)
+    if hi / lo > 10:
+        axr.set_yscale("log")
+        axr.set_ylim(lo * 0.7, hi * 1.3)
+    else:
+        pad = 0.15 * max(hi - lo, 0.2)
+        axr.set_ylim(max(0, lo - pad), hi + pad)
+
 def rebin_loglog(x_target, x_src, y_src):
     """Log-log interpolate y_src(x_src) onto x_target. Returns NaN outside
     the source's range (no extrapolation) or where source values are <=0."""
@@ -164,6 +202,7 @@ def compare_one(pname, g4dir, tag, flukadir, fluka_tag, outdir, n_primaries=None
     el_g4, eh_g4, val_g4 = load_csv(g4_file)
     emid_g4 = np.sqrt(el_g4 * eh_g4)
     err_g4 = g4_bdx_stat_error(el_g4, eh_g4, val_g4, n_primaries)
+    beam_e_gev = beam_energy_gev_from_tag(tag) if pname == "BdxNeut" else None
 
     # Try to load FLUKA result (with its own per-bin error% where available)
     fl_data = None
@@ -209,9 +248,10 @@ def compare_one(pname, g4dir, tag, flukadir, fluka_tag, outdir, n_primaries=None
                           label="combined stat. error")
         axr.scatter(emid_g4, ratio, color=color, marker=".", s=10, zorder=3)
         axr.axhline(1.0, color="black", linewidth=0.8, linestyle=":")
-        axr.set_ylim(0, 2)
+        autoscale_ratio_axis(axr, ratio)
         axr.set_ylabel("G4 / FLUKA")
         axr.set_xlabel("Kinetic Energy [GeV]")
+        draw_beam_energy_line(ax, beam_e_gev)
         ax.set_ylabel(r"$d\Phi/dE$ [cm$^{-2}$ GeV$^{-1}$ primary$^{-1}$]")
         ax.set_title(f"{label} spectrum – SLAB→DSTRM boundary\nTag: {tag}")
         ax.legend()
@@ -223,6 +263,7 @@ def compare_one(pname, g4dir, tag, flukadir, fluka_tag, outdir, n_primaries=None
         plot_spectrum(ax, el_g4, eh_g4, val_g4, f"Geant4 ({tag})", color, "-")
         ax.errorbar(emid_g4, val_g4, yerr=err_g4, fmt="none",
                     ecolor=color, elinewidth=1, capsize=1.5, alpha=0.6)
+        draw_beam_energy_line(ax, beam_e_gev)
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlabel("Kinetic Energy [GeV]")
@@ -340,7 +381,7 @@ def plot_usrbin(qname, g4dir, tag, flukadir, fluka_tag, outdir):
                   linestyle="--", linewidth=1.5)
         axr.scatter(zmid_g4, ratio, color=color, marker=".", s=10, zorder=3)
         axr.axhline(1.0, color="black", linewidth=0.8, linestyle=":")
-        axr.set_ylim(0, 2)
+        autoscale_ratio_axis(axr, ratio)
         axr.set_ylabel("G4 / FLUKA")
         axr.set_xlabel("z [cm]  (slab entrance = 0)")
         ax.set_yscale("log")

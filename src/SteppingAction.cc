@@ -108,12 +108,30 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     // Polar angle w.r.t. +Z (beam direction)
     G4double theta_deg = std::acos(std::clamp(dir.z(), -1.0, 1.0)) * (180./M_PI);
 
+    // FLUKA USRBDX WHAT(1)=99 -> i3=1: fluence scoring, i.e. each crossing
+    // is weighted by 1/|cos(theta)| (theta = angle to the surface normal),
+    // the standard surface-flux estimator correction (cf. MCNP F2 tally).
+    // dir.z() is the cosine w.r.t. the SLABREG->DSTREG boundary normal
+    // (the z-plane), same quantity already used for theta_deg above.
+    // The weight diverges as theta->90 deg (grazing incidence), so it is
+    // floored at kMinCos. This value is not verified against FLUKA's
+    // internal regularization of the same divergence -- it simply caps
+    // the maximum per-crossing weight at 1000x. If a residual G4/FLUKA
+    // offset appears concentrated at large angles after this fix, retune
+    // kMinCos rather than the 1/|cosTheta| weighting itself.
+    G4double cosTheta = std::abs(dir.z());
+    constexpr G4double kMinCos = 1.e-3;   // grazing-angle floor (see note above)
+    G4double w = 1. / std::max(cosTheta, kMinCos);
+
     // ── BdxNeut ──────────────────────────────────────────────────
     if (pdef == G4Neutron::Definition()) {
         int ib = FindBin(fNeutBins, eGeV);
         if (ib >= 0) {
-            fBdxNeut[ib] += 1.;
+            fBdxNeut[ib] += w;
             // YldNeut: d²N/dEdΩ  (same energy binning as BdxNeut)
+            // NOTE: left as an unweighted count -- USRYIELD (WHAT(1)=124)
+            // uses a different WHAT(1) encoding (ie + 100*ia, kinematic-axis
+            // selection) unrelated to USRBDX's fluence/current sub-digit.
             int ia = FindBin(fAnglBins, theta_deg);
             if (ia >= 0) fYldNeut[ia][ib] += 1.;
         }
@@ -121,30 +139,30 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     // ── BdxProt ──────────────────────────────────────────────────
     else if (pdef == G4Proton::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxProt[ib] += 1.;
+        if (ib >= 0) fBdxProt[ib] += w;
     }
     // ── BdxPhot ──────────────────────────────────────────────────
     else if (pdef == G4Gamma::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxPhot[ib] += 1.;
+        if (ib >= 0) fBdxPhot[ib] += w;
     }
     // ── BdxCHad (charged hadrons: π±, K±, etc.) ─────────────────
     else if (pdef->GetPDGCharge() != 0 &&
              pdef->GetParticleType() == "baryon" &&
              pdef != G4Proton::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxCHad[ib] += 1.;
+        if (ib >= 0) fBdxCHad[ib] += w;
     }
     else if (pdef->GetPDGCharge() != 0 &&
              pdef->GetParticleType() == "meson") {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxCHad[ib] += 1.;
+        if (ib >= 0) fBdxCHad[ib] += w;
     }
     // ── BdxElec (e+/e-) ──────────────────────────────────────────
     else if (pdef == G4Electron::Definition() ||
              pdef == G4Positron::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxElec[ib] += 1.;
+        if (ib >= 0) fBdxElec[ib] += w;
     }
 }
 
