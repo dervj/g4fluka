@@ -1,0 +1,20 @@
+# Photon creator-process CATEGORY breakdown at SLABREG->DSTREG crossing
+# (diagnostic; classifies each scored photon by its IMMEDIATE
+# G4Track::GetCreatorProcess()->GetProcessName() at the point it is scored --
+# NOT full ancestry. Only photons passing the BdxPhot energy-bin cut are
+# counted, so totals here match CosThetaPhot_*.csv's total_crossings. See
+# PhotOriginDetail_*.csv for the raw per-process breakdown behind each
+# category, and SteppingAction.hh header note.)
+# category legend: Primary=no creator process (photon was itself the primary
+#   particle; expect ~0 for a p/n beam); EM=eBrem/annihil/compt/conv/phot/Rayl/...;
+#   Decay=G4Decay ("Decay", e.g. pi0->2gamma -- the bucket to watch for a
+#   sub-threshold-pi0 signature); Hadronic=inelastic/capture/nuclear processes;
+#   Other=unclassified process name (see detail file)
+# total_crossings,5.003700e+04
+# total_weightedFlux,1.110434e+05
+# category,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux
+Primary,0.000000e+00,0.000000e+00,0.000000e+00,0.000000e+00
+EM,5.979000e+03,1.194916e-01,1.270920e+04,1.144525e-01
+Decay,3.000000e+00,5.995563e-05,7.830237e+00,7.051509e-05
+Hadronic,4.405500e+04,8.804485e-01,9.832639e+04,8.854769e-01
+Other,0.000000e+00,0.000000e+00,0.000000e+00,0.000000e+00

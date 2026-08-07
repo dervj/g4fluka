@@ -18,12 +18,16 @@
 #include "G4SystemOfUnits.hh"
 #include "G4RunManager.hh"
 #include "G4Run.hh"
+#include "G4VProcess.hh"
 
 #include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <algorithm>
 #include <sstream>
+#include <set>
+#include <map>
+#include <utility>
 
 // ─── Helper: log-spaced bin edges ────────────────────────────────
 static std::vector<double> LogEdges(double emin_GeV, double emax_GeV, int nbins)
@@ -54,6 +58,8 @@ SteppingAction::SteppingAction(const DetectorConstruction* det)
     fCharBins = LogEdges(1.e-4, 0.5, 100);
     // FLUKA USRYIELD YldNeut: 18 angle bins [0,180] degrees, linear
     fAnglBins = LinEdges(0., 180., 18);
+    // Diagnostic: raw cosTheta histogram, log-spaced 1e-6 -> 1 (60 bins).
+    fCosBins = LogEdges(1.e-6, 1.0, 60);
 
     Reset();
 }
@@ -70,6 +76,13 @@ void SteppingAction::Reset()
 
     fYldNeut.assign(18, std::vector<double>(100, 0.));
     // (for yield: 18 angle bins × 100 energy bins matching BdxNeut range)
+
+    fCosPhot.assign(60, 0.);
+    fCosElec.assign(60, 0.);
+    fCosUnderflowPhot = 0.;
+    fCosUnderflowElec = 0.;
+
+    fPhotOrigin.clear();
 
     fNevents = 0;
 }
@@ -123,6 +136,17 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     constexpr G4double kMinCos = 1.e-3;   // grazing-angle floor (see note above)
     G4double w = 1. / std::max(cosTheta, kMinCos);
 
+    // Diagnostic: raw (unweighted) cosTheta histogram fill -- see header note.
+    // Clamp cosTheta==1 (unscattered, straight-through) into the last bin
+    // rather than dropping it (FindBin's upper_bound excludes the exact
+    // upper edge).
+    auto fillCosHist = [this](std::vector<double>& hist, double& underflow, double ct) {
+        double ctClamped = std::min(ct, fCosBins.back() - 1.e-12);
+        int ic = FindBin(fCosBins, ctClamped);
+        if (ic >= 0) hist[ic] += 1.;
+        else         underflow += 1.;   // ct < fCosBins.front() (~grazing to within 1e-6)
+    };
+
     // ── BdxNeut ──────────────────────────────────────────────────
     if (pdef == G4Neutron::Definition()) {
         int ib = FindBin(fNeutBins, eGeV);
@@ -144,7 +168,21 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     // ── BdxPhot ──────────────────────────────────────────────────
     else if (pdef == G4Gamma::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxPhot[ib] += w;
+        if (ib >= 0) {
+            fBdxPhot[ib] += w;
+            fillCosHist(fCosPhot, fCosUnderflowPhot, cosTheta);
+
+            // Diagnostic: creator-process origin (sub-threshold pi0
+            // investigation) -- see header note. Immediate creator process
+            // only; "<primary>" sentinel covers the (not expected, for a
+            // p/n beam) case of a photon with no creator process.
+            const G4VProcess* creator = track->GetCreatorProcess();
+            G4String procName = creator ? creator->GetProcessName()
+                                         : G4String("<primary>");
+            auto& entry = fPhotOrigin[procName];
+            entry.first  += 1.;
+            entry.second += w;
+        }
     }
     // ── BdxCHad (charged hadrons: π±, K±, etc.) ─────────────────
     else if (pdef->GetPDGCharge() != 0 &&
@@ -162,7 +200,10 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     else if (pdef == G4Electron::Definition() ||
              pdef == G4Positron::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxElec[ib] += w;
+        if (ib >= 0) {
+            fBdxElec[ib] += w;
+            fillCosHist(fCosElec, fCosUnderflowElec, cosTheta);
+        }
     }
 }
 
@@ -183,6 +224,16 @@ void SteppingAction::Save(const std::string& tag)
     WriteCSV("BdxCHad_" + tag + ".csv", fCharBins, fBdxCHad, N * area_cm2);
     WriteCSV("BdxElec_" + tag + ".csv", fCharBins, fBdxElec, N * area_cm2);
     Write2DCSV("YldNeut_" + tag + ".csv", fNeutBins, fAnglBins, fYldNeut, N);
+
+    // Diagnostic: raw crossing-angle distributions (grazing-angle excess
+    // investigation; not a FLUKA-comparable output, see SteppingAction.hh).
+    WriteCosCSV("CosThetaPhot_" + tag + ".csv", fCosBins, fCosPhot, fCosUnderflowPhot);
+    WriteCosCSV("CosThetaElec_" + tag + ".csv", fCosBins, fCosElec, fCosUnderflowElec);
+
+    // Diagnostic: photon creator-process origin breakdown (sub-threshold
+    // pi0 investigation, follow-up to the cosTheta check above; not a
+    // FLUKA-comparable output, see SteppingAction.hh).
+    WritePhotOriginCSV("PhotOrigin_" + tag + ".csv", "PhotOriginDetail_" + tag + ".csv");
 }
 
 void SteppingAction::WriteCSV(const std::string& fname,
@@ -200,6 +251,179 @@ void SteppingAction::WriteCSV(const std::string& fname,
     }
     f.close();
     G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: raw (unweighted) crossing-angle histogram, cosTheta = |dir.z()|.
+// Reports both the raw count and the fraction of crossings per bin so shapes
+// can be compared directly across energy points (and, if FLUKA ever adds an
+// analogous USRYIELD card for this species, against FLUKA's raw yield).
+void SteppingAction::WriteCosCSV(const std::string& fname,
+                                  const std::vector<double>& edges,
+                                  const std::vector<double>& counts,
+                                  double underflow) const
+{
+    double total = underflow;
+    for (double c : counts) total += c;
+
+    std::ofstream f(fname);
+    f << "# Raw unweighted cos(theta) crossing-angle histogram (diagnostic;"
+         " NOT 1/cosTheta fluence-weighted)\n";
+    f << "# cosTheta = |dir.z()| at SLABREG->DSTREG crossing\n";
+    f << "# underflow_count (cosTheta < " << edges.front() << "),"
+      << underflow << "\n";
+    f << "# underflow_fraction," << (total > 0 ? underflow/total : 0.) << "\n";
+    f << "# total_crossings," << total << "\n";
+    f << "# coslo,coshi,rawCount,fraction_of_crossings\n";
+    for (int i=0; i<(int)counts.size(); ++i) {
+        f << std::scientific << std::setprecision(6)
+          << edges[i] << "," << edges[i+1] << "," << counts[i] << ","
+          << (total > 0 ? counts[i]/total : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Photon creator-process origin classification (diagnostic; see header).
+// Buckets the *immediate* G4Track::GetCreatorProcess() name into a coarse
+// category. Deliberately conservative: anything not recognised falls into
+// "Other" rather than being silently mis-bucketed as EM or Hadronic --
+// check PhotOriginDetail_*.csv if "Other" turns out to be non-negligible.
+// ─────────────────────────────────────────────────────────────────
+std::string SteppingAction::ClassifyCreatorProcess(const G4String& procName)
+{
+    if (procName == "<primary>") return "Primary";
+    if (procName == "Decay")     return "Decay";
+
+    // Hadronic inelastic / capture / nuclear processes -- the channels
+    // through which a sub-threshold pi0 (-> Decay -> 2 gamma, caught above)
+    // or a direct nuclear/photonuclear de-excitation gamma would enter the
+    // photon population. Substring match to catch the full FTFP_BERT_HP
+    // process-name family (protonInelastic, neutronInelastic, pi+Inelastic,
+    // pi-Inelastic, kaon+-Inelastic, alphaInelastic, ionInelastic,
+    // anti_protonInelastic, nCapture, hBertiniCaptureAtRest, photonNuclear,
+    // muonNuclear, ...).
+    if (procName.find("Inelastic") != std::string::npos ||
+        procName.find("Capture")   != std::string::npos ||
+        procName.find("Nuclear")   != std::string::npos ||
+        procName == "hadElastic"        ||
+        procName == "neutronElastic"    ||
+        procName == "RadioactiveDecay"  ||
+        procName == "Radioactivation")  // residual-nucleus de-excitation/isomeric
+                                         // transition gammas from inelastic
+                                         // reactions -- nuclear, not EM (seen in
+                                         // PhotOriginDetail_*.csv at the ~0.2-1.4%
+                                         // level; previously fell through to "Other")
+        return "Hadronic";
+
+    // Known EM-cascade photon sources.
+    static const std::set<G4String> kEMProcs = {
+        "eBrem", "annihil", "eplusAnnihil", "compt", "conv", "phot", "Rayl",
+        "muBrems", "muPairProd", "hBrems", "ionBrems"
+    };
+    if (kEMProcs.count(procName)) return "EM";
+
+    return "Other";
+}
+
+// Diagnostic: photon creator-process origin breakdown (sub-threshold pi0
+// investigation, see header note). Writes two companion CSVs:
+//   fnameSummary -- category totals (Primary/EM/Decay/Hadronic/Other), the
+//                   primary deliverable, one fixed-order row per category
+//                   so it's trivial to diff/compare across energy points.
+//   fnameDetail  -- same data broken out by raw creator-process name,
+//                   sorted by weightedFlux descending, so the composition
+//                   of each category (esp. "Other") stays visible.
+void SteppingAction::WritePhotOriginCSV(const std::string& fnameSummary,
+                                         const std::string& fnameDetail) const
+{
+    struct Agg { double count = 0.; double weight = 0.; };
+    std::map<std::string, Agg> byCategory;
+    double totalCount = 0., totalWeight = 0.;
+
+    // Fixed category order so the summary CSV has a stable row order across
+    // energy points for easy diffing; ensure every category is present even
+    // if it received zero photons.
+    static const std::vector<std::string> kCatOrder =
+        { "Primary", "EM", "Decay", "Hadronic", "Other" };
+    for (const auto& cat : kCatOrder) byCategory[cat];
+
+    for (const auto& kv : fPhotOrigin) {
+        const G4String& procName = kv.first;
+        double rawCount = kv.second.first;
+        double weight   = kv.second.second;
+        totalCount  += rawCount;
+        totalWeight += weight;
+        std::string cat = ClassifyCreatorProcess(procName);
+        byCategory[cat].count  += rawCount;
+        byCategory[cat].weight += weight;
+    }
+
+    // ── Summary (category) CSV ──────────────────────────────────
+    {
+        std::ofstream f(fnameSummary);
+        f << "# Photon creator-process CATEGORY breakdown at SLABREG->DSTREG crossing\n"
+             "# (diagnostic; classifies each scored photon by its IMMEDIATE\n"
+             "# G4Track::GetCreatorProcess()->GetProcessName() at the point it is scored --\n"
+             "# NOT full ancestry. Only photons passing the BdxPhot energy-bin cut are\n"
+             "# counted, so totals here match CosThetaPhot_*.csv's total_crossings. See\n"
+             "# PhotOriginDetail_*.csv for the raw per-process breakdown behind each\n"
+             "# category, and SteppingAction.hh header note.)\n"
+             "# category legend: Primary=no creator process (photon was itself the primary\n"
+             "#   particle; expect ~0 for a p/n beam); EM=eBrem/annihil/compt/conv/phot/Rayl/...;\n"
+             "#   Decay=G4Decay (\"Decay\", e.g. pi0->2gamma -- the bucket to watch for a\n"
+             "#   sub-threshold-pi0 signature); Hadronic=inelastic/capture/nuclear processes;\n"
+             "#   Other=unclassified process name (see detail file)\n";
+        f << "# total_crossings," << std::scientific << std::setprecision(6) << totalCount << "\n";
+        f << "# total_weightedFlux," << totalWeight << "\n";
+        f << "# category,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux\n";
+        for (const auto& cat : kCatOrder) {
+            const Agg& a = byCategory[cat];
+            f << cat << ","
+              << std::scientific << std::setprecision(6)
+              << a.count << ","
+              << (totalCount  > 0 ? a.count /totalCount  : 0.) << ","
+              << a.weight << ","
+              << (totalWeight > 0 ? a.weight/totalWeight : 0.) << "\n";
+        }
+        f.close();
+        G4cout << "[SteppingAction] Wrote " << fnameSummary << G4endl;
+    }
+
+    // ── Detail (raw process name) CSV, sorted by weightedFlux desc ──
+    {
+        std::vector<std::pair<G4String, std::pair<double,double>>> rows(
+            fPhotOrigin.begin(), fPhotOrigin.end());
+        std::sort(rows.begin(), rows.end(),
+                  [](const std::pair<G4String, std::pair<double,double>>& a,
+                     const std::pair<G4String, std::pair<double,double>>& b) {
+                      return a.second.second > b.second.second;
+                  });
+
+        std::ofstream f(fnameDetail);
+        f << "# Photon creator-process RAW breakdown at SLABREG->DSTREG crossing (diagnostic;\n"
+             "# companion to PhotOrigin_*.csv -- one row per distinct\n"
+             "# G4Track::GetCreatorProcess()->GetProcessName() string actually observed,\n"
+             "# sorted by weightedFlux descending, so the composition of each category\n"
+             "# (esp. \"Other\") is visible. category column uses the same classification\n"
+             "# as PhotOrigin_*.csv.)\n";
+        f << "# total_crossings," << std::scientific << std::setprecision(6) << totalCount << "\n";
+        f << "# total_weightedFlux," << totalWeight << "\n";
+        f << "# category,processName,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux\n";
+        for (const auto& row : rows) {
+            const G4String& procName = row.first;
+            double rawCount = row.second.first;
+            double weight   = row.second.second;
+            f << ClassifyCreatorProcess(procName) << "," << procName << ","
+              << std::scientific << std::setprecision(6)
+              << rawCount << ","
+              << (totalCount  > 0 ? rawCount/totalCount  : 0.) << ","
+              << weight << ","
+              << (totalWeight > 0 ? weight/totalWeight : 0.) << "\n";
+        }
+        f.close();
+        G4cout << "[SteppingAction] Wrote " << fnameDetail << G4endl;
+    }
 }
 
 void SteppingAction::Write2DCSV(const std::string& fname,

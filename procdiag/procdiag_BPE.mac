@@ -1,0 +1,20 @@
+# procdiag_BPE.mac
+# One-off diagnostic run (photon creator-process origin investigation,
+# follow-up to cosdiag_BPE.mac's cosTheta check). Produces
+# PhotOrigin_/PhotOriginDetail_*.csv (photon count and weighted-flux broken
+# down by creator-process category at the SLAB->DSTRM boundary) alongside
+# the normal Bdx*/Edep/NeutFlux/CosTheta* outputs, at the same three
+# energies and statistics as cosdiag_BPE.mac. Not part of the official
+# condor scan.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 50 MeV
+/run/beamOn 500000
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000
