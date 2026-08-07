@@ -16,12 +16,22 @@
 // (HP = high-precision thermal neutrons; analogous to FLUKA PRECISIO + LOW-PWXS)
 #include "FTFP_BERT_HP.hh"
 #include "G4HadronicParameters.hh"
+#ifdef G4_USE_FLUKA
+// FLUKA.CERN-interface variant (neutronInelastic, optionally protonInelastic
+// replaced by PEANUT via the interface, E >= 20 MeV) -- see
+// include/PhysicsListFluka.hh for what is/isn't touched relative to
+// stock FTFP_BERT_HP.
+#include "PhysicsListFluka.hh"
+#include "FLUKAParticleTable.hh"
+#endif
 
 #include "G4RunManagerFactory.hh"
 #include "G4UImanager.hh"
 #include "G4UIExecutive.hh"
 #include "G4VisExecutive.hh"
 #include "G4SystemOfUnits.hh"
+
+#include <cstdlib>
 
 int main(int argc, char** argv)
 {
@@ -42,9 +52,38 @@ int main(int argc, char** argv)
     // Thresholds: production cut set globally below to match FLUKA
     //   PART-THRES NEUTRON 1e-14 GeV → transport down to 0 kinetic energy
     //   EMFCUT e+/e- 1 MeV, gamma 0.1 MeV  (FLUKA EMFCUT cards)
-    auto* physicsList = new FTFP_BERT_HP();
+    //
+    // FLUKA.CERN-interface hypothesis test: set G4FLUKA_PHYSLIST=interface
+    // (built with G4_USE_FLUKA=1) to swap neutronInelastic/protonInelastic
+    // for the FLUKA (PEANUT) interface instead of Bertini/FTFP, holding
+    // everything else in FTFP_BERT_HP fixed. Default (unset, or any other
+    // value) is the stock, unmodified FTFP_BERT_HP used by every other run.
+    G4VModularPhysicsList* physicsList = nullptr;
+    G4bool usingFlukaInterface = false;
+#ifdef G4_USE_FLUKA
+    if (const char* env = std::getenv("G4FLUKA_PHYSLIST")) {
+        const G4String val(env);
+        usingFlukaInterface = (val == "interface" || val == "fluka");
+    }
+#endif
+    if (usingFlukaInterface) {
+#ifdef G4_USE_FLUKA
+        physicsList = new PhysicsListFluka();
+#endif
+    } else {
+        physicsList = new FTFP_BERT_HP();
+    }
     physicsList->SetDefaultCutValue(0.1*mm);
     runMgr->SetUserInitialization(physicsList);
+#ifdef G4_USE_FLUKA
+    if (usingFlukaInterface) {
+        // FLUKA <-> G4 particle-conversion tables; must be initialized
+        // once, after SetUserInitialization(physicsList), before the run
+        // starts (mirrors ProcessLevel/CrossSection/HadronNucleusXS.cc,
+        // the interface's own reference main()).
+        fluka_particle_table::initialize();
+    }
+#endif
 
     // ── User actions ─────────────────────────────────────────────
     auto* primaryGen = new PrimaryGeneratorAction();

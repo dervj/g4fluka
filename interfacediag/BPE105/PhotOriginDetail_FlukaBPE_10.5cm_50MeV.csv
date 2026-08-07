@@ -1,0 +1,19 @@
+# Photon creator-process RAW breakdown at SLABREG->DSTREG crossing (diagnostic;
+# companion to PhotOrigin_*.csv -- one row per distinct
+# G4Track::GetCreatorProcess()->GetProcessName() string actually observed,
+# sorted by weightedFlux descending, so the composition of each category
+# (esp. "Other") is visible. category column uses the same classification
+# as PhotOrigin_*.csv.)
+# total_crossings,3.259600e+04
+# total_weightedFlux,7.228090e+04
+# category,processName,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux
+Hadronic,neutronInelastic,2.834100e+04,8.694625e-01,6.341880e+04,8.773935e-01
+EM,annihil,3.391000e+03,1.040312e-01,6.939827e+03,9.601190e-02
+Hadronic,nCapture,3.670000e+02,1.125905e-02,7.999665e+02,1.106747e-02
+Hadronic,protonInelastic,1.810000e+02,5.552829e-03,4.239996e+02,5.865998e-03
+EM,eBrem,1.460000e+02,4.479077e-03,3.027660e+02,4.188741e-03
+Hadronic,Radioactivation,1.280000e+02,3.926862e-03,2.913456e+02,4.030741e-03
+Hadronic,dInelastic,3.000000e+01,9.203583e-04,8.349970e+01,1.155211e-03
+Hadronic,tInelastic,8.000000e+00,2.454289e-04,1.459428e+01,2.019106e-04
+Hadronic,ionInelastic,2.000000e+00,6.135722e-05,3.236042e+00,4.477036e-05
+Hadronic,alphaInelastic,2.000000e+00,6.135722e-05,2.870521e+00,3.971340e-05

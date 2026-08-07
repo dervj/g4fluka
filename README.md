@@ -101,6 +101,59 @@ with neutron cross-section tables:
 
 ---
 
+## FLUKA.CERN-interface physics list variant (`PhysicsListFluka`)
+
+For the neutronInelastic-origin-gamma hypothesis test (see
+`interfacediag/`), `include/PhysicsListFluka.hh` / `src/PhysicsListFluka.cc`
+define a physics list identical to `FTFP_BERT_HP` in every respect (EM
+`option4`, hadron elastic, decay, ion/stopping physics, HP neutron transport
+below 20 MeV, production cuts) except that `neutronInelastic` and
+`protonInelastic` are torn down after `FTFP_BERT_HP::ConstructProcess()`
+builds them and rebuilt using the [FLUKA.CERN
+interface](https://cern.ch/geant4/examples/extended/hadronic/FlukaCern)
+(PEANUT) for E ≥ 20 MeV — the interface's floor; below that, and for every
+other hadron species, physics is untouched stock `FTFP_BERT_HP`.
+
+This is opt-in and requires a separate build:
+
+```bash
+# One-time: build the interface itself against a local FLUKA >= 4-3.2
+# install (source, not just binaries — needs FLUKA fortran objects to link
+# against). See FlukaInterface/README.md for the full dependency list.
+cd /scratch/jdervan/flukastudy/FlukaInterface
+source /path/to/geant4/bin/geant4.sh
+export PATH=/path/to/fluka/bin:$PATH   # `which fluka` must resolve
+make interface && make env             # writes env_FLUKA_G4_interface.sh
+
+# Build g4fluka against it
+cd /scratch/jdervan/flukastudy/g4fluka
+mkdir -p build_fluka && cd build_fluka
+source /path/to/geant4/bin/geant4.sh
+source /scratch/jdervan/flukastudy/FlukaInterface/env_FLUKA_G4_interface.sh
+cmake .. -DGeant4_DIR=/path/to/geant4/lib64/cmake/Geant4 -DG4_USE_FLUKA=1
+make -j$(nproc)
+
+# Run with the interface physics list (same env sourced as above):
+export G4FLUKA_PHYSLIST=interface
+./g4fluka ../interfacediag/interfacediag_BPE.mac
+```
+
+Leaving `G4FLUKA_PHYSLIST` unset (or any value other than `interface`/
+`fluka`) uses stock `FTFP_BERT_HP`, so the same `build_fluka/g4fluka`
+binary can reproduce ordinary native runs too. The default `build/`
+(without `-DG4_USE_FLUKA=1`) has no FLUKA dependency at all — `#ifdef
+G4_USE_FLUKA` guards keep `PhysicsListFluka.cc` an empty translation unit
+there.
+
+**Caveat when interpreting results**: cascade/secondary neutrons that drop
+below 20 MeV mid-shower fall back to native G4 HP physics even inside this
+"interface" physics list — expected (the interface doesn't cover that
+range), not a bug, but it means lower-energy runs (where less of the
+cascade stays above 20 MeV) are a less "pure" test of the interface than
+higher-energy ones.
+
+---
+
 ## Output files (per run tag)
 
 | File                        | Content                                     | FLUKA analogue |

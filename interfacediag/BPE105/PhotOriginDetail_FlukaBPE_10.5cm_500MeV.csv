@@ -1,0 +1,25 @@
+# Photon creator-process RAW breakdown at SLABREG->DSTREG crossing (diagnostic;
+# companion to PhotOrigin_*.csv -- one row per distinct
+# G4Track::GetCreatorProcess()->GetProcessName() string actually observed,
+# sorted by weightedFlux descending, so the composition of each category
+# (esp. "Other") is visible. category column uses the same classification
+# as PhotOrigin_*.csv.)
+# total_crossings,2.659600e+04
+# total_weightedFlux,6.141869e+04
+# category,processName,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux
+Hadronic,neutronInelastic,1.162000e+04,4.369078e-01,2.517157e+04,4.098357e-01
+EM,annihil,6.259000e+03,2.353361e-01,1.348542e+04,2.195654e-01
+Decay,Decay,5.165000e+03,1.942021e-01,1.278812e+04,2.082122e-01
+EM,eBrem,2.310000e+03,8.685517e-02,7.225477e+03,1.176430e-01
+Hadronic,protonInelastic,3.130000e+02,1.176869e-02,7.076921e+02,1.152242e-02
+Hadronic,pi-Inelastic,3.140000e+02,1.180629e-02,7.038004e+02,1.145906e-02
+Hadronic,Radioactivation,2.860000e+02,1.075350e-02,5.707478e+02,9.292737e-03
+Hadronic,nCapture,1.440000e+02,5.414348e-03,3.595606e+02,5.854254e-03
+Hadronic,dInelastic,9.600000e+01,3.609565e-03,2.296516e+02,3.739116e-03
+Hadronic,pi+Inelastic,3.300000e+01,1.240788e-03,6.596757e+01,1.074063e-03
+Hadronic,hBertiniCaptureAtRest,2.500000e+01,9.399910e-04,5.068783e+01,8.252835e-04
+Hadronic,tInelastic,1.900000e+01,7.143931e-04,3.161855e+01,5.148034e-04
+Hadronic,muMinusCaptureAtRest,5.000000e+00,1.879982e-04,1.696713e+01,2.762535e-04
+Hadronic,alphaInelastic,5.000000e+00,1.879982e-04,8.920358e+00,1.452385e-04
+Hadronic,ionInelastic,1.000000e+00,3.759964e-05,1.361792e+00,2.217228e-05
+Hadronic,photonNuclear,1.000000e+00,3.759964e-05,1.125623e+00,1.832704e-05
