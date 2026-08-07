@@ -1,0 +1,18 @@
+# cosdiag_BPE.mac
+# One-off diagnostic run (grazing-angle photon/electron excess investigation).
+# Produces CosThetaPhot_/CosThetaElec_*.csv (raw unweighted |dir.z()|
+# histograms at the SLAB->DSTRM boundary) alongside the normal Bdx*/Edep/
+# NeutFlux outputs, at the three energies where the post-fix G4/FLUKA photon
+# and electron ratio is largest. Not part of the official condor scan.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 50 MeV
+/run/beamOn 500000
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000
