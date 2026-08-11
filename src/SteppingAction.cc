@@ -19,6 +19,7 @@
 #include "G4RunManager.hh"
 #include "G4Run.hh"
 #include "G4VProcess.hh"
+#include "G4VUserTrackInformation.hh"
 
 #include <cmath>
 #include <fstream>
@@ -28,6 +29,23 @@
 #include <set>
 #include <map>
 #include <utility>
+
+// ─── Sub-20 MeV cascade fraction diagnostic: G4VUserTrackInformation
+// attached to a neutronInelastic-created gamma secondary at creation time,
+// carrying the parent neutron's kinetic energy at that collision. Owned
+// and deleted by the G4 kernel when the track it's attached to is deleted
+// (standard G4VUserTrackInformation lifetime) -- see SteppingAction.hh
+// header note for why this is needed instead of a simpler trackID-keyed
+// map (secondary track IDs aren't assigned yet at creation time).
+namespace {
+class NeutronKEInfo : public G4VUserTrackInformation {
+public:
+    explicit NeutronKEInfo(G4double neutronKE) : fNeutronKE(neutronKE) {}
+    G4double GetNeutronKE() const { return fNeutronKE; }
+private:
+    G4double fNeutronKE;
+};
+}
 
 // ─── Helper: log-spaced bin edges ────────────────────────────────
 static std::vector<double> LogEdges(double emin_GeV, double emax_GeV, int nbins)
@@ -84,6 +102,8 @@ void SteppingAction::Reset()
 
     fPhotOrigin.clear();
 
+    fPhotNeutronKESplit.clear();
+
     fNevents = 0;
 }
 
@@ -98,6 +118,40 @@ int SteppingAction::FindBin(const std::vector<double>& edges, double val) const
 // ─────────────────────────────────────────────────────────────────
 void SteppingAction::UserSteppingAction(const G4Step* step)
 {
+    // ── Sub-20 MeV cascade fraction diagnostic (pass 1/2): tag
+    // neutronInelastic-created photon secondaries with the parent
+    // neutron's KE at the collision. Deliberately NOT gated behind the
+    // boundary-crossing check below -- the inelastic collision happens
+    // wherever in the geometry, essentially never exactly at the
+    // SLAB->DSTRM plane. See SteppingAction.hh header note.
+    //
+    // NB: secondary track IDs are NOT yet assigned at this point (they all
+    // read back as 0 via G4Step::GetSecondaryInCurrentStep() here) -- that
+    // happens later, when G4TrackingManager pops each one off the stack to
+    // start tracking it. So the parent-KE tag is attached directly to the
+    // G4Track object itself (SetUserInformation, callable through the
+    // const G4Track* this API hands back -- it's a const method, the
+    // pointed-to fpUserInformation member is mutable) rather than recorded
+    // in a trackID-keyed map.
+    {
+        const G4Track* stepTrack = step->GetTrack();
+        if (stepTrack->GetParticleDefinition() == G4Neutron::Definition()) {
+            const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+            if (stepProc && stepProc->GetProcessName() == "neutronInelastic") {
+                G4double neutronKE = step->GetPreStepPoint()->GetKineticEnergy();
+                const std::vector<const G4Track*>* secondaries =
+                    step->GetSecondaryInCurrentStep();
+                if (secondaries) {
+                    for (const G4Track* sec : *secondaries) {
+                        if (sec->GetParticleDefinition() == G4Gamma::Definition()) {
+                            sec->SetUserInformation(new NeutronKEInfo(neutronKE));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Only score at boundary crossings
     G4StepPoint* postPt = step->GetPostStepPoint();
     if (postPt->GetStepStatus() != fGeomBoundary) return;
@@ -182,6 +236,21 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             auto& entry = fPhotOrigin[procName];
             entry.first  += 1.;
             entry.second += w;
+
+            // Sub-20 MeV cascade fraction diagnostic (pass 2/2): for
+            // neutronInelastic-tagged photons specifically, read back the
+            // parent neutron's KE at the collision (attached above, at
+            // creation time) and classify Below20MeV/Above20MeV -- see
+            // SteppingAction.hh header note.
+            if (procName == "neutronInelastic") {
+                std::string cat = "Unknown";
+                if (auto* info = dynamic_cast<NeutronKEInfo*>(track->GetUserInformation())) {
+                    cat = (info->GetNeutronKE() < 20.*MeV) ? "Below20MeV" : "Above20MeV";
+                }
+                auto& e2 = fPhotNeutronKESplit[cat];
+                e2.first  += 1.;
+                e2.second += w;
+            }
         }
     }
     // ── BdxCHad (charged hadrons: π±, K±, etc.) ─────────────────
@@ -234,6 +303,11 @@ void SteppingAction::Save(const std::string& tag)
     // pi0 investigation, follow-up to the cosTheta check above; not a
     // FLUKA-comparable output, see SteppingAction.hh).
     WritePhotOriginCSV("PhotOrigin_" + tag + ".csv", "PhotOriginDetail_" + tag + ".csv");
+
+    // Diagnostic: sub-20 MeV cascade fraction for neutronInelastic-tagged
+    // photons (FLUKA.CERN-interface residual-ratio follow-up; not a
+    // FLUKA-comparable output, see SteppingAction.hh).
+    WriteNeutronKESplitCSV("PhotNeutronKESplit_" + tag + ".csv");
 }
 
 void SteppingAction::WriteCSV(const std::string& fname,
@@ -424,6 +498,54 @@ void SteppingAction::WritePhotOriginCSV(const std::string& fnameSummary,
         f.close();
         G4cout << "[SteppingAction] Wrote " << fnameDetail << G4endl;
     }
+}
+
+// Diagnostic: sub-20 MeV cascade fraction for neutronInelastic-tagged
+// photons (see header note). "Unknown" should be ~0 -- it would mean a
+// photon classified as neutronInelastic-origin whose creating step wasn't
+// captured by the pass-1 tagging logic (e.g. if a future G4/model change
+// stops returning de-excitation gammas as direct secondaries of the
+// neutron's own step); a non-negligible Unknown count means this
+// diagnostic's assumption about how the hadronic final state is returned
+// no longer holds and the Below/Above split below it should not be trusted
+// as complete.
+void SteppingAction::WriteNeutronKESplitCSV(const std::string& fname) const
+{
+    static const std::vector<std::string> kCatOrder =
+        { "Below20MeV", "Above20MeV", "Unknown" };
+
+    double totalCount = 0., totalWeight = 0.;
+    for (const auto& kv : fPhotNeutronKESplit) {
+        totalCount  += kv.second.first;
+        totalWeight += kv.second.second;
+    }
+
+    std::ofstream f(fname);
+    f << "# Sub-20 MeV cascade fraction for neutronInelastic-tagged photons at\n"
+         "# SLABREG->DSTREG crossing (diagnostic; FLUKA.CERN-interface residual-ratio\n"
+         "# follow-up -- see SteppingAction.hh header note). Below20MeV/Above20MeV\n"
+         "# classify by the KE the parent neutron had AT THE COLLISION that produced\n"
+         "# the photon (captured at creation time), NOT the photon's own energy.\n"
+         "# Restricted to photons whose immediate creator process is exactly\n"
+         "# \"neutronInelastic\" -- this is a subset of PhotOrigin_*.csv's \"Hadronic\"\n"
+         "# category and should sum to (approximately) PhotOriginDetail_*.csv's\n"
+         "# neutronInelastic row.\n";
+    f << "# total_crossings," << std::scientific << std::setprecision(6) << totalCount << "\n";
+    f << "# total_weightedFlux," << totalWeight << "\n";
+    f << "# category,rawCount,fraction_of_crossings,weightedFlux,fraction_of_weightedFlux\n";
+    for (const auto& cat : kCatOrder) {
+        auto it = fPhotNeutronKESplit.find(cat);
+        double count  = (it != fPhotNeutronKESplit.end()) ? it->second.first  : 0.;
+        double weight = (it != fPhotNeutronKESplit.end()) ? it->second.second : 0.;
+        f << cat << ","
+          << std::scientific << std::setprecision(6)
+          << count << ","
+          << (totalCount  > 0 ? count /totalCount  : 0.) << ","
+          << weight << ","
+          << (totalWeight > 0 ? weight/totalWeight : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
 }
 
 void SteppingAction::Write2DCSV(const std::string& fname,
