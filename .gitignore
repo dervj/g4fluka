@@ -30,3 +30,7 @@ __pycache__/
 
 # Editor/OS cruft
 .DS_Store
+
+# Phase 0: frozen binary copy and job outputs (regenerate via phase0/make_jobs.py + condor)
+phase0/binaries/
+phase0/results/

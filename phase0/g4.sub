@@ -1,0 +1,35 @@
+# g4.sub -- Phase 0 G4 jobs (native / interface modes), one per line of
+# the job list. Submit from g4fluka/phase0/:
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4.txt
+#
+# RUNTIME is where the FLUKA core runtime tarball comes from: an osdf://
+# URL, or a path on this AP (HTCondor transfers it directly; fine for the
+# 171 MB core tarball). Native jobs ignore it but still receive it -- kept
+# uniform so every line uses one submit file.
+RUNTIME = /ospool/uc-shared/user/jdervan/flukastudy/fluka_runtime_4-5.2_core.tar.gz
+
+universe   = vanilla
+executable = run_g4_job.sh
+arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SEED2)
+environment = "G4FLUKA_COMMIT=$(COMMIT)"
+
+# Same constraints as condor/g4fluka.sub: Geant4 from the muoncollider CVMFS
+# repo, EL9-class glibc for the AlmaLinux9-built binary.
+requirements = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9)
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+PHASE0 = /scratch/jdervan/flukastudy/g4fluka/phase0
+transfer_input_files    = $(PHASE0)/binaries/g4fluka, $(RUNTIME)
+transfer_output_files   = out_$(TAG).tar.gz
+
+initialdir = results/$(CAMPAIGN)/$(TAG)
+output = job.out
+error  = job.err
+log    = job.log
+
+request_cpus   = 1
+request_memory = 2GB
+request_disk   = 3GB
+
+queue CAMPAIGN,TAG,MODE,COAL,HEAVY,MAT,EMEV,NEV,SEED1,SEED2,COMMIT from $(JOBLIST)

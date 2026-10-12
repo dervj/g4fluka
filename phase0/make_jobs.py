@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""
+make_jobs.py -- write Phase 0 HTCondor job lists for a named campaign.
+
+    python3 make_jobs.py <campaign>        # writes jobs/<campaign>_{g4,fluka}.txt
+    condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4.txt
+    condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
+
+Also freezes build_fluka/g4fluka into binaries/ (all G4 modes use this one
+binary; "native" = stock FTFP_BERT_HP from it) and stamps every job line
+with the g4fluka / fluka_reference commits, refusing to run if either
+repo has uncommitted changes to tracked code -- results must be traceable
+to a commit.
+
+Seeds are derived from the job tag, so regenerating a campaign gives the
+same seeds, and different tags (configs, energies, seed indices) never
+share one.
+"""
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+G4REPO = HERE.parent
+FLUKAREF = G4REPO.parent / "fluka_reference"
+BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
+
+# G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap)
+G4_CONFIGS = {
+    "native":       ("native", 0, 0),
+    "allhad_c0h0":  ("interface_allhad", 0, 0),   # matched to plain-PRECISIO FLUKA
+    "allhad_c1h1":  ("interface_allhad", 1, 1),   # interface's shipped default
+}
+# FLUKA configs: name -> (physics option, executable)
+FLUKA_CONFIGS = {
+    "fluka_none":    ("none", "fluka"),      # MAIA BIB / Mac reference convention
+    "flukadpm_none": ("none", "flukadpm"),   # isolates the executable change
+    "flukadpm_both": ("both", "flukadpm"),   # coalescence + heavy-frag evaporation
+}
+
+# campaign -> list of (code, config, material, energy_MeV, n_seeds, events_per_seed)
+CAMPAIGNS = {
+    # Pipeline test on real workers: a few hundred events per config.
+    "smoke": [
+        ("g4", "native", "W", 200, 1, 500),
+        ("g4", "allhad_c0h0", "W", 200, 1, 500),
+        ("g4", "allhad_c1h1", "W", 200, 1, 500),
+        ("fluka", "fluka_none", "W", 200, 1, 500),
+        ("fluka", "flukadpm_both", "W", 200, 1, 500),
+    ],
+    # Step 4: does coalescence / heavy-fragment evaporation matter? Matched
+    # pairs on both sides at W 200 and 500 MeV, 10 seeds x 50k = 500k each.
+    "flagcheck": [
+        (code, cfg, "W", e, 10, 50000)
+        for e in (200, 500)
+        for code, cfgs in (("g4", G4_CONFIGS), ("fluka", FLUKA_CONFIGS))
+        for cfg in cfgs
+    ],
+}
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def require_clean(repo):
+    dirty = [l for l in git(repo, "status", "--porcelain", "--untracked-files=no").splitlines()
+             if not l.endswith(".csv")]
+    if dirty:
+        sys.exit(f"{repo} has uncommitted tracked changes -- commit first:\n" + "\n".join(dirty))
+    return git(repo, "rev-parse", "--short=10", "HEAD")
+
+
+def seeds_for(tag):
+    h = hashlib.sha256(tag.encode()).digest()
+    s1 = int.from_bytes(h[0:4], "big") % 900_000_000 + 1
+    s2 = int.from_bytes(h[4:8], "big") % 900_000_000 + 1
+    return s1, s2
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in CAMPAIGNS:
+        sys.exit(f"usage: make_jobs.py <{'|'.join(CAMPAIGNS)}>")
+    campaign = sys.argv[1]
+    g4_commit = require_clean(G4REPO)
+    fr_commit = require_clean(FLUKAREF)
+
+    bindir = HERE / "binaries"
+    bindir.mkdir(exist_ok=True)
+    shutil.copy2(BINARY_SRC, bindir / "g4fluka")
+    md5 = hashlib.md5((bindir / "g4fluka").read_bytes()).hexdigest()
+
+    g4_lines, fluka_lines = [], []
+    for code, cfg, mat, e_mev, nseeds, nev in CAMPAIGNS[campaign]:
+        for i in range(1, nseeds + 1):
+            tag = f"{code}_{cfg}_{mat}_{e_mev}MeV_s{i:02d}"
+            s1, s2 = seeds_for(f"{campaign}/{tag}")
+            (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
+            if code == "g4":
+                mode, coal, heavy = G4_CONFIGS[cfg]
+                g4_lines.append(f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev} {nev} {s1} {s2} {g4_commit}")
+            else:
+                phys, exe = FLUKA_CONFIGS[cfg]
+                fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
+                fluka_lines.append(f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {s1} {phys} {exe} {fr_commit}")
+
+    jobdir = HERE / "jobs"
+    jobdir.mkdir(exist_ok=True)
+    for kind, lines in (("g4", g4_lines), ("fluka", fluka_lines)):
+        if lines:
+            (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")
+            print(f"wrote jobs/{campaign}_{kind}.txt ({len(lines)} jobs)")
+    print(f"g4fluka {g4_commit}, fluka_reference {fr_commit}, binary md5 {md5}")
+
+
+if __name__ == "__main__":
+    main()

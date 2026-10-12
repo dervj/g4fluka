@@ -64,6 +64,19 @@ namespace {
         FLUKAInelasticScatteringXS* fInner;
     };
 
+    // Read a 0/1 switch from the environment; unset -> default, anything
+    // other than "0"/"1" is fatal so a typo can't silently pick a setting.
+    G4bool EnvFlag(const char* name, G4bool defaultValue) {
+        const char* v = std::getenv(name);
+        if (!v) return defaultValue;
+        const G4String s(v);
+        if (s == "1") return true;
+        if (s == "0") return false;
+        G4Exception("PhysicsListFluka", "BadEnvFlag", FatalException,
+                    (G4String(name) + " must be 0 or 1, got '" + s + "'").c_str());
+        return defaultValue;
+    }
+
     // Interface floor -- matches FLUKAHadronInelasticPhysicsConstructor's
     // fNeutronHPMaxE / fNeutronFLUKAMinE (both 20 MeV there too).
     constexpr G4double kFlukaMinE = 20. * CLHEP::MeV;
@@ -84,10 +97,18 @@ PhysicsListFluka::PhysicsListFluka(G4int verbose, G4bool swapProton, G4bool xsOn
     }
 
     // Bring up the FLUKA.CERN interface -- must happen before any FLUKA
-    // model/XS is exercised. Same call, same flags, as the interface's own
+    // model/XS is exercised. Defaults (both on) match the interface's own
     // reference physics list (G4_HP_CernFLUKAHadronInelastic_PhysicsList).
-    const G4bool activateCoalescence = true;
-    const G4bool activateHeavyFragmentsEvaporation = true;
+    // Standalone FLUKA decks without PHYSICS COALESCE / EVAPORAT cards (the
+    // MAIA BIB deck, the original Mac reference runs) do NOT activate these,
+    // so G4FLUKA_COALESCE=0 / G4FLUKA_HEAVYFRAG=0 let the interface be
+    // matched to whichever standalone configuration it is compared with.
+    const G4bool activateCoalescence = EnvFlag("G4FLUKA_COALESCE", true);
+    const G4bool activateHeavyFragmentsEvaporation = EnvFlag("G4FLUKA_HEAVYFRAG", true);
+    G4cout << "PhysicsListFluka: FLUKA coalescence "
+           << (activateCoalescence ? "ON" : "OFF")
+           << ", heavy-fragment evaporation "
+           << (activateHeavyFragmentsEvaporation ? "ON" : "OFF") << G4endl;
     fluka_interface::initialize(activateCoalescence, activateHeavyFragmentsEvaporation);
 }
 

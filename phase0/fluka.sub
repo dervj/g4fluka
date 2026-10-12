@@ -1,0 +1,34 @@
+# fluka.sub -- Phase 0 standalone FLUKA jobs, one seed per line of the job
+# list. Submit from g4fluka/phase0/:
+#   condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
+#
+# RUNTIME is the full FLUKA runtime tarball (includes the JEFF-3.3 pointwise
+# library, ~1.2 GB): an osdf:// URL for production, or a path on this AP
+# for small tests.
+RUNTIME = /ospool/uc-shared/user/jdervan/flukastudy/fluka_runtime_4-5.2_full.tar.gz
+FLUKAREF = /scratch/jdervan/flukastudy/fluka_reference
+
+universe   = vanilla
+executable = run_fluka_job.sh
+arguments  = $(TAG) $(MAT) $(EGEV) $(NPRIM) $(SEED) $(PHYS) $(EXE)
+environment = "FLUKAREF_COMMIT=$(COMMIT)"
+
+# The FLUKA binaries are x86-64 builds against EL9-era libraries;
+# libgfortran/libquadmath are shipped in the tarball (rtlib/).
+requirements = (OpSysMajorVer >= 9) && (Arch == "X86_64")
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(RUNTIME), $(FLUKAREF)/scripts, $(FLUKAREF)/input
+transfer_output_files   = out_$(TAG).tar.gz
+
+initialdir = results/$(CAMPAIGN)/$(TAG)
+output = job.out
+error  = job.err
+log    = job.log
+
+request_cpus   = 1
+request_memory = 2GB
+request_disk   = 6GB
+
+queue CAMPAIGN,TAG,MAT,EGEV,NPRIM,SEED,PHYS,EXE,COMMIT from $(JOBLIST)
