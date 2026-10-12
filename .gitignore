@@ -12,8 +12,10 @@ fort.*
 # Generated plots for the interface hypothesis test (regenerate via
 # interfacediag/analyze_interface_hypothesis.py); interfacediag/BPE105/*.csv
 # is kept, matching procdiag/ and cosdiag/'s convention of committing
-# one-off diagnostic run outputs as data.
+# one-off diagnostic run outputs as data. kesplit/BPE105/*.png similarly
+# regenerable via kesplit/analyze_kesplit.py; its CSVs are kept.
 interfacediag/plots/
+kesplit/BPE105/*.png
 
 # HTCondor job outputs (regenerate by resubmitting condor/*.sub)
 condor/results/

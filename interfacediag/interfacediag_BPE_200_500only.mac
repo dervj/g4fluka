@@ -1,0 +1,16 @@
+# interfacediag_BPE_200_500only.mac
+# Targeted re-run of interfacediag_BPE.mac's 200/500 MeV points only
+# (G4FLUKA_PHYSLIST=interface build_fluka/), to pick up the new tail-only
+# creator-process breakdown (PhotOriginTail_*.csv -- Handoff 2, BPE >200 MeV
+# photon tail follow-up) without re-running the unaffected 50 MeV point.
+# Same geometry, physics list, statistics (500k events/energy) as
+# interfacediag_BPE.mac.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000

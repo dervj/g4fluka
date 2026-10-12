@@ -1,0 +1,110 @@
+*  ─────────────────────────────────────────────────────────────────
+*  slab_neutron.inp.template
+*
+*  Canonical FLUKA input for the SLAB→DSTRM neutron-transport benchmark
+*  compared against the Geant4 "g4fluka" application.
+*
+*  Physics content (cards, values, geometry) is IDENTICAL to
+*  g4fluka3.inp as loaded in Flair — this file only replaces the four
+*  values that g4fluka3.inp's own run history shows varying between
+*  cases (confirmed by diffing g4fluka3.inp against the bpe10p5_* and
+*  tung50_* per-run copies on 2026-08-06):
+*
+*    10.5     slab thickness in cm      (50 for tungsten, 10.5 for BPE)
+*          -0.2    BEAM card WHAT(1)         (negative = kinetic energy in GeV)
+*           BPE  ASSIGNMA target for SLABREG (TUNGSTEN or BPE)
+*         20000  START card WHAT(1)        (primaries per cycle)
+*
+*  Do not hand-edit a rendered .inp — edit this template and re-render
+*  via scripts/run_case.sh so the substitution points stay traceable.
+*  ─────────────────────────────────────────────────────────────────
+DEFAULTS                                                              PRECISIO
+#define THICK 10.5
+BEAM            -0.2         0         0         0         0          NEUTRON
+BEAMPOS          0.0       0.0       -53       0.0       0.0
+GEOBEGIN                                                              COMBNAME
+    0    0
+SPH BLKBDY     0.0 0.0 0.0 10000
+RPP WORLD      -100 100 -100 100 -55 200
+RPP SLAB       -100 100 -100 100 -$THICK 0.0
+XYP EXITPL     0.0
+RPP UPSTRM     -100 100 -100 100 -55 0.0
+RPP DSTRM      -100 100 -100 100 0.0 200
+END
+BLKBODY      5 +BLKBDY -WORLD
+SLABREG      5 +SLAB
+UPSTREG      5 +UPSTRM -SLAB
+DSTREG       5 +DSTRM -SLAB
+VOID         5 +WORLD -UPSTRM -DSTRM
+END
+GEOEND
+MATERIAL           5                2.37                              BORON
+*Polyethylene (C2_H4)n
+MATERIAL                            0.94                              POLYETHY
+COMPOUND   -0.143711  HYDROGEN -0.856289    CARBON                    POLYETHY
+MATERIAL                            0.95                              BPE
+COMPOUND       -0.05     BORON    -0.856  POLYETHY    -0.094  HYDROGENBPE
+ASSIGNMA    BLCKHOLE   BLKBODY
+ASSIGNMA      VACUUM   UPSTREG
+ASSIGNMA      VACUUM    DSTREG
+ASSIGNMA      VACUUM      VOID
+ASSIGNMA         BPE   SLABREG
+*EMFCUT        -0.001    1.0E-4             SLABREG
+*EMFCUT        -0.001    1.0E-4             UPSTREG    DSTREG
+*PART-THR      -0.001    PROTON    PROTON
+PART-THR      -1E-14   NEUTRON   NEUTRON
+LOW-PWXS            h_polyethy       296  HYDROGEN
+LOW-PWXS                                    VACUUM
+PHOTONUC           1
+USRBIN            10    ENERGY       -21       100       100       0.0EdepSlab
+USRBIN          -100      -100   -$THICK        50        50       300 &
+USRBIN            10   NEUTRON       -22       100       100       0.0NeutSlab
+USRBIN          -100      -100   -$THICK       100       100       105 &
+USRBDX            99   NEUTRON       -31   SLABREG    DSTREG     40000BdxNeut
+USRBDX           0.5    1.0E-9       100                               &
+USRBDX            99    PROTON       -32   SLABREG    DSTREG     40000BdxProt
+USRBDX           0.5    1.0E-4       100                               &
+USRBDX            99    PHOTON       -33   SLABREG    DSTREG     40000BdxPhot
+USRBDX           0.5    1.0E-4       100                               &
+*USRBDX            99    PHOTON       -42   SLABREG    DSTREG     40000BdxPhot1
+*USRBDX          0.01    1.0E-4       500                               &
+USRBDX            99  HAD-CHAR       -34   SLABREG    DSTREG     40000BdxCHad
+USRBDX           0.5    1.0E-4       100                               &
+USRBDX            99     E+&E-       -35   SLABREG    DSTREG     40000BdxElec
+USRBDX           0.5    1.0E-4       100                               &
+USRYIELD         124   NEUTRON       -41   SLABREG    DSTREG       1.0YldNeut
+USRYIELD         180       0.0        18       0.5    1.0E-9         3 &
+* Handoff 1 (g4fluka capture-gamma hard-tail follow-up): capture-count
+* tally, not previously instrumented. This is a PROXY, not an exact
+* capture count: identify capture products in the output by the
+* isotope-mass-shift-by-one signature (same Z=74, A = parent_A+1) for
+* natural tungsten's five stable isotopes (180/182/183/184/186 ->
+* 181/183/184/185/187); any other Z<74 residual in this bucket is a
+* non-capture reaction and should NOT be counted (negligible here: no
+* charged-particle beam, and (n,2n)/(n,p)-type channels don't populate
+* these specific masses at these incident energies). WHAT(6)=1.0 (no
+* volume normalization) so the combined (via usrsuw) output is a raw
+* per-primary yield, directly comparable to the G4-side capture-reaction
+* count.
+* WHAT(1): tried 2.0 ("low energy products", i.e. exactly the
+* sub-multigroup-threshold neutron-induced bucket capture belongs to)
+* first, since it should be the precise selection -- but it returned an
+* exact ZERO response in a 1-cycle/1000-primary/10 MeV test run despite
+* nonzero captures being certain (G4's own tally: ~0.76 captures/primary
+* at 10 MeV). Root cause: per the manual (RESNUCLEi Note 1 /
+* Sec. 10.1.2.4), attributing residual-nuclei data to the "low energy"
+* bucket requires an explicit LOW-NEUT card with WHAT(4) > 0 (a printing/
+* availability flag) -- absent here, so type-2's own bucket never gets
+* populated. WHAT(1)=3.0 ("all residual nuclei", no such gating) was
+* tested instead and DOES populate correctly -- same test run showed
+* sensible nonzero yields at exactly A=181/185/187 (Z=74), the pure
+* capture-signature masses with no other natural-abundance source. Using
+* 3.0 below; verified empirically, not just by reading the manual.
+* RESNUCLEi also requires heavy-fragment evaporation active (FLUKA aborts
+* at input-read time otherwise, confirmed by the same test run) -- not
+* otherwise needed by this deck, CPU-cost accepted for this card only.
+PHYSICS            3         0         0         0         0         0EVAPORAT
+RESNUCLEi          3       -51        74        60   SLABREG         1CapYld
+USERDUMP         100        49         7         1                   
+START          20000
+STOP

@@ -1,0 +1,11 @@
+# interfacediag_protdiag500_W50.mac
+# Interface-build counterpart to procdiag/protdiag500_W50.mac -- same
+# geometry/energy/statistics, run with the G4_USE_FLUKA=1 build and
+# G4FLUKA_PHYSLIST=interface set in the environment. See
+# procdiag/protdiag500_W50.mac header for the full rationale.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 500 MeV
+/run/beamOn 50000

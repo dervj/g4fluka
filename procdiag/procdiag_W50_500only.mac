@@ -1,0 +1,14 @@
+# procdiag_W50_500only.mac
+# Final missing point of procdiag_W50.mac's native (build/) run -- 10/50/
+# 200 MeV are all complete (see procdiag/W50/, interfacediag/W50_NOTES.md).
+# This is the first W50 run to execute against the checkpointed binary
+# (EventAction now flushes SteppingAction::Save()/MeshSD::Save() every
+# 50k events -- see src/EventAction.cc): if this run is interrupted again,
+# whatever the last checkpoint captured will already be on disk as a
+# valid, correctly-normalized lower-statistics result instead of nothing.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 500 MeV
+/run/beamOn 500000

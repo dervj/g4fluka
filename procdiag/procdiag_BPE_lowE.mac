@@ -1,0 +1,25 @@
+# procdiag_BPE_lowE.mac
+# Backfill for procdiag_BPE.mac: the native-G4 (build/, stock FTFP_BERT_HP)
+# BPE105 run was only ever done at 50/200/500 MeV. FLUKA-side standalone
+# reference already exists at 0.1/1/10 MeV (imports/BdxPhot_FLUKA_BPE_
+# 10p5cm_{0p1,1,10}MeV_*_tab.lis) but has no native-G4 counterpart to pair
+# with -- this fills that gap so the photon-energy-integral comparison
+# (interfacediag/analyze_photon_energy_integral.py) can cover all 6 of
+# BPE105's incident energies instead of just 3.
+#
+# Same geometry/physics/statistics as procdiag_BPE.mac (500k events/energy);
+# only the beam energies differ. Uses the current post-cosTheta-fix
+# SteppingAction.cc (build/g4fluka, rebuilt 2026-08-10 22:41, same binary
+# procdiag_W50.mac's later energies already used).
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 0.1 MeV
+/run/beamOn 500000
+
+/beam/energy 1 MeV
+/run/beamOn 500000
+
+/beam/energy 10 MeV
+/run/beamOn 500000

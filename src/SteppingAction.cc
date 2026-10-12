@@ -1,5 +1,6 @@
 #include "SteppingAction.hh"
 #include "DetectorConstruction.hh"
+#include "PrimaryGeneratorAction.hh"
 
 #include "G4Step.hh"
 #include "G4Track.hh"
@@ -13,6 +14,7 @@
 #include "G4Positron.hh"
 #include "G4PionPlus.hh"
 #include "G4PionMinus.hh"
+#include "G4PionZero.hh"
 #include "G4KaonPlus.hh"
 #include "G4KaonMinus.hh"
 #include "G4SystemOfUnits.hh"
@@ -20,6 +22,8 @@
 #include "G4Run.hh"
 #include "G4VProcess.hh"
 #include "G4VUserTrackInformation.hh"
+#include "G4HadronicProcess.hh"
+#include "G4Nucleus.hh"
 
 #include <cmath>
 #include <fstream>
@@ -40,12 +44,20 @@
 namespace {
 class NeutronKEInfo : public G4VUserTrackInformation {
 public:
-    explicit NeutronKEInfo(G4double neutronKE) : fNeutronKE(neutronKE) {}
+    NeutronKEInfo(G4double neutronKE, G4int targetZ) : fNeutronKE(neutronKE), fTargetZ(targetZ) {}
     G4double GetNeutronKE() const { return fNeutronKE; }
+    G4int GetTargetZ() const { return fTargetZ; }
 private:
     G4double fNeutronKE;
+    G4int fTargetZ;
 };
 }
+
+// Shared category order for fPhotNeutronKESplitByEnergy{Count,Weight}'s
+// outer index -- used both where it's filled (UserSteppingAction) and where
+// it's written (WriteNeutronKESplitByEnergyCSV).
+static const std::vector<std::string> kNeutronKECategories =
+    { "Below20MeV", "Above20MeV", "Unknown" };
 
 // ─── Helper: log-spaced bin edges ────────────────────────────────
 static std::vector<double> LogEdges(double emin_GeV, double emax_GeV, int nbins)
@@ -89,6 +101,8 @@ void SteppingAction::Reset()
     fBdxNeut.assign(100, 0.);
     fBdxProt.assign(100, 0.);
     fBdxPhot.assign(100, 0.);
+    fBdxPhotW2.assign(100, 0.);
+    fBdxPhotN.assign(100, 0.);
     fBdxCHad.assign(100, 0.);
     fBdxElec.assign(100, 0.);
 
@@ -103,6 +117,48 @@ void SteppingAction::Reset()
     fPhotOrigin.clear();
 
     fPhotNeutronKESplit.clear();
+    fGammaProdByTarget.clear();
+    fPhotByKEandZ.clear();
+    fPhotByKEandZW2.clear();
+    fPhotOriginByEnergyW2.clear();
+    fGammaProdFine.clear();
+    fProdGammaSpec.clear();
+    fProdCollisions.clear();
+    fProdInventory.clear();
+    fProdResidual.clear();
+    fPhotOriginByEnergy.clear();
+    fPhotNeutronKESplitByEnergyCount.assign(3, std::vector<double>(100, 0.));
+    fPhotNeutronKESplitByEnergyWeight.assign(3, std::vector<double>(100, 0.));
+
+    fVertexProt.assign(100, 0.);
+    fVertexProtByProcess.clear();
+    fVertexProtByModel.clear();
+    fBdxProtRaw.assign(100, 0.);
+    fInelasticCollisionCount.clear();
+    fPionYieldCharged.clear();
+    fPionYieldNeutral.clear();
+    fNeutronYield.clear();
+    fNeutronElastic.clear();
+
+    fCaptureReactionCount = 0.;
+    fCaptureGammaEnergyAtBoundary = 0.;
+
+    // Tail-only creator-process breakdown (Handoff 2): beam energy is
+    // already set on the primary generator by the time RunAction fires
+    // BeginOfRunAction -> Reset() for this run (see SteppingAction.hh
+    // header note). Falls back to fCharBins' own max (0.5 GeV) if for some
+    // reason the generator isn't available yet, so FindBin below never
+    // sees a malformed (non-monotonic) edge vector.
+    {
+        auto* gen = dynamic_cast<const PrimaryGeneratorAction*>(
+            G4RunManager::GetRunManager()->GetUserPrimaryGeneratorAction());
+        fBeamEnergyGeV = gen ? gen->GetBeamEnergy()/GeV : 0.5;
+        double tailLo = std::max(fBeamEnergyGeV/10., fCharBins.front());
+        double tailHi = std::min(fBeamEnergyGeV,      fCharBins.back());
+        if (tailHi <= tailLo) tailHi = fCharBins.back();   // degenerate guard
+        fTailBinEdges = LogEdges(tailLo, tailHi, 5);
+    }
+    fPhotOriginTail.assign(5, std::map<G4String, std::pair<double,double>>());
 
     fNevents = 0;
 }
@@ -139,15 +195,204 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
             if (stepProc && stepProc->GetProcessName() == "neutronInelastic") {
                 G4double neutronKE = step->GetPreStepPoint()->GetKineticEnergy();
+                const auto* hpProc = dynamic_cast<const G4HadronicProcess*>(stepProc);
+                const G4Nucleus* tgtNuc = hpProc ? hpProc->GetTargetNucleus() : nullptr;
+                G4int tgtZ = tgtNuc ? tgtNuc->GetZ_asInt() : -1;
                 const std::vector<const G4Track*>* secondaries =
                     step->GetSecondaryInCurrentStep();
                 if (secondaries) {
                     for (const G4Track* sec : *secondaries) {
                         if (sec->GetParticleDefinition() == G4Gamma::Definition()) {
-                            sec->SetUserInformation(new NeutronKEInfo(neutronKE));
+                            sec->SetUserInformation(new NeutronKEInfo(neutronKE, tgtZ));
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // ── Gamma production by creator process and target Z (production side,
+    // not boundary-gated) -- see SteppingAction.hh.
+    {
+        const G4Track* stepTrack = step->GetTrack();
+        if (stepTrack->GetParticleDefinition() == G4Neutron::Definition()) {
+            const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+            if (stepProc) {
+                const G4String& pn = stepProc->GetProcessName();
+                if (pn == "neutronInelastic" || pn == "nCapture") {
+                    const auto* hp = dynamic_cast<const G4HadronicProcess*>(stepProc);
+                    const G4Nucleus* tgt = hp ? hp->GetTargetNucleus() : nullptr;
+                    const auto* secs = step->GetSecondaryInCurrentStep();
+                    if (secs) {
+                        for (const G4Track* sec : *secs) {
+                            if (sec->GetParticleDefinition() != G4Gamma::Definition()) continue;
+                            double eg = sec->GetKineticEnergy()/GeV;
+                            { int jf = (int)(eg*1000./0.05); if (eg >= 0. && jf < 400) {
+                                auto& fv = fGammaProdFine[pn + "_Z" + (tgt ? std::to_string(tgt->GetZ_asInt()) : std::string("?"))];
+                                if (fv.empty()) fv.assign(400, 0.); fv[jf] += 1.; } }
+                            if (eg < 0.005) continue;
+                            int ib = FindBin(fCharBins, eg);
+                            if (ib < 0) continue;
+                            std::string key = pn + "_Z" + (tgt ? std::to_string(tgt->GetZ_asInt()) : std::string("?"));
+                            auto& v = fGammaProdByTarget[key];
+                            if (v.empty()) v.assign(100, 0.);
+                            v[ib] += 1.;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Per-collision gamma multiplicity/spectrum at production, parent KE >= 20 MeV, by
+    // target Z and parent-KE bin (native Bertini/FTFP vs interface PEANUT) -- see hh.
+    {
+        const G4Track* stepTrack = step->GetTrack();
+        if (stepTrack->GetParticleDefinition() == G4Neutron::Definition()) {
+            const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+            G4double pke = step->GetPreStepPoint()->GetKineticEnergy();
+            if (stepProc && stepProc->GetProcessName() == "neutronInelastic" && pke >= 20.*MeV) {
+                const auto* hp = dynamic_cast<const G4HadronicProcess*>(stepProc);
+                const G4Nucleus* tgt = hp ? hp->GetTargetNucleus() : nullptr;
+                std::string pb = pke < 50.*MeV ? "20-50" : pke < 100.*MeV ? "50-100" : pke < 150.*MeV ? "100-150" : "150+";
+                std::string key = "Z" + (tgt ? std::to_string(tgt->GetZ_asInt()) : std::string("?")) + "_pKE" + pb;
+                fProdCollisions[key] += 1.;
+                const auto* secs = step->GetSecondaryInCurrentStep();
+                if (secs) {
+                    auto& v = fProdGammaSpec[key];
+                    if (v.empty()) v.assign(100, 0.);
+                    G4int resA = 0; std::string resName = "none";
+                    double gLo = 0., gMid = 0., gHi = 0.;
+                    for (const G4Track* sec : *secs) {
+                        const G4ParticleDefinition* sd = sec->GetParticleDefinition();
+                        double ke = sec->GetKineticEnergy();
+                        auto& inv = fProdInventory[key][sd->GetParticleName()];
+                        inv.first += 1.; inv.second += ke/MeV;
+                        if (sd->GetAtomicMass() > 4 && sd->GetAtomicMass() > resA) { resA = (G4int)sd->GetAtomicMass(); resName = sd->GetParticleName(); }
+                        if (sd != G4Gamma::Definition()) continue;
+                        int ib = FindBin(fCharBins, ke/GeV);
+                        if (ib >= 0) v[ib] += 1.;
+                        if (ke < 0.1*MeV) continue;
+                        if (ke < 0.5*MeV) gLo += 1.; else if (ke < 4.*MeV) gMid += 1.; else gHi += 1.;
+                    }
+                    if (tgt && tgt->GetZ_asInt() >= 0) {
+                        auto& r = fProdResidual["Z" + std::to_string(tgt->GetZ_asInt()) + "_" + resName];
+                        if (r.empty()) r.assign(4, 0.);
+                        r[0] += 1.; r[1] += gLo; r[2] += gMid; r[3] += gHi;
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Vertex-vs-boundary proton spectrum + pion-yield-per-collision
+    // diagnostic (500 MeV BdxProt undershoot follow-up) -- see
+    // SteppingAction.hh header note. Independent block from the
+    // NeutronKEInfo tagging above (separate walk of the same secondaries
+    // list) so the existing, already-validated photon-KE-tagging logic
+    // stays untouched. Also deliberately NOT gated behind the boundary-
+    // crossing check below -- collisions happen throughout the slab.
+    {
+        const G4Track* stepTrack = step->GetTrack();
+        const G4ParticleDefinition* stepPdef = stepTrack->GetParticleDefinition();
+        const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+        G4String stepProcName = stepProc ? stepProc->GetProcessName() : G4String("");
+
+        bool isProtonInelastic = (stepPdef == G4Proton::Definition()  && stepProcName == "protonInelastic");
+        bool isNeutronInelastic = (stepPdef == G4Neutron::Definition() && stepProcName == "neutronInelastic");
+
+        if (isProtonInelastic || isNeutronInelastic) {
+            std::string procKey = isProtonInelastic ? "protonInelastic" : "neutronInelastic";
+            G4double parentKE = step->GetPreStepPoint()->GetKineticEnergy();
+
+            // Model that actually handled THIS collision, in the interface
+            // build: protonInelastic has no HP fallback registered at all
+            // (PhysicsListFluka::ReplaceInelasticWithFLUKA's
+            // hpCutoverBelow20MeV=false for protons), so every
+            // protonInelastic collision is FLUKA-handled unconditionally.
+            // neutronInelastic splits on the standard 20 MeV interface
+            // floor. In the native (non-interface) build this label is
+            // still computed the same way but is not physically meaningful
+            // (there is no FLUKA model in that build at all) -- kept only
+            // so the CSV schema matches between builds; see WriteCSV notes.
+            std::string modelKey = isProtonInelastic ? "FLUKA"
+                                  : (parentKE >= 20.*MeV ? "FLUKA" : "NativeHP");
+
+            // One collision, regardless of what it produces.
+            fInelasticCollisionCount[procKey] += 1.;
+            fInelasticCollisionCount[procKey + "_" + (parentKE >= 290.*MeV ? "Above290MeV" : "Below290MeV")] += 1.;
+
+            const std::vector<const G4Track*>* secondaries = step->GetSecondaryInCurrentStep();
+            if (secondaries) {
+                for (const G4Track* sec : *secondaries) {
+                    const G4ParticleDefinition* secPdef = sec->GetParticleDefinition();
+                    if (secPdef == G4Proton::Definition()) {
+                        G4double secKE = sec->GetKineticEnergy();
+                        int ib = FindBin(fCharBins, secKE/GeV);
+                        if (ib >= 0) fVertexProt[ib] += 1.;
+                        fVertexProtByProcess[procKey] += 1.;
+                        fVertexProtByModel[modelKey] += 1.;
+                    } else if (secPdef == G4PionPlus::Definition() || secPdef == G4PionMinus::Definition()) {
+                        fPionYieldCharged[procKey] += 1.;
+                        fPionYieldCharged[procKey + "_" + (parentKE >= 290.*MeV ? "Above290MeV" : "Below290MeV")] += 1.;
+                    } else if (secPdef == G4PionZero::Definition()) {
+                        fPionYieldNeutral[procKey] += 1.;
+                        fPionYieldNeutral[procKey + "_" + (parentKE >= 290.*MeV ? "Above290MeV" : "Below290MeV")] += 1.;
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Neutron yield per hadronic-inelastic collision (Handoff 4, 200/500
+    // MeV constant-offset investigation) -- see SteppingAction.hh. Not gated
+    // behind the boundary check: collisions happen throughout the slab.
+    {
+        const G4VProcess* yProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+        if (yProc && yProc->GetProcessName().find("Inelastic") != std::string::npos) {
+            const G4double pke = step->GetPreStepPoint()->GetKineticEnergy()/MeV;
+            const char* band = pke < 20.  ? "a_lt20MeV"   : pke < 50.  ? "b_20-50MeV"
+                             : pke < 100. ? "c_50-100MeV" : pke < 200. ? "d_100-200MeV"
+                             : pke < 500. ? "e_200-500MeV": "f_ge500MeV";
+            auto& e = fNeutronYield[yProc->GetProcessName() + "|" + band];
+            e[0] += 1.;
+            if (const auto* secs = step->GetSecondaryInCurrentStep()) {
+                for (const G4Track* sec : *secs) {
+                    if (sec->GetParticleDefinition() == G4Neutron::Definition()) {
+                        e[1] += 1.;
+                        e[2] += sec->GetKineticEnergy()/MeV;
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Neutron elastic collisions >= 20 MeV per band (Handoff 4) -- see hh.
+    {
+        if (step->GetTrack()->GetParticleDefinition() == G4Neutron::Definition()) {
+            const G4VProcess* eProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+            const G4double ein = step->GetPreStepPoint()->GetKineticEnergy()/MeV;
+            if (eProc && ein >= 20. && eProc->GetProcessName().find("Elastic") != std::string::npos) {
+                const char* band = ein < 50. ? "20-50MeV" : ein < 100. ? "50-100MeV" : ein < 200. ? "100-200MeV"
+                                 : ein < 500. ? "200-500MeV" : "ge500MeV";
+                auto& e = fNeutronElastic[band];
+                e[0] += 1.; e[1] += ein; e[2] += step->GetPostStepPoint()->GetKineticEnergy()/MeV;
+            }
+        }
+    }
+
+    // ── Capture-gamma multiplicity/energy-per-capture diagnostic (Handoff
+    // 1, tungsten hard-tail follow-up) -- capture-count denominator. One
+    // nCapture step = one capture reaction, wherever in the slab it
+    // happens; deliberately NOT gated to the boundary crossing below (same
+    // idiom as the collision-count block above). See SteppingAction.hh
+    // header note.
+    {
+        const G4Track* stepTrack = step->GetTrack();
+        if (stepTrack->GetParticleDefinition() == G4Neutron::Definition()) {
+            const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+            if (stepProc && stepProc->GetProcessName() == "nCapture") {
+                fCaptureReactionCount += 1.;
             }
         }
     }
@@ -217,13 +462,19 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     // ── BdxProt ──────────────────────────────────────────────────
     else if (pdef == G4Proton::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
-        if (ib >= 0) fBdxProt[ib] += w;
+        if (ib >= 0) {
+            fBdxProt[ib] += w;
+            // Unweighted companion (see SteppingAction.hh header note) --
+            // for a clean, weight-independent comparison against fVertexProt.
+            fBdxProtRaw[ib] += 1.;
+        }
     }
     // ── BdxPhot ──────────────────────────────────────────────────
     else if (pdef == G4Gamma::Definition()) {
         int ib = FindBin(fCharBins, eGeV);
         if (ib >= 0) {
             fBdxPhot[ib] += w;
+            fBdxPhotW2[ib] += w*w; fBdxPhotN[ib] += 1.;
             fillCosHist(fCosPhot, fCosUnderflowPhot, cosTheta);
 
             // Diagnostic: creator-process origin (sub-threshold pi0
@@ -236,6 +487,28 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             auto& entry = fPhotOrigin[procName];
             entry.first  += 1.;
             entry.second += w;
+            { auto& ov = fPhotOriginByEnergy[procName]; if (ov.empty()) ov.assign(100, 0.); ov[ib] += w;
+              auto& o2 = fPhotOriginByEnergyW2[procName]; if (o2.empty()) o2.assign(100, 0.); o2[ib] += w*w; }
+
+            // Tail-only creator-process breakdown (Handoff 2): same photon,
+            // same weight, restricted to the top-decade-vs-beam-energy tail
+            // and binned finer by process name per tail sub-bin -- see
+            // SteppingAction.hh header note.
+            int itail = FindBin(fTailBinEdges, eGeV);
+            if (itail >= 0) {
+                auto& tailEntry = fPhotOriginTail[itail][procName];
+                tailEntry.first  += 1.;
+                tailEntry.second += w;
+            }
+
+            // Capture-gamma energy-per-capture diagnostic (Handoff 1): raw
+            // (unweighted -- no 1/cosTheta) KE sum of nCapture-tagged
+            // boundary-crossing photons, the FLUKA-comparable "escaped
+            // capture-gamma energy" numerator. See SteppingAction.hh
+            // header note.
+            if (procName == "nCapture") {
+                fCaptureGammaEnergyAtBoundary += eGeV;
+            }
 
             // Sub-20 MeV cascade fraction diagnostic (pass 2/2): for
             // neutronInelastic-tagged photons specifically, read back the
@@ -250,6 +523,24 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                 auto& e2 = fPhotNeutronKESplit[cat];
                 e2.first  += 1.;
                 e2.second += w;
+
+                // Same classification, but also binned by the photon's own
+                // energy (ib, already computed above for fBdxPhot) -- see
+                // SteppingAction.hh header note.
+                int catIdx = (int)(std::find(kNeutronKECategories.begin(),
+                                              kNeutronKECategories.end(), cat)
+                                    - kNeutronKECategories.begin());
+                fPhotNeutronKESplitByEnergyCount[catIdx][ib]  += 1.;
+                fPhotNeutronKESplitByEnergyWeight[catIdx][ib] += w;
+                if (auto* zi = dynamic_cast<NeutronKEInfo*>(track->GetUserInformation())) {
+                    std::string kz = cat + "_Z" + std::to_string(zi->GetTargetZ());
+                    auto& v = fPhotByKEandZ[kz];
+                    if (v.empty()) v.assign(100, 0.);
+                    v[ib] += w;
+                    auto& v2 = fPhotByKEandZW2[kz];
+                    if (v2.empty()) v2.assign(100, 0.);
+                    v2[ib] += w*w;
+                }
             }
         }
     }
@@ -308,15 +599,47 @@ void SteppingAction::Save(const std::string& tag)
     // photons (FLUKA.CERN-interface residual-ratio follow-up; not a
     // FLUKA-comparable output, see SteppingAction.hh).
     WriteNeutronKESplitCSV("PhotNeutronKESplit_" + tag + ".csv");
+    WriteNeutronKESplitByEnergyCSV("PhotNeutronKESplitByEnergy_" + tag + ".csv");
+    WriteGammaProdByTargetCSV("GammaProdByTarget_" + tag + ".csv");
+    WritePhotByKEandZCSV("PhotByKEandZ_" + tag + ".csv");
+    WriteProdGammaPerCollisionCSV("ProdGammaPerCollision_" + tag + ".csv");
+    WriteInventoryCSVs(tag);
+    WriteStatCSVs(tag);
+
+    // Diagnostic: vertex-vs-boundary proton spectrum + pion-yield-per-
+    // collision (500 MeV BdxProt undershoot follow-up; not FLUKA-comparable
+    // in absolute normalization -- production counts, not boundary flux --
+    // see SteppingAction.hh header note).
+    WriteCSV("VertexProt_" + tag + ".csv", fCharBins, fVertexProt, N,
+             "dN_dE_per_primary_per_GeV_AT_CREATION_no_area_no_weight");
+    WriteCSV("BdxProtRaw_" + tag + ".csv", fCharBins, fBdxProtRaw, N,
+             "dN_dE_per_primary_per_GeV_AT_BOUNDARY_no_area_no_weight");
+    WriteVertexProtSummaryCSV("VertexProtSummary_" + tag + ".csv");
+    WritePionYieldCSV("PionYieldPerCollision_" + tag + ".csv");
+    WriteNeutronYieldCSV("NeutronYieldPerCollision_" + tag + ".csv");
+    WriteNeutronElasticCSV("NeutronElastic_" + tag + ".csv");
+
+    // Diagnostic: capture-gamma multiplicity/energy-per-capture
+    // reconstruction (Handoff 1, tungsten hard-tail follow-up; not a
+    // FLUKA-comparable output on its own -- see SteppingAction.hh header
+    // note and CSV comments for how it pairs with FLUKA's own boundary
+    // spectrum).
+    WriteCaptureGammaEnergeticsCSV("CaptureGammaEnergetics_" + tag + ".csv");
+
+    // Diagnostic: tail-only (top decade vs. beam energy) creator-process
+    // breakdown (Handoff 2 -- BPE >200 MeV photon tail follow-up; not a
+    // FLUKA-comparable output, see SteppingAction.hh header note).
+    WriteTailOriginCSV("PhotOriginTail_" + tag + ".csv");
 }
 
 void SteppingAction::WriteCSV(const std::string& fname,
                                const std::vector<double>& edges,
                                const std::vector<double>& counts,
-                               double norm) const
+                               double norm,
+                               const std::string& columnLabel) const
 {
     std::ofstream f(fname);
-    f << "# Elow_GeV,Ehigh_GeV,dPhi_dE_per_primary_per_cm2_per_GeV\n";
+    f << "# Elow_GeV,Ehigh_GeV," << columnLabel << "\n";
     for (int i=0; i<(int)counts.size(); ++i) {
         double dE = edges[i+1] - edges[i];
         double val = (norm > 0 && dE > 0) ? counts[i]/(norm*dE) : 0.;
@@ -543,6 +866,410 @@ void SteppingAction::WriteNeutronKESplitCSV(const std::string& fname) const
           << (totalCount  > 0 ? count /totalCount  : 0.) << ","
           << weight << ","
           << (totalWeight > 0 ? weight/totalWeight : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+void SteppingAction::WriteStatCSVs(const std::string& tag) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    {
+        std::ofstream f("BdxPhotStat_" + tag + ".csv");
+        f << "# Elow_GeV,Ehigh_GeV,rawCount,dPhi_dE,err_dPhi_dE (err = sqrt(sum w^2)/(N*area*dE), w = 1/cosTheta weight)\n";
+        for (int i = 0; i < 100; ++i) {
+            double d = N*40000.*(fCharBins[i+1]-fCharBins[i]);
+            f << std::scientific << std::setprecision(6) << fCharBins[i] << "," << fCharBins[i+1] << "," << fBdxPhotN[i] << ","
+              << fBdxPhot[i]/d << "," << std::sqrt(fBdxPhotW2[i])/d << "\n";
+        }
+    }
+    {
+        std::ofstream f("GammaProdFine_" + tag + ".csv");
+        f << "# key,Elow_MeV,Ehigh_MeV,gammas_per_primary (production, 0.05 MeV bins, 0-20 MeV)\n";
+        for (const auto& kv : fGammaProdFine)
+            for (int i = 0; i < 400; ++i)
+                if (kv.second[i] > 0)
+                    f << kv.first << "," << std::fixed << std::setprecision(2) << i*0.05 << "," << (i+1)*0.05 << ","
+                      << std::scientific << std::setprecision(6) << kv.second[i]/N << "\n";
+    }
+}
+
+// Per-collision secondary inventory (parent KE >= 20 MeV) and gamma yield by residual nucleus;
+// plus boundary photon flux by creator process and energy bin.
+void SteppingAction::WriteInventoryCSVs(const std::string& tag) const
+{
+    {
+        std::ofstream f("ProdInventory_" + tag + ".csv");
+        f << "# key,collisions,species,count_per_collision,mean_KE_MeV\n";
+        for (const auto& kv : fProdInventory) {
+            double nc = fProdCollisions.count(kv.first) ? fProdCollisions.at(kv.first) : 0.;
+            if (nc <= 0) continue;
+            for (const auto& sp : kv.second)
+                f << kv.first << "," << nc << "," << sp.first << "," << sp.second.first/nc << ","
+                  << (sp.second.first > 0 ? sp.second.second/sp.second.first : 0.) << "\n";
+        }
+    }
+    {
+        std::ofstream f("ProdResidual_" + tag + ".csv");
+        f << "# key(Ztarget_residualIon),collisions,gammas_0.1-0.5MeV_per_coll,gammas_0.5-4MeV_per_coll,gammas_ge4MeV_per_coll (parent KE>=20 MeV, all parent bins)\n";
+        for (const auto& kv : fProdResidual) {
+            double n = kv.second[0]; if (n <= 0) continue;
+            f << kv.first << "," << n << "," << kv.second[1]/n << "," << kv.second[2]/n << "," << kv.second[3]/n << "\n";
+        }
+    }
+    {
+        const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+        double N = run ? (double)run->GetNumberOfEvent() : 1.;
+        std::ofstream f("PhotOriginByEnergy_" + tag + ".csv");
+        f << "# process,Elow_GeV,Ehigh_GeV,dPhi_dE (BdxPhot normalization), boundary photons by creator process\n";
+        for (const auto& kv : fPhotOriginByEnergy)
+            for (int i = 0; i < (int)kv.second.size(); ++i)
+                if (kv.second[i] > 0)
+                    f << kv.first << "," << std::scientific << std::setprecision(6) << fCharBins[i] << "," << fCharBins[i+1]
+                      << "," << kv.second[i]/(N*40000.*(fCharBins[i+1]-fCharBins[i])) << ","
+                      << std::sqrt(fPhotOriginByEnergyW2.at(kv.first)[i])/(N*40000.*(fCharBins[i+1]-fCharBins[i])) << "\n";
+    }
+    G4cout << "[SteppingAction] Wrote inventory CSVs for " << tag << G4endl;
+}
+
+// Production-side gammas per neutronInelastic collision (parent KE >= 20 MeV), by target Z and
+// parent-KE bin. Rows: key,collisions,Elow,Ehigh,gammas_in_bin_per_collision.
+void SteppingAction::WriteProdGammaPerCollisionCSV(const std::string& fname) const
+{
+    std::ofstream f(fname);
+    f << "# key,collisions,Elow_GeV,Ehigh_GeV,gammas_per_collision_in_bin (production, no transport)\n";
+    for (const auto& kv : fProdGammaSpec) {
+        double nc = fProdCollisions.count(kv.first) ? fProdCollisions.at(kv.first) : 0.;
+        for (int i = 0; i < (int)kv.second.size(); ++i)
+            if (kv.second[i] > 0 && nc > 0)
+                f << kv.first << "," << std::scientific << std::setprecision(6) << nc << ","
+                  << fCharBins[i] << "," << fCharBins[i+1] << "," << kv.second[i]/nc << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Boundary-crossing neutronInelastic photons by parent-KE class and target Z
+// (dPhi/dE normalization as BdxPhot). key = "<Below20MeV|Above20MeV>_Z<n>".
+void SteppingAction::WritePhotByKEandZCSV(const std::string& fname) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double norm = N * 40000.;
+    std::ofstream f(fname);
+    f << "# key,Elow_GeV,Ehigh_GeV,dPhi_dE (BdxPhot normalization), boundary photons, neutronInelastic-tagged\n";
+    for (const auto& kv : fPhotByKEandZ)
+        for (int i = 0; i < (int)kv.second.size(); ++i)
+            if (kv.second[i] > 0)
+                f << kv.first << "," << std::scientific << std::setprecision(6)
+                  << fCharBins[i] << "," << fCharBins[i+1] << ","
+                  << kv.second[i]/(norm*(fCharBins[i+1]-fCharBins[i])) << ","
+                  << std::sqrt(fPhotByKEandZW2.at(kv.first)[i])/(norm*(fCharBins[i+1]-fCharBins[i])) << "\n";
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: production-side gamma yield (>= 5 MeV at creation) by creator
+// process and target Z. Raw counts per primary; one row per (key, bin).
+void SteppingAction::WriteGammaProdByTargetCSV(const std::string& fname) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    std::ofstream f(fname);
+    f << "# Gamma production (>=5 MeV at creation, NOT boundary-gated) by creator process\n"
+         "# and target Z. key,Elow_GeV,Ehigh_GeV,gammas_per_primary_per_bin\n";
+    for (const auto& kv : fGammaProdByTarget)
+        for (int i = 0; i < (int)kv.second.size(); ++i)
+            if (kv.second[i] > 0)
+                f << kv.first << "," << std::scientific << std::setprecision(6)
+                  << fCharBins[i] << "," << fCharBins[i+1] << "," << kv.second[i]/N << "\n";
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: photon-energy-binned sub-20 MeV cascade fraction for
+// neutronInelastic-tagged photons -- same classification as
+// WriteNeutronKESplitCSV, but broken out per fCharBins bin (same 100 bins
+// as BdxPhot_*.csv) instead of collapsed to one energy-integrated total, so
+// the Below20MeV/Above20MeV populations' own photon-energy SHAPE can be
+// compared directly against BdxPhot's. Same normalization convention as
+// WriteCSV (dPhi/dE per primary per cm^2 per GeV), so
+// Below20MeV+Above20MeV+Unknown sums back to the neutronInelastic-tagged
+// subset of BdxPhot bin-for-bin.
+void SteppingAction::WriteNeutronKESplitByEnergyCSV(const std::string& fname) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double area_cm2 = 40000.;
+    double norm = N * area_cm2;
+
+    std::ofstream f(fname);
+    f << "# Photon-energy-binned sub-20 MeV cascade fraction for neutronInelastic-\n"
+         "# tagged photons at SLABREG->DSTREG crossing (diagnostic; follow-up to\n"
+         "# PhotNeutronKESplit_*.csv, which only gives an energy-integrated total --\n"
+         "# see SteppingAction.hh header note). Below20MeV/Above20MeV classify by the\n"
+         "# KE the parent neutron had AT THE COLLISION that produced the photon, NOT\n"
+         "# the photon's own energy (that's the column axis here). Same fCharBins\n"
+         "# edges and dPhi/dE normalization as BdxPhot_*.csv.\n";
+    f << "# Elow_GeV,Ehigh_GeV,Below20MeV_dPhi_dE,Above20MeV_dPhi_dE,Unknown_dPhi_dE\n";
+    for (int i = 0; i < (int)fCharBins.size() - 1; ++i) {
+        double dE = fCharBins[i+1] - fCharBins[i];
+        f << std::scientific << std::setprecision(6)
+          << fCharBins[i] << "," << fCharBins[i+1];
+        for (int c = 0; c < (int)kNeutronKECategories.size(); ++c) {
+            double val = (norm > 0 && dE > 0)
+                       ? fPhotNeutronKESplitByEnergyWeight[c][i] / (norm * dE) : 0.;
+            f << "," << val;
+        }
+        f << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: tail-only (top decade vs. beam energy) creator-process
+// breakdown (Handoff 2 -- BPE >200 MeV photon tail follow-up, see
+// SteppingAction.hh header note). One row per (tail sub-bin, raw creator-
+// process name) actually observed in that sub-bin, sorted within each
+// sub-bin by weightedFlux descending -- same idiom as PhotOriginDetail_*.csv
+// so composition is directly visible. fraction_of_bin_flux is relative to
+// that sub-bin's own total (identifies the dominant process IN that part
+// of the tail); fraction_of_tail_flux is relative to the grand total across
+// all tail sub-bins (identifies which sub-bin dominates the tail overall).
+void SteppingAction::WriteTailOriginCSV(const std::string& fname) const
+{
+    double grandCount = 0., grandWeight = 0.;
+    std::vector<double> binCount(fPhotOriginTail.size(), 0.);
+    std::vector<double> binWeight(fPhotOriginTail.size(), 0.);
+    for (size_t ib = 0; ib < fPhotOriginTail.size(); ++ib) {
+        for (const auto& kv : fPhotOriginTail[ib]) {
+            binCount[ib]  += kv.second.first;
+            binWeight[ib] += kv.second.second;
+        }
+        grandCount  += binCount[ib];
+        grandWeight += binWeight[ib];
+    }
+
+    std::ofstream f(fname);
+    f << "# Tail-only (top decade of photon energy vs. THIS run's beam energy)\n"
+         "# creator-process breakdown at SLABREG->DSTREG crossing (diagnostic;\n"
+         "# Handoff 2 -- BPE >200 MeV photon tail follow-up, separate from the\n"
+         "# already-closed bulk photon residual in PhotOrigin_*.csv. Same\n"
+         "# GetCreatorProcess()/weighting convention as PhotOrigin_*.csv, but\n"
+         "# restricted to photons with E in [beamEnergy/10, beamEnergy] and binned\n"
+         "# by raw process name PER tail sub-bin so the dominant channel in each\n"
+         "# part of the tail is visible -- see SteppingAction.hh header note.)\n";
+    f << "# beamEnergy_GeV," << std::scientific << std::setprecision(6) << fBeamEnergyGeV << "\n";
+    f << "# tail_range_GeV," << fTailBinEdges.front() << "," << fTailBinEdges.back() << "\n";
+    f << "# tail_total_rawCount," << grandCount << "\n";
+    f << "# tail_total_weightedFlux," << grandWeight << "\n";
+    f << "# energy_bin_index,Elow_GeV,Ehigh_GeV,category,process_tag,rawCount,"
+         "fraction_of_bin_flux,fraction_of_tail_flux,weightedFlux\n";
+    for (size_t ib = 0; ib < fPhotOriginTail.size(); ++ib) {
+        std::vector<std::pair<G4String, std::pair<double,double>>> rows(
+            fPhotOriginTail[ib].begin(), fPhotOriginTail[ib].end());
+        std::sort(rows.begin(), rows.end(),
+                  [](const std::pair<G4String, std::pair<double,double>>& a,
+                     const std::pair<G4String, std::pair<double,double>>& b) {
+                      return a.second.second > b.second.second;
+                  });
+        for (const auto& row : rows) {
+            const G4String& procName = row.first;
+            double rawCount = row.second.first;
+            double weight   = row.second.second;
+            f << ib << ","
+              << std::scientific << std::setprecision(6)
+              << fTailBinEdges[ib] << "," << fTailBinEdges[ib+1] << ","
+              << ClassifyCreatorProcess(procName) << "," << procName << ","
+              << rawCount << ","
+              << (binWeight[ib]  > 0 ? weight/binWeight[ib]  : 0.) << ","
+              << (grandWeight    > 0 ? weight/grandWeight    : 0.) << ","
+              << weight << "\n";
+        }
+        if (rows.empty()) {
+            // Keep the sub-bin visible even with zero photons, so a thin-
+            // statistics gap in the tail shows up as an explicit empty bin
+            // rather than silently disappearing from the CSV.
+            f << ib << ","
+              << std::scientific << std::setprecision(6)
+              << fTailBinEdges[ib] << "," << fTailBinEdges[ib+1] << ","
+              << "None,None,0.000000e+00,0.000000e+00,0.000000e+00,0.000000e+00\n";
+        }
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: production-side summary for vertex protons (500 MeV BdxProt
+// undershoot follow-up, see header note). Raw counts only (production
+// tally, not a flux) -- total vertex-proton yield per primary, split by
+// creating process and by which model (FLUKA vs native G4 HP) handled the
+// collision that produced each one. Compare fVertexProtByModel's "FLUKA"
+// share here against fInelasticCollisionCount's, since they answer
+// different questions: this is "what fraction of ACTUAL vertex protons
+// came from a FLUKA-handled collision" (weighted toward whatever energy
+// regime happens to produce protons), not "what fraction of ALL
+// collisions (of any outcome) were FLUKA-handled".
+void SteppingAction::WriteVertexProtSummaryCSV(const std::string& fname) const
+{
+    double totalVertexProt = 0.;
+    for (double c : fVertexProt) totalVertexProt += c;
+
+    std::ofstream f(fname);
+    f << "# Vertex (production) proton summary -- 500 MeV BdxProt undershoot follow-up\n"
+         "# (diagnostic; production-side counts, NOT a boundary flux -- see\n"
+         "# SteppingAction.hh header note and VertexProt_*.csv for the full spectrum).\n"
+         "# total_vertex_protons_per_primary," << std::scientific << std::setprecision(6)
+      << (totalVertexProt) << "\n"
+         "# --- by creating process ---\n"
+         "# processName,rawCount,fraction_of_total\n";
+    for (const auto& kv : fVertexProtByProcess) {
+        f << kv.first << "," << std::scientific << std::setprecision(6) << kv.second << ","
+          << (totalVertexProt > 0 ? kv.second/totalVertexProt : 0.) << "\n";
+    }
+    f << "# --- by model that handled the producing collision "
+         "(FLUKA=interface-covered, NativeHP=below interface's 20 MeV floor; "
+         "in the native/non-interface build this label is not physically "
+         "meaningful -- there is no FLUKA model in that build -- kept only "
+         "for schema symmetry) ---\n"
+         "# model,rawCount,fraction_of_total\n";
+    for (const auto& kv : fVertexProtByModel) {
+        f << kv.first << "," << std::scientific << std::setprecision(6) << kv.second << ","
+          << (totalVertexProt > 0 ? kv.second/totalVertexProt : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: pion yield per protonInelastic/neutronInelastic collision
+// (500 MeV BdxProt undershoot follow-up -- pion-competition hypothesis
+// test, see header note). One row per (process, energy-split) key;
+// pions-per-collision = (charged+neutral)/collisions is the primary
+// number to compare native vs. interface. The "_Above290MeV"/
+// "_Below290MeV" suffix classifies by the PARENT nucleon's KE at the
+// collision against the approximate free-nucleon N+N->N+N+pi threshold;
+// rows with no suffix ("<processName>" alone) are the all-energy baseline
+// (mostly diluted by far-below-threshold cascade collisions that can't
+// produce a pion in either model -- see header note on why the energy
+// split is the more diagnostic number).
+void SteppingAction::WritePionYieldCSV(const std::string& fname) const
+{
+    std::ofstream f(fname);
+    f << "# Pion yield per protonInelastic/neutronInelastic collision -- 500 MeV\n"
+         "# BdxProt undershoot follow-up, pion-competition hypothesis test\n"
+         "# (diagnostic; see SteppingAction.hh header note). pions_per_collision =\n"
+         "# (chargedPionCount+neutralPionCount)/collisionCount. \"_Above290MeV\"/\n"
+         "# \"_Below290MeV\" classify by the parent nucleon's KE AT THE COLLISION\n"
+         "# against the approximate free-nucleon pion-production threshold; rows\n"
+         "# with no suffix are the all-energy (undiluted-by-nothing) baseline.\n"
+         "# key,collisionCount,chargedPionCount,neutralPionCount,pions_per_collision\n";
+    // Collect the union of keys across all three maps so a key present in
+    // one (e.g. a process that produced a pion but happens to have a zero
+    // count in another map -- not expected, since collisions are always
+    // tallied, but defensive) still gets a complete row.
+    std::set<std::string> keys;
+    for (const auto& kv : fInelasticCollisionCount) keys.insert(kv.first);
+    for (const auto& kv : fPionYieldCharged)        keys.insert(kv.first);
+    for (const auto& kv : fPionYieldNeutral)        keys.insert(kv.first);
+    for (const auto& key : keys) {
+        auto getOr0 = [](const std::map<std::string,double>& m, const std::string& k) {
+            auto it = m.find(k);
+            return it != m.end() ? it->second : 0.;
+        };
+        double nColl = getOr0(fInelasticCollisionCount, key);
+        double nChg  = getOr0(fPionYieldCharged, key);
+        double nNeu  = getOr0(fPionYieldNeutral, key);
+        f << key << "," << std::scientific << std::setprecision(6)
+          << nColl << "," << nChg << "," << nNeu << ","
+          << (nColl > 0 ? (nChg+nNeu)/nColl : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+// Diagnostic: capture-gamma multiplicity/energy-per-capture reconstruction
+// (Handoff 1 -- tests whether G4's capture-gamma sampling differs from
+// FLUKA's from the same JEFF-3.3 data, see SteppingAction.hh header note).
+// capture_gamma_rawCount is read back from fPhotOrigin's existing "nCapture"
+// entry (already-tracked boundary photon count by creator process) rather
+// than duplicated here. mean_gammas_per_capture and mean_energy_per_capture
+// are per-primary-normalization-independent ratios (N cancels); only
+// total_capture_gamma_energy_MeV_per_primary needs N explicitly.
+void SteppingAction::WriteCaptureGammaEnergeticsCSV(const std::string& fname) const
+{
+    double captureGammaRawCount = 0.;
+    auto it = fPhotOrigin.find("nCapture");
+    if (it != fPhotOrigin.end()) captureGammaRawCount = it->second.first;
+
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+
+    double meanGammasPerCapture = (fCaptureReactionCount > 0)
+        ? captureGammaRawCount / fCaptureReactionCount : 0.;
+    double totalEnergyMeV = fCaptureGammaEnergyAtBoundary * 1000.;   // GeV -> MeV
+    double meanEnergyPerCaptureMeV = (fCaptureReactionCount > 0)
+        ? totalEnergyMeV / fCaptureReactionCount : 0.;
+    double totalEnergyMeVPerPrimary = (N > 0) ? totalEnergyMeV / N : 0.;
+
+    std::ofstream f(fname);
+    f << "# Capture-gamma multiplicity/energy-per-capture reconstruction --\n"
+         "# Handoff 1 (tungsten 3-6 MeV hard-tail G4/FLUKA undershoot follow-up).\n"
+         "# capture_reaction_count: nCapture reactions counted PRODUCTION-side\n"
+         "# (anywhere in the slab, not gated to the boundary). capture_gamma_rawCount\n"
+         "# and total_capture_gamma_energy_MeV are both BOUNDARY-scored (only photons\n"
+         "# that survive transport out of the slab, immediate creator process ==\n"
+         "# \"nCapture\") -- the FLUKA-comparable quantity, since FLUKA's own USRBDX\n"
+         "# tally is likewise boundary-only. total_capture_gamma_energy_MeV is a raw\n"
+         "# (unweighted, no 1/cosTheta) KE sum, NOT the fPhotOrigin flux-weighted total.\n"
+         "# N_events," << (long long)N << "\n";
+    f << "# metric,value\n";
+    f << std::scientific << std::setprecision(6)
+      << "capture_reaction_count," << fCaptureReactionCount << "\n"
+      << "capture_gamma_rawCount," << captureGammaRawCount << "\n"
+      << "total_capture_gamma_energy_MeV," << totalEnergyMeV << "\n"
+      << "mean_gammas_per_capture," << meanGammasPerCapture << "\n"
+      << "mean_energy_per_capture_MeV," << meanEnergyPerCaptureMeV << "\n"
+      << "total_capture_gamma_energy_MeV_per_primary," << totalEnergyMeVPerPrimary << "\n";
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+void SteppingAction::WriteNeutronYieldCSV(const std::string& fname) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    std::ofstream f(fname);
+    f << "# Neutron yield per hadronic-inelastic collision (Handoff 4 offset study).\n"
+         "# key = creatorProcess|parentKEband (parent KE at the collision). neutrons_per_collision =\n"
+         "# neutron secondaries / collisions; meanKE = mean KE of those neutrons [MeV].\n"
+         "# Also per primary: collisions_per_primary, neutrons_per_primary, neutronKE_per_primary_MeV.\n"
+         "# process,band,collisions,neutrons,neutronKE_sum_MeV,neutrons_per_collision,meanKE_MeV,"
+         "collisions_per_primary,neutrons_per_primary,neutronKE_per_primary_MeV\n";
+    for (const auto& kv : fNeutronYield) {
+        auto bar = kv.first.find('|');
+        const auto& e = kv.second;
+        f << kv.first.substr(0, bar) << "," << kv.first.substr(bar+1) << ","
+          << std::scientific << std::setprecision(6)
+          << e[0] << "," << e[1] << "," << e[2] << ","
+          << (e[0] > 0 ? e[1]/e[0] : 0.) << "," << (e[1] > 0 ? e[2]/e[1] : 0.) << ","
+          << e[0]/N << "," << e[1]/N << "," << e[2]/N << "\n";
+    }
+    f.close();
+    G4cout << "[SteppingAction] Wrote " << fname << G4endl;
+}
+
+void SteppingAction::WriteNeutronElasticCSV(const std::string& fname) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    std::ofstream f(fname);
+    f << "# Neutron elastic collisions with pre-step KE >= 20 MeV (Handoff 4)\n"
+         "# band,collisions,sumKEin_MeV,sumKEout_MeV,collisions_per_primary,meanKEin_MeV,meanFracEnergyLoss\n";
+    for (const auto& kv : fNeutronElastic) {
+        const auto& e = kv.second;
+        f << kv.first << "," << std::scientific << std::setprecision(6) << e[0] << "," << e[1] << "," << e[2]
+          << "," << e[0]/N << "," << (e[0] > 0 ? e[1]/e[0] : 0.) << "," << (e[1] > 0 ? (e[1]-e[2])/e[1] : 0.) << "\n";
     }
     f.close();
     G4cout << "[SteppingAction] Wrote " << fname << G4endl;

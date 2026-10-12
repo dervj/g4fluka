@@ -3,11 +3,16 @@
 #include "G4Track.hh"
 #include "G4Neutron.hh"
 #include "G4SystemOfUnits.hh"
+#include "G4VProcess.hh"
+#include "G4RunManager.hh"
+#include "PrimaryGeneratorAction.hh"
 
 #include <fstream>
 #include <iomanip>
 #include <numeric>
 #include <cmath>
+#include <vector>
+#include <string>
 
 MeshSD::Grid MeshSD::MakeGrid(const GridSpec& spec)
 {
@@ -73,6 +78,19 @@ void MeshSD::Grid::SaveZProjection(const std::string& fname, const std::string& 
     G4cout << "[MeshSD] Wrote " << fname << G4endl;
 }
 
+// Diagnostic (Handoff 4): fixed row order for the by-origin CSV, so it's
+// trivial to diff/compare across the four W50 energy points -- same idiom
+// as SteppingAction.cc's kCatOrder for the photon-origin breakdown.
+namespace {
+const std::vector<std::string> kNeutOriginCatOrder =
+    { "PrimaryTransport", "InelasticSecondary", "EvaporationLike", "Other" };
+// Evaporation-heuristic threshold: see MeshSD.hh header note. Evaporation/
+// HP-continuum neutron spectra off W peak at ~1-2 MeV (Maxwellian-like,
+// T~1-2 MeV) and are strongly suppressed by ~2x this; 4 MeV is a
+// conservative dividing line, not a literal model boundary.
+constexpr G4double kEvapThreshold = 4.*CLHEP::MeV;
+}
+
 MeshSD::MeshSD(const G4String& name,
                const GridSpec& edepGrid,
                const GridSpec& neutGrid)
@@ -80,6 +98,15 @@ MeshSD::MeshSD(const G4String& name,
       fEdep(MakeGrid(edepGrid)),
       fNeut(MakeGrid(neutGrid))
 {
+    // Diagnostic (Handoff 4) origin-category grids: nx=ny=1 (XY-integrated
+    // from the start -- this diagnostic only needs the Z profile), same
+    // x/y bounds and z binning as the full NeutSlab grid.
+    GridSpec catSpec{ neutGrid.xmin, neutGrid.xmax, 1,
+                       neutGrid.ymin, neutGrid.ymax, 1,
+                       neutGrid.zmin, neutGrid.zmax, neutGrid.nz };
+    for (const auto& cat : kNeutOriginCatOrder) {
+        fNeutByOrigin[cat] = MakeGrid(catSpec);
+    }
 }
 
 MeshSD::~MeshSD() {}
@@ -88,6 +115,27 @@ void MeshSD::Reset()
 {
     std::fill(fEdep.data.begin(), fEdep.data.end(), 0.);
     std::fill(fNeut.data.begin(), fNeut.data.end(), 0.);
+    for (auto& kv : fNeutByOrigin) {
+        std::fill(kv.second.data.begin(), kv.second.data.end(), 0.);
+    }
+    fNeutOriginDetail.clear();
+}
+
+// Diagnostic (Handoff 4): classify a neutron TRACK's origin -- see MeshSD.hh
+// header note for the category definitions and rationale. Evaluated fresh
+// on every step (ProcessHits is called per-step), but both inputs
+// (GetCreatorProcess(), GetVertexKineticEnergy()) are fixed at track
+// creation, so the result is constant for the track's whole life.
+std::string MeshSD::ClassifyNeutronOrigin(const G4Track* track)
+{
+    const G4VProcess* creator = track->GetCreatorProcess();
+    if (!creator) return "PrimaryTransport";
+
+    G4String procName = creator->GetProcessName();
+    if (procName.find("Inelastic") == std::string::npos) return "Other";
+
+    G4double vertexKE = track->GetVertexKineticEnergy();
+    return (vertexKE < kEvapThreshold) ? "EvaporationLike" : "InelasticSecondary";
 }
 
 G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
@@ -110,6 +158,20 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
         if (stepLen > 0.) {
             G4double vol = (fNeut.dx * fNeut.dy * fNeut.dz) / (cm*cm*cm);  // cm^3
             fNeut.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), stepLen / vol);
+
+            // Diagnostic (Handoff 4): same track-length contribution, also
+            // binned by origin category -- see MeshSD.hh header note.
+            Grid& catGrid = fNeutByOrigin[ClassifyNeutronOrigin(track)];
+            G4double catVol = (catGrid.dx * catGrid.dy * catGrid.dz) / (cm*cm*cm);
+            catGrid.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), stepLen / catVol);
+
+            // Diagnostic: raw creator-process detail (global, not per-z) --
+            // same track-length contribution, keyed by the actual process name
+            // rather than the coarse category, so "Other" is not a black box.
+            const G4VProcess* rawCreator = track->GetCreatorProcess();
+            const std::string rawName = rawCreator ? std::string(rawCreator->GetProcessName().c_str())
+                                                    : std::string("<primary>");
+            fNeutOriginDetail[rawName] += stepLen / catVol;
         }
     }
 
@@ -121,4 +183,98 @@ void MeshSD::Save(const std::string& tag, int nevents) const
     double N = (nevents > 0) ? nevents : 1.;
     fEdep.SaveZProjection("Edep_Zproj_" + tag + ".csv", "Edep", N);
     fNeut.SaveZProjection("NeutFlux_Zproj_" + tag + ".csv", "NeutFlux", N);
+
+    // Diagnostic (Handoff 4): process-labeled Z-profile, XY-integrated,
+    // paired with the (unmodified) NeutFlux_Zproj_*.csv above -- see
+    // MeshSD.hh header note. Incident beam energy pulled straight from the
+    // run's PrimaryGeneratorAction, same source RunTagUtil::BuildRunTag()
+    // uses for the tag itself.
+    auto* rm = G4RunManager::GetRunManager();
+    auto* gen = rm ? dynamic_cast<const PrimaryGeneratorAction*>(rm->GetUserPrimaryGeneratorAction()) : nullptr;
+    double energyMeV = gen ? gen->GetBeamEnergy()/CLHEP::MeV : 0.;
+    WriteByOriginCSV("NeutFluxByOrigin_Zproj_" + tag + ".csv", energyMeV, N);
+    WriteOriginDetailCSV("NeutFluxByOriginDetail_" + tag + ".csv", N);
+}
+
+// Diagnostic (Handoff 4): per-z-bin process-origin composition of the
+// NeutSlab track-length flux -- see MeshSD.hh header note for category
+// definitions. fraction_of_flux is normalised PER Z-BIN (across the four
+// categories), i.e. it answers "what fraction of the flux AT THIS DEPTH
+// came from each origin", which is the number to track against z to see
+// whether evaporation-neutron buildup grows toward the slab exit (z->0).
+// Diagnostic: raw creator-process breakdown behind the coarse origin
+// categories (esp. "Other") -- see MeshSD.hh header note. Global total
+// (summed over the whole slab, not per z-bin) since the coarse categories
+// are the ones that matter spatially; this is purely "what's actually in
+// Other" transparency, same idiom as SteppingAction's PhotOriginDetail_*.csv.
+void MeshSD::WriteOriginDetailCSV(const std::string& fname, double norm) const
+{
+    double total = 0.;
+    for (const auto& kv : fNeutOriginDetail) total += kv.second;
+
+    std::vector<std::pair<std::string, double>> rows(fNeutOriginDetail.begin(), fNeutOriginDetail.end());
+    std::sort(rows.begin(), rows.end(),
+              [](const auto& a, const auto& b) { return a.second > b.second; });
+
+    std::ofstream f(fname);
+    f << "# Raw creator-process breakdown of the neutron flux origin tagging\n"
+         "# (diagnostic; MeshSD.hh/.cc ClassifyNeutronOrigin buckets everything NOT\n"
+         "# matching \"*Inelastic\" into \"Other\" -- this lists what's actually in\n"
+         "# there, e.g. photonNuclear-produced neutrons, RadioactiveDecay, etc.)\n"
+         "# category legend: <primary>=PrimaryTransport; any *Inelastic name=Inelastic-\n"
+         "# Secondary/EvaporationLike (split by vertex KE, not distinguishable here);\n"
+         "# anything else=Other.\n";
+    f << "# processName,category,value_per_primary,fraction_of_total\n";
+    for (const auto& kv : rows) {
+        std::string cat = (kv.first == "<primary>") ? "PrimaryTransport"
+                         : (kv.first.find("Inelastic") != std::string::npos) ? "InelasticSecondary/EvaporationLike"
+                         : "Other";
+        f << kv.first << "," << cat << ","
+          << std::scientific << std::setprecision(6)
+          << kv.second / norm << "," << (total > 0 ? kv.second / total : 0.) << "\n";
+    }
+    f.close();
+    G4cout << "[MeshSD] Wrote " << fname << G4endl;
+}
+
+void MeshSD::WriteByOriginCSV(const std::string& fname, double energyMeV, double norm) const
+{
+    int nz = fNeut.spec.nz;
+    std::vector<double> zTotal(nz, 0.);
+    std::map<std::string, std::vector<double>> zByCat;
+    for (const auto& cat : kNeutOriginCatOrder) {
+        auto it = fNeutByOrigin.find(cat);
+        std::vector<double> prof(nz, 0.);
+        if (it != fNeutByOrigin.end()) {
+            const Grid& g = it->second;
+            for (int iz=0; iz<nz; ++iz) prof[iz] = g.data[iz];  // nx=ny=1
+        }
+        zByCat[cat] = prof;
+        for (int iz=0; iz<nz; ++iz) zTotal[iz] += prof[iz];
+    }
+
+    std::ofstream f(fname);
+    f << "# Neutron flux Z-profile (XY-integrated), broken down by track "
+         "origin category -- diagnostic, W50 neutron flux Z-profile anomaly\n"
+         "# follow-up (Handoff 4). Companion to NeutFlux_Zproj_"
+      << fname.substr(fname.find("_Zproj_")+7) << " (whose z bins/values this reproduces\n"
+         "# when the categories below are summed); G4-only (no FLUKA-comparable\n"
+         "# breakdown exists) -- see MeshSD.hh header note for category definitions and\n"
+         "# the EvaporationLike energy-threshold heuristic.\n"
+         "# fraction_of_flux is normalised PER Z-BIN across the 4 categories.\n";
+    f << "# z_lo_cm,z_hi_cm,z_cm,incident_neutron_energy_MeV,process_tag,value_per_primary,fraction_of_flux\n";
+    for (int iz=0; iz<nz; ++iz) {
+        double zlo = fNeut.spec.zmin + iz*fNeut.dz;
+        double zhi = zlo + fNeut.dz;
+        double zc  = 0.5*(zlo+zhi);
+        for (const auto& cat : kNeutOriginCatOrder) {
+            double val = zByCat[cat][iz] / norm;
+            double frac = (zTotal[iz] > 0.) ? zByCat[cat][iz]/zTotal[iz] : 0.;
+            f << std::scientific << std::setprecision(6)
+              << zlo/cm << "," << zhi/cm << "," << zc/cm << ","
+              << energyMeV << "," << cat << "," << val << "," << frac << "\n";
+        }
+    }
+    f.close();
+    G4cout << "[MeshSD] Wrote " << fname << G4endl;
 }

@@ -1,0 +1,33 @@
+# procdiag_W50.mac
+# Extends procdiag_BPE.mac's diagnostic scoring (PhotOrigin/PhotOriginDetail
+# creator-process breakdown, PhotNeutronKESplit sub-20MeV split, CosTheta*,
+# Edep_Zproj, NeutFlux_Zproj, YldNeut, alongside the normal Bdx* outputs) to
+# the 50 cm Tungsten geometry -- tungsten is the higher-hadronic-yield case,
+# where the FLUKA.CERN-interface effect established on BPE should be
+# clearest. Native G4 (FTFP_BERT_HP) build only -- run with build/g4fluka.
+# Companion: interfacediag_W50.mac (same energies, build_fluka/ +
+# G4FLUKA_PHYSLIST=interface).
+#
+# Energies: 10/50/200/500 MeV. Matches the BPE interface-hypothesis energy
+# set (50/200/500) plus 10 MeV as a below-the-20-MeV-floor control point
+# (the interface shouldn't do anything at 10 MeV -- useful cross-check).
+# Standalone FLUKA reference already exists for Tungsten at exactly these
+# four energies (plus 0.1/1 MeV, not used here): see
+# imports/*_FLUKA_W_50cm_{10,50,200,500}MeV_proThOff_tab.lis -- no new
+# FLUKA run needed. 500k events/energy, matching every other diagnostic in
+# this project.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 10 MeV
+/run/beamOn 500000
+
+/beam/energy 50 MeV
+/run/beamOn 500000
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000

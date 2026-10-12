@@ -40,12 +40,34 @@ public:
     // (secondary proton-induced reactions contribute a smaller share of
     // the same de-excitation-gamma population; low-effort add-on to the
     // primary neutronInelastic swap).
-    explicit PhysicsListFluka(G4int verbose = 1, G4bool swapProton = true);
+    // xsOnly: cross-section-isolation diagnostic (Handoff 4, W50 50 MeV drift).
+    // Keeps stock FTFP_BERT_HP's native Bertini/FTFP FINAL-STATE models for
+    // neutronInelastic and only attaches FLUKAInelasticScatteringXS above the
+    // 20 MeV HP range (same dataset order as the full interface: FLUKA XS,
+    // then HP XS so HP keeps <=20 MeV). protonInelastic untouched. Selected
+    // via G4FLUKA_PHYSLIST=nativemodel_flukaxs (see g4fluka.cc).
+    // swapAllHadrons: production configuration for the G4+PEANUT vs FLUKA
+    // paper (option B). On top of the n/p swap, also replaces the inelastic
+    // process of every other hadron the interface's own reference list
+    // (FLUKAHadronInelasticPhysicsConstructor) covers -- pi+-, kaons,
+    // hyperons, anti-hyperons, light anti-ions, B/C hadrons -- with FLUKA
+    // XS + model, while EM, decay, elastic, ion and stopping physics stay
+    // stock FTFP_BERT_HP. Native-vs-interface is then a single variable
+    // ("FLUKA hadronics on/off"). Selected via G4FLUKA_PHYSLIST=interface_allhad.
+    explicit PhysicsListFluka(G4int verbose = 1, G4bool swapProton = true, G4bool xsOnly = false,
+                              G4bool swapAllHadrons = false);
 
     void ConstructProcess() override;
 
 private:
     G4bool fSwapProton;
+    G4bool fXSOnly;
+    G4bool fSwapAllHadrons;
+
+    // Replace the inelastic process of every hadron outside n/p that the
+    // interface's reference list covers. Keeps each process's native name
+    // (e.g. "pi+Inelastic") so creator-process tallies stay comparable.
+    void ReplaceOtherHadronsWithFLUKA();
 
     // Replace <particle>Inelastic with a FLUKA-backed G4HadronInelasticProcess.
     // hpCutoverBelow20MeV: if true, keep G4's native G4ParticleHPInelastic

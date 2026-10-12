@@ -1,0 +1,26 @@
+# protdiag500_W50.mac
+# 500 MeV BdxProt-undershoot follow-up: production(vertex)-vs-boundary
+# proton spectrum + pion-yield-per-collision diagnostic (see
+# SteppingAction.hh header note, "500 MeV proton undershoot" task).
+# Native (non-interface) build. Companion: interfacediag_protdiag500_W50.mac
+# (build_fluka/ + G4FLUKA_PHYSLIST=interface).
+#
+# 500 MeV ONLY (200 MeV is the clean control per task scope, not rerun).
+# 50000 events -- 1/10 of the project's usual 500k full-statistics point.
+# Deliberately reduced: the new VertexProt/PionYieldPerCollision tallies
+# already show strong statistics (thousands of vertex protons, tens of
+# pions) at even 500 events in a smoke test, and don't need to reproduce
+# any existing published number (unlike BdxProt, which is reused
+# unmodified from the existing full-500k procdiag/W50 run for the FLUKA-
+# comparison ratio -- this run's own BdxProt/BdxProtRaw are for the
+# self-consistent vertex-vs-boundary survival-fraction comparison only,
+# not a replacement). 50000 events keeps wall-clock to well under an hour
+# (measured ~0.053 s/event for this geometry/energy) while giving ~10x
+# better statistics than a "mini" (5000-event) run on the boundary-
+# crossing tally, which is the sparsest of the new quantities.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 500 MeV
+/run/beamOn 50000

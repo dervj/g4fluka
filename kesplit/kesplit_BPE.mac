@@ -1,0 +1,30 @@
+# kesplit_BPE.mac
+# Sub-20 MeV cascade fraction diagnostic, follow-up to the FLUKA.CERN-
+# interface hypothesis test (interfacediag/): the interface swap dropped
+# the G4/FLUKA photon ratio from ~2.7-3.9 to ~1.2-1.4 but didn't reach
+# 1.0. The interface only replaces neutronInelastic for incident-neutron
+# KE >= 20 MeV; below that floor, even the interface physics list falls
+# back to G4's native de-excitation model. This run uses the SAME native
+# FTFP_BERT_HP build as procdiag_BPE.mac/cosdiag_BPE.mac (build/, not
+# build_fluka/) with SteppingAction's new pass-1/pass-2 tagging (see
+# SteppingAction.hh) to split PhotOrigin's "neutronInelastic" bucket by
+# whether the parent neutron's KE at the collision was above or below
+# 20 MeV, producing PhotNeutronKESplit_*.csv alongside the normal
+# Bdx*/PhotOrigin* outputs, at the same three energies and statistics as
+# procdiag_BPE.mac. No random seed is set anywhere in this project (G4
+# uses its fixed default engine seed), so this run's Bdx*/PhotOrigin*
+# outputs are expected to reproduce procdiag/BPE105's byte-for-byte --
+# used as a determinism sanity check alongside the new CSV. Not part of
+# the official condor scan.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 50 MeV
+/run/beamOn 500000
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000

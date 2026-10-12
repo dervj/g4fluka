@@ -1,0 +1,31 @@
+# interfacediag_W50.mac
+# FLUKA.CERN-interface hypothesis test extended to the 50 cm Tungsten
+# geometry -- the higher-hadronic-yield case where the fused G4+PEANUT
+# comparison should show its clearest and most consequential effect.
+# Same geometry, EM physics, elastic scattering, HP neutron transport
+# (<20 MeV), production cuts, energies, and statistics as procdiag_W50.mac
+# -- the ONLY difference is the physics list: run this macro with the
+# g4fluka binary built against G4_USE_FLUKA=1 (build_fluka/) and
+# G4FLUKA_PHYSLIST=interface set in the environment, so neutronInelastic
+# and protonInelastic are backed by the FLUKA.CERN interface (PEANUT) for
+# E >= 20 MeV instead of Bertini/FTFP; everything else in FTFP_BERT_HP
+# (including neutronInelastic below 20 MeV, which the interface does not
+# cover) is untouched. See include/PhysicsListFluka.hh for exactly what
+# is/isn't swapped.
+#
+# Energies: 10/50/200/500 MeV -- see procdiag_W50.mac header for why.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 10 MeV
+/run/beamOn 500000
+
+/beam/energy 50 MeV
+/run/beamOn 500000
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000

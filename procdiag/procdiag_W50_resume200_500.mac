@@ -1,0 +1,18 @@
+# procdiag_W50_resume200_500.mac
+# Resume of procdiag_W50.mac's native (build/) run after the original
+# process was killed (session teardown, not a crash) mid-way through the
+# 200 MeV point -- 10/50 MeV had already completed and their output files
+# in procdiag/W50/ are valid and untouched by this macro. Only 200/500 MeV
+# remain. Same geometry/stats as the original; each /run/beamOn is an
+# independent 500k-event sample regardless of which macro file it's issued
+# from, so this isn't a "resume" in the RNG-stream sense -- just the two
+# outstanding energy points, writing into the same procdiag/W50/ directory.
+/det/setMaterial Tungsten
+/det/setThickness 50 cm
+/run/initialize
+
+/beam/energy 200 MeV
+/run/beamOn 500000
+
+/beam/energy 500 MeV
+/run/beamOn 500000

@@ -1,0 +1,7 @@
+# 200 MeV neutron beam, BPE 10.5 cm, 1M events: attribution of the 10-16 MeV photon shoulder
+# (PhotByKEandZ_*.csv = neutronInelastic boundary photons by parent-KE class and target Z)
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+/beam/energy 200 MeV
+/run/beamOn 1000000

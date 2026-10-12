@@ -1,0 +1,13 @@
+# interfacediag_BPE_200only_highstat.mac
+# Targeted high-statistics re-run of the 200 MeV point only
+# (G4FLUKA_PHYSLIST=interface build_fluka/), Handoff 2 (BPE >200 MeV photon
+# tail follow-up): interfacediag_BPE_200_500only.mac's 500k-event pass left
+# only 27 raw photons in the top-decade tail (E in [20,200] MeV) at 200 MeV
+# -- too thin to read a creator-process composition off of. 10x the events
+# (5M), same geometry/physics list.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 200 MeV
+/run/beamOn 5000000

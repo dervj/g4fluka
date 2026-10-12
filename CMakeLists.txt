@@ -64,3 +64,11 @@ file(GLOB MACROS macros/*.mac)
 foreach(_mac ${MACROS})
     configure_file(${_mac} ${PROJECT_BINARY_DIR} COPYONLY)
 endforeach()
+
+# Cross-section probe (neutron in W, native vs FLUKA-interface data sets)
+add_executable(xsprobe probe/xsprobe.cc ${SOURCES})
+target_link_libraries(xsprobe ${Geant4_LIBRARIES})
+if(G4_USE_FLUKA)
+    target_link_libraries(xsprobe ${FLUKAInterface_LIBRARIES}
+        -L$ENV{FLUKA_LIB_DIR} -lgeometry -ldata -lmath -ltool -lz -lpthread)
+endif()

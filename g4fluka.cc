@@ -60,15 +60,27 @@ int main(int argc, char** argv)
     // value) is the stock, unmodified FTFP_BERT_HP used by every other run.
     G4VModularPhysicsList* physicsList = nullptr;
     G4bool usingFlukaInterface = false;
+    G4bool flukaXSOnly = false;   // native models + FLUKA XS only (diagnostic)
+    G4bool flukaAllHadrons = false;   // interface_allhad: production config (all hadrons swapped)
 #ifdef G4_USE_FLUKA
     if (const char* env = std::getenv("G4FLUKA_PHYSLIST")) {
         const G4String val(env);
-        usingFlukaInterface = (val == "interface" || val == "fluka");
+        usingFlukaInterface = (val == "interface" || val == "fluka" || val == "nativemodel_flukaxs"
+                               || val == "interface_allhad");
+        flukaXSOnly = (val == "nativemodel_flukaxs");
+        flukaAllHadrons = (val == "interface_allhad");
+    }
+    if (!usingFlukaInterface) {
+        // This binary was built with the interface but is running stock
+        // FTFP_BERT_HP -- legitimate for native runs, but previously easy to
+        // hit by accident (forgotten G4FLUKA_PHYSLIST), so say so loudly.
+        G4cout << "\n*** g4fluka: G4FLUKA_PHYSLIST not set to an interface mode -- "
+               << "running STOCK FTFP_BERT_HP (no FLUKA physics) ***\n" << G4endl;
     }
 #endif
     if (usingFlukaInterface) {
 #ifdef G4_USE_FLUKA
-        physicsList = new PhysicsListFluka();
+        physicsList = new PhysicsListFluka(1, true, flukaXSOnly, flukaAllHadrons);
 #endif
     } else {
         physicsList = new FTFP_BERT_HP();

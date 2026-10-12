@@ -132,12 +132,26 @@ def autoscale_ratio_axis(axr, ratio):
     0-2 window, which silently clips real discrepancies (e.g. BdxCHad ratios
     as low as ~0.01, or BdxElec ratios approaching 2). Switches to a log
     scale when the ratio spans more than a decade, since a linear axis can't
-    show a 0.01-1 spread and a ~1 spread on the same panel."""
+    show a 0.01-1 spread and a ~1 spread on the same panel.
+
+    The linear-vs-log decision (and the linear-mode limits) are based on a
+    robust (3rd-97th percentile) range rather than the strict min/max --
+    the sparser W50 charged-hadron/proton spectra can have a single
+    near-empty bin swing to a wild ratio (a 1-2-count bin is enormously
+    noisy), and using the true min/max let that one bin force the whole
+    panel into log scale even when the bulk of the points would read
+    cleanly on a linear axis. Every point is still plotted -- an extreme
+    outlier just may fall outside the visible range in linear mode
+    (matplotlib clips, doesn't rescale/distort), same as any other axis
+    limit choice."""
     valid = ratio[np.isfinite(ratio) & (ratio > 0)]
     if valid.size == 0:
         axr.set_ylim(0, 2)
         return
-    lo, hi = float(np.min(valid)), float(np.max(valid))
+    if valid.size >= 8:
+        lo, hi = (float(x) for x in np.percentile(valid, [3, 97]))
+    else:
+        lo, hi = float(np.min(valid)), float(np.max(valid))
     # Always keep 1.0 (perfect agreement) in view for reference.
     lo, hi = min(lo, 1.0), max(hi, 1.0)
     if hi / lo > 10:

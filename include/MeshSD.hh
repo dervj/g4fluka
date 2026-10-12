@@ -3,6 +3,9 @@
 #include "G4Step.hh"
 #include <vector>
 #include <string>
+#include <map>
+
+class G4Track;
 
 // ─────────────────────────────────────────────────────────────────
 // MeshSD  – 3-D Cartesian mesh sensitive detector
@@ -14,6 +17,40 @@
 //
 // A G4LogicalVolume can only carry ONE sensitive detector, so both grids
 // (which use independent binnings) are scored by a single SD instance.
+//
+// Diagnostic (Handoff 4, W50 50 MeV neutron-flux Z-profile anomaly):
+// alongside the existing (process-blind) NeutSlab track-length tally, also
+// bucket that same neutron flux by the track's ORIGIN -- primary/transport,
+// inelastic-secondary, or evaporation-like -- per z-bin, XY-integrated
+// (same projection as NeutFlux_Zproj_*.csv). G4-only: FLUKA doesn't expose
+// an equivalent creator-process breakdown, so this has no FLUKA-comparable
+// counterpart and the existing native/interface/FLUKA ratio scoring above
+// is untouched.
+//
+// Classification (see MeshSD.cc's ClassifyNeutronOrigin for the full
+// rationale): every step of a given neutron TRACK gets the same category,
+// since G4Track::GetCreatorProcess() and GetVertexKineticEnergy() are both
+// fixed at the track's creation and don't change as it's transported
+// (elastic scattering reuses the same track, it doesn't spawn a new one).
+//   PrimaryTransport   -- no creator process (the beam neutron itself,
+//                         possibly after one or more elastic scatters)
+//   InelasticSecondary -- created by a *Inelastic process, vertex KE at
+//                         or above the evaporation-heuristic threshold
+//   EvaporationLike    -- created by a *Inelastic process, vertex KE
+//                         below the threshold (evaporation/HP-continuum
+//                         spectra peak at ~1-2 MeV for W; this is an
+//                         energy-shape heuristic, NOT a literal
+//                         G4Evaporation-model tag -- GetCreatorProcess()
+//                         alone can't distinguish INC/cascade knock-on
+//                         neutrons from evaporation-phase neutrons within
+//                         the same neutronInelastic/protonInelastic
+//                         process, so this project's usual pattern
+//                         (energy-threshold split, as already used for the
+//                         Below20MeV/Above20MeV photon cascade split in
+//                         SteppingAction.cc) stands in for it)
+//   Other              -- any other creator process (Decay,
+//                         RadioactiveDecay, fission, ...) -- expected
+//                         near-zero for a pure neutron beam on W
 // ─────────────────────────────────────────────────────────────────
 
 class MeshSD : public G4VSensitiveDetector
@@ -53,6 +90,22 @@ private:
 
     Grid fEdep;
     Grid fNeut;
+
+    // Diagnostic (Handoff 4): one Z-only Grid per origin category (nx=ny=1,
+    // same x/y bounds and z binning as fNeut -- reuses fNeut's own
+    // AddAlongZ/SaveZProjection overlap-apportionment logic unmodified;
+    // see MeshSD.hh header note above and MeshSD.cc for category defs).
+    std::map<std::string, Grid> fNeutByOrigin;
+    void WriteByOriginCSV(const std::string& fname, double energyMeV, double norm) const;
+    static std::string ClassifyNeutronOrigin(const G4Track* track);
+
+    // Diagnostic (raw creator-process breakdown, esp. of the "Other" category):
+    // GLOBAL (not per-z, unlike fNeutByOrigin) track-length flux by the raw
+    // G4Track::GetCreatorProcess() name -- "<primary>" sentinel for no creator
+    // process. Same idiom as SteppingAction's PhotOriginDetail_*.csv (summary
+    // category + raw-process detail pair) but for the neutron origin tagging.
+    std::map<std::string, double> fNeutOriginDetail;
+    void WriteOriginDetailCSV(const std::string& fname, double norm) const;
 
     static Grid MakeGrid(const GridSpec& spec);
 };

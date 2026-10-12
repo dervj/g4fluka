@@ -1,0 +1,7 @@
+# Monoenergetic 14 MeV neutron beam on BPE 10.5cm, native G4 (FTFP_BERT_HP; identical to the
+# interface build below 20 MeV). Isolates sub-20 MeV neutron gamma production from PEANUT/cascade.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+/beam/energy 14 MeV
+/run/beamOn 5000000

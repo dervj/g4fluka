@@ -11,10 +11,19 @@
 #include "G4VProcess.hh"
 #include "G4PhysicsListHelper.hh"
 #include "G4HadronInelasticProcess.hh"
+#include "G4HadronicProcess.hh"
 #include "G4ParticleHPInelasticData.hh"
 #include "G4ParticleHPInelastic.hh"
 #include "G4SystemOfUnits.hh"
 #include "G4Exception.hh"
+#include "G4VCrossSectionDataSet.hh"
+#include "G4DynamicParticle.hh"
+#include "G4ParticleTable.hh"
+#include "G4HadParticles.hh"
+#include "G4HadronicParameters.hh"
+#include <cstdlib>
+#include <cstdio>
+#include <vector>
 
 // FLUKA.CERN interface (source/fluka_G4_physics_list, source/fluka5/...)
 #include "FLUKAInelasticScatteringXS.hh"
@@ -22,19 +31,55 @@
 #include "fluka_interface.hh"
 
 namespace {
+    // Diagnostic (Handoff 4, xs-only mode): FLUKA inelastic XS restricted to a
+    // kinetic-energy window [lo,hi); outside it the previously registered
+    // dataset (native BGG, or HP <=20 MeV) is used, since G4CrossSectionDataStore
+    // takes the last-added applicable dataset. Used to localise WHICH energy
+    // range of the native-vs-FLUKA cross-section difference drives the
+    // 50 MeV depth drift. Step discontinuities at the window edges are expected.
+    class WindowedFlukaXS final : public G4VCrossSectionDataSet {
+    public:
+        WindowedFlukaXS(G4double lo, G4double hi)
+            : G4VCrossSectionDataSet("WindowedFlukaXS"), fLo(lo), fHi(hi),
+              fInner(new FLUKAInelasticScatteringXS()) {}
+        void CrossSectionDescription(std::ostream& os) const override {
+            os << "WindowedFlukaXS: FLUKA inelastic XS only for " << fLo/CLHEP::MeV
+               << " <= E < " << fHi/CLHEP::MeV << " MeV\n";
+        }
+        G4bool IsElementApplicable(const G4DynamicParticle*, G4int, const G4Material*) override {
+            return false;
+        }
+        G4bool IsIsoApplicable(const G4DynamicParticle* p, G4int Z, G4int A,
+                               const G4Element* e, const G4Material* m) override {
+            const G4double ke = p->GetKineticEnergy();
+            return ke >= fLo && ke < fHi && fInner->IsIsoApplicable(p, Z, A, e, m);
+        }
+        G4double GetIsoCrossSection(const G4DynamicParticle* p, G4int Z, G4int A,
+                                    const G4Isotope* i, const G4Element* e,
+                                    const G4Material* m) override {
+            return fInner->GetIsoCrossSection(p, Z, A, i, e, m);
+        }
+    private:
+        G4double fLo, fHi;
+        FLUKAInelasticScatteringXS* fInner;
+    };
+
     // Interface floor -- matches FLUKAHadronInelasticPhysicsConstructor's
     // fNeutronHPMaxE / fNeutronFLUKAMinE (both 20 MeV there too).
     constexpr G4double kFlukaMinE = 20. * CLHEP::MeV;
     constexpr G4double kHPMaxE    = 20. * CLHEP::MeV;
 }
 
-PhysicsListFluka::PhysicsListFluka(G4int verbose, G4bool swapProton)
-    : FTFP_BERT_HP(verbose), fSwapProton(swapProton)
+PhysicsListFluka::PhysicsListFluka(G4int verbose, G4bool swapProton, G4bool xsOnly,
+                                   G4bool swapAllHadrons)
+    : FTFP_BERT_HP(verbose), fSwapProton(swapProton), fXSOnly(xsOnly),
+      fSwapAllHadrons(swapAllHadrons)
 {
     if (verbose > 0) {
         G4cout << "<<< Geant4 Physics List simulation engine: PhysicsListFluka"
                << " (FTFP_BERT_HP + FLUKA.CERN neutronInelastic"
                << (fSwapProton ? " + protonInelastic" : "")
+               << (fSwapAllHadrons ? " + all other hadron inelastic" : "")
                << ")" << G4endl << G4endl;
     }
 
@@ -56,6 +101,35 @@ void PhysicsListFluka::ConstructProcess()
     // it's the base class's own ConstructProcess().
     FTFP_BERT_HP::ConstructProcess();
 
+    if (fXSOnly) {
+        // Cross-section-isolation diagnostic: keep native neutronInelastic
+        // models, swap only the cross section above the HP range. Dataset
+        // priority is last-added-first, so add FLUKA XS then HP XS again so
+        // HP still owns <=20 MeV (mirrors ReplaceInelasticWithFLUKA's order).
+        auto* nproc = dynamic_cast<G4HadronicProcess*>(
+            G4Neutron::Neutron()->GetProcessManager()->GetProcess("neutronInelastic"));
+        if (!nproc) {
+            G4Exception("PhysicsListFluka::ConstructProcess", "NoNeutronInel",
+                        FatalException, "neutronInelastic not found.");
+            return;
+        }
+        // Optional energy window (MeV) for the FLUKA XS: G4FLUKA_XSWIN="lo,hi".
+        // Unset -> FLUKA XS at all energies (previous behaviour).
+        if (const char* w = std::getenv("G4FLUKA_XSWIN")) {
+            double lo = 0., hi = 0.;
+            if (std::sscanf(w, "%lf,%lf", &lo, &hi) == 2) {
+                G4cout << "PhysicsListFluka: FLUKA XS window [" << lo << "," << hi << ") MeV" << G4endl;
+                nproc->AddDataSet(new WindowedFlukaXS(lo*CLHEP::MeV, hi*CLHEP::MeV));
+            } else {
+                G4Exception("PhysicsListFluka", "BadXSWIN", FatalException, "G4FLUKA_XSWIN must be 'lo,hi' in MeV");
+            }
+        } else {
+            nproc->AddDataSet(new FLUKAInelasticScatteringXS());
+        }
+        nproc->AddDataSet(new G4ParticleHPInelasticData(G4Neutron::Neutron()));
+        return;
+    }
+
     // Now surgically replace neutronInelastic (always -- this is the
     // process driving ~75-95% of the scored photon flux, see g4fluka
     // procdiag investigation) and, optionally, protonInelastic.
@@ -63,6 +137,55 @@ void PhysicsListFluka::ConstructProcess()
     if (fSwapProton) {
         ReplaceInelasticWithFLUKA(G4Proton::Proton(), "protonInelastic", false);
     }
+    if (fSwapAllHadrons) {
+        ReplaceOtherHadronsWithFLUKA();
+    }
+}
+
+void PhysicsListFluka::ReplaceOtherHadronsWithFLUKA()
+{
+    // Same particle set, and same heavy-hadron gating, as
+    // FLUKAHadronInelasticPhysicsConstructor::ConstructProcess().
+    std::vector<G4int> pdgIds = {211, -211};
+    const auto& kaons = G4HadParticles::GetKaons();
+    pdgIds.insert(pdgIds.end(), kaons.begin(), kaons.end());
+
+    const auto param = G4HadronicParameters::Instance();
+    if (param->GetMaxEnergy() > param->EnergyThresholdForHeavyHadrons()) {
+        for (const auto* list : {&G4HadParticles::GetHyperons(),
+                                 &G4HadParticles::GetAntiHyperons(),
+                                 &G4HadParticles::GetLightAntiIons()}) {
+            pdgIds.insert(pdgIds.end(), list->begin(), list->end());
+        }
+        if (param->EnableBCParticles()) {
+            const auto& bc = G4HadParticles::GetBCHadrons();
+            pdgIds.insert(pdgIds.end(), bc.begin(), bc.end());
+        }
+    }
+
+    G4ParticleTable* table = G4ParticleTable::GetParticleTable();
+    G4int nSwapped = 0;
+    for (G4int pdg : pdgIds) {
+        G4ParticleDefinition* particle = table->FindParticle(pdg);
+        if (!particle || !particle->GetProcessManager()) continue;
+
+        // Find the stock inelastic process by subtype, not by name, so
+        // naming differences across particle families don't matter.
+        G4String procName = particle->GetParticleName() + "Inelastic";
+        G4ProcessVector* procList = particle->GetProcessManager()->GetProcessList();
+        for (std::size_t i = 0; i < procList->size(); ++i) {
+            G4VProcess* proc = (*procList)[i];
+            if (proc->GetProcessType() == fHadronic &&
+                proc->GetProcessSubType() == fHadronInelastic) {
+                procName = proc->GetProcessName();
+                break;
+            }
+        }
+        ReplaceInelasticWithFLUKA(particle, procName, false);
+        ++nSwapped;
+    }
+    G4cout << "PhysicsListFluka: FLUKA inelastic swapped in for " << nSwapped
+           << " hadron species beyond n/p" << G4endl;
 }
 
 void PhysicsListFluka::ReplaceInelasticWithFLUKA(G4ParticleDefinition* particle,

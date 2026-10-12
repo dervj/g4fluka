@@ -5,6 +5,7 @@
 #include <string>
 #include <map>
 #include <utility>
+#include <array>
 
 class DetectorConstruction;
 class G4Step;
@@ -47,6 +48,26 @@ class G4Step;
 //   gives the same broken out by raw process name, sorted by weighted flux,
 //   so the composition of each category (esp. "Other") stays visible instead
 //   of being silently swallowed by an over-eager classifier.
+//
+//   PhotNeutronKESplit: follow-up to the FLUKA.CERN-interface hypothesis
+//   test (G4/FLUKA photon ratio drops from ~2.7-3.9 to ~1.2-1.4 with the
+//   interface swapped in for neutronInelastic, but doesn't reach 1.0). The
+//   interface only replaces neutronInelastic for incident-neutron KE >=
+//   20 MeV; below that floor, de-excitation gammas are still produced by
+//   G4's native model even inside the interface physics list. This splits
+//   PhotOrigin's "neutronInelastic" bucket by whether the parent neutron's
+//   kinetic energy AT THE COLLISION that produced the photon was above or
+//   below 20 MeV, to test whether that sub-20-MeV population's weighted-
+//   flux share tracks the shape of the residual (post-interface) ratio.
+//   The KE is captured at photon-creation time via a G4VUserTrackInformation
+//   attached directly to each neutronInelastic-created gamma secondary (see
+//   NeutronKEInfo in SteppingAction.cc) -- by the time the photon reaches
+//   the scoring boundary it's no longer possible to ask "what was your
+//   parent's kinetic energy when it created you" any other way. (A
+//   trackID-keyed map was tried first and doesn't work: secondary track
+//   IDs are not yet assigned at the point they're visible via
+//   G4Step::GetSecondaryInCurrentStep() in the creating step -- they all
+//   read back as 0 -- so trackID can't be used as a correlation key here.)
 //
 // All data are accumulated per run and written to plain-text CSV files
 // for easy comparison with FLUKA.
@@ -102,12 +123,228 @@ private:
     // cut (ib >= 0), so totals here match CosThetaPhot's total_crossings.
     std::map<G4String, std::pair<double,double>> fPhotOrigin;
 
+    // ── Diagnostic: sub-20 MeV cascade fraction for neutronInelastic photons
+    // (FLUKA.CERN-interface residual-ratio follow-up) ──────────────────
+    // Populated in two passes within UserSteppingAction:
+    //  1. Unconditionally, on EVERY step (not gated behind the boundary-
+    //     crossing check below -- the inelastic collision itself happens
+    //     wherever in the geometry, essentially never exactly at the
+    //     SLAB->DSTRM plane): if the stepping track is a neutron and the
+    //     step's process is "neutronInelastic", attach a NeutronKEInfo
+    //     (the neutron's PreStepPoint kinetic energy, i.e. its KE going
+    //     INTO the collision) to each gamma secondary produced in that
+    //     same step, via G4Track::SetUserInformation() (G4's hadronic
+    //     models return the full final state -- cascade + evaporation +
+    //     deexcitation gammas -- as secondaries of the ONE step where the
+    //     process fires, so this reliably catches them).
+    //  2. At photon boundary-crossing scoring (same place PhotOrigin is
+    //     filled): for photons whose creator process is exactly
+    //     "neutronInelastic", read back that track's NeutronKEInfo (if
+    //     any) to classify Below20MeV/Above20MeV into
+    //     fPhotNeutronKESplit.
+    // No per-event bookkeeping needed -- the info is owned by the G4Track
+    // object itself (deleted by the G4 kernel when the track is), not by
+    // any state here.
+
+    // {rawCount, weightedFlux} (same 1/cosTheta weight as BdxPhot/
+    // fPhotOrigin), keyed by "Below20MeV"/"Above20MeV"/"Unknown". "Unknown"
+    // covers a neutronInelastic-tagged photon whose creating step wasn't
+    // captured by pass 1 above (not expected -- see WriteNeutronKESplitCSV
+    // note if it turns out non-negligible).
+    std::map<G4String, std::pair<double,double>> fPhotNeutronKESplit;
+
+    // Same classification as fPhotNeutronKESplit, but ALSO binned by the
+    // photon's own energy (fCharBins, same 100 bins as fBdxPhot) instead of
+    // collapsed to a single energy-integrated total -- follow-up to test
+    // whether the Below20MeV (parent-neutron-KE) population's photon-energy
+    // SHAPE, not just its integrated share, concentrates in a particular
+    // band (see BPE105_PHOTSPECTRUM_10MEV_KINK.md: the interface curve
+    // shows a localized excess over FLUKA-standalone at ~10-20 MeV that
+    // isn't explained by its usual bulk normalization offset, and this
+    // sub-20-MeV-neutron-KE population -- native G4 de-excitation physics,
+    // shared identically by native and interface builds -- is the leading
+    // candidate). Outer index: 0=Below20MeV, 1=Above20MeV, 2=Unknown
+    // (kNeutronKECategories order). Inner index: fCharBins bin.
+    // Production-side (NOT boundary-gated) gamma yield by creator process and
+    // TARGET nucleus Z, for gammas >= 5 MeV at creation, binned in creation
+    // energy (fCharBins). Key "<process>_Z<n>", raw counts. Identifies which
+    // nuclide/channel makes the 10-16 MeV sub-20 MeV-neutron gammas (see
+    // BPE105_PHOTSPECTRUM_10MEV_KINK.md follow-up).
+    std::map<std::string, std::vector<double>> fGammaProdByTarget;
+    void WriteGammaProdByTargetCSV(const std::string& fname) const;
+    std::map<std::string, std::vector<double>> fPhotByKEandZ;   // weighted flux per fCharBins bin
+    void WritePhotByKEandZCSV(const std::string& fname) const;
+    std::map<std::string, std::vector<double>> fProdGammaSpec;   // per Z_pKE key, gamma counts per fCharBins bin
+    std::map<std::string, double> fProdCollisions;
+    void WriteProdGammaPerCollisionCSV(const std::string& fname) const;
+    std::map<std::string, std::map<std::string, std::pair<double,double>>> fProdInventory;  // key -> species -> {count, sumKE_MeV}
+    std::map<std::string, std::vector<double>> fProdResidual;   // "Z<n>_<resid>" -> {collisions, g0.1-0.5, g0.5-4, g>=4}
+    std::map<std::string, std::vector<double>> fPhotOriginByEnergy;   // creator process -> weighted flux per fCharBins bin
+    void WriteInventoryCSVs(const std::string& tag) const;
+    std::vector<double> fBdxPhotW2, fBdxPhotN;                                 // sum w^2 and raw count per BdxPhot bin
+    std::map<std::string, std::vector<double>> fPhotByKEandZW2, fPhotOriginByEnergyW2;
+    std::map<std::string, std::vector<double>> fGammaProdFine;                 // key -> 400 x 0.05 MeV bins
+    void WriteStatCSVs(const std::string& tag) const;
+
+    std::vector<std::vector<double>> fPhotNeutronKESplitByEnergyCount;
+    std::vector<std::vector<double>> fPhotNeutronKESplitByEnergyWeight;
+
+    // ── Diagnostic: vertex-vs-boundary proton spectrum + pion-yield-per-
+    // collision (500 MeV BdxProt undershoot follow-up) ──────────────────
+    // Both blocks fill unconditionally, on EVERY step whose track is a
+    // proton or neutron and whose PostStepPoint process is exactly
+    // "protonInelastic" or "neutronInelastic" -- the two processes the
+    // FLUKA.CERN interface replaces (see PhysicsListFluka.cc). No deferred
+    // cross-step lookup needed here (unlike NeutronKEInfo above): every
+    // quantity below is read directly off the SAME step that produces it,
+    // at G4Step::GetSecondaryInCurrentStep() time.
+    //
+    // Distinguishes two competing explanations for the ~29-31% BdxProt
+    // undershoot seen in both G4 builds at 500 MeV (not present at 200
+    // MeV, where BdxProt matches FLUKA closely):
+    //   - production/nuclear-model effect (leading hypothesis: PEANUT vs.
+    //     Bertini branch differently into pion-producing channels once the
+    //     free-nucleon pion threshold, ~290 MeV, opens up, depleting the
+    //     leading-proton population at the vertex) -- diagnosed by
+    //     fVertexProt / fVertexProtByProcess / fVertexProtByModel below.
+    //   - downstream transport/coupling effect -- diagnosed by comparing
+    //     fVertexProt's spectral shape against fBdxProtRaw's (both raw,
+    //     unweighted per-primary counts, so directly comparable; fBdxProt
+    //     itself stays 1/cosTheta-weighted for the FLUKA comparison and is
+    //     untouched by this diagnostic).
+
+    // Vertex (production) proton spectrum: KE-AT-CREATION of every proton
+    // secondary from a protonInelastic/neutronInelastic step, anywhere in
+    // the geometry (NOT gated to the SLABREG->DSTREG boundary) -- i.e.
+    // "before further transport". Same fCharBins edges as BdxProt for
+    // direct comparability, but this is a raw per-primary production
+    // count (dN/dE), not an area/angle-weighted boundary flux -- do not
+    // compare its absolute normalization to BdxProt's directly, only
+    // shape/ratios (native vs. interface) and, via fBdxProtRaw, survival
+    // fraction into the boundary tally.
+    std::vector<double> fVertexProt;
+
+    // Same protons as fVertexProt, split by the process that produced
+    // them ("protonInelastic" vs "neutronInelastic") -- {rawCount} only,
+    // no weight (this is a production count, not a flux).
+    std::map<std::string, double> fVertexProtByProcess;
+
+    // Same protons as fVertexProt, classified by whether the PARENT
+    // nucleon's KE at the collision that produced them was handled by the
+    // FLUKA interface or by native G4 -- i.e. whether that specific
+    // vertex-proton-producing collision was actually interface-covered.
+    // protonInelastic collisions are ALWAYS FLUKA-handled in the interface
+    // build (no HP fallback model is registered for protonInelastic at
+    // all -- see PhysicsListFluka::ReplaceInelasticWithFLUKA's
+    // hpCutoverBelow20MeV=false branch for protons -- so every
+    // protonInelastic-produced vertex proton lands in "FLUKA"
+    // unconditionally); neutronInelastic collisions split on the standard
+    // 20 MeV interface floor, same convention as fPhotNeutronKESplit
+    // above. Native (non-interface) build: every entry lands in
+    // "NativeG4" regardless of process/energy (there is no FLUKA model to
+    // fall into at all in that build) -- included for symmetry/sanity,
+    // not expected to vary.
+    std::map<std::string, double> fVertexProtByModel;
+
+    // Companion, UNWEIGHTED (no 1/cosTheta) raw-count version of the
+    // SLABREG->DSTREG boundary proton crossing tally, same gate and same
+    // fCharBins edges as fBdxProt -- exists purely so it can be compared
+    // apples-to-apples (raw per-primary dN/dE, same convention) against
+    // fVertexProt without the flux-estimator weighting complicating the
+    // production-vs-transport shape comparison. fBdxProt itself is
+    // unchanged and remains the FLUKA-comparable quantity.
+    std::vector<double> fBdxProtRaw;
+
+    // Pion-yield-per-inelastic-collision: every protonInelastic/
+    // neutronInelastic step counts as one "collision" (regardless of
+    // what it produces), tallied by process name; every pi+/pi-/pi0
+    // secondary produced in that same step is tallied alongside it.
+    // pions-per-collision = fPionYieldCharged[...]+fPionYieldNeutral[...])
+    // / fInelasticCollisionCount[...] -- a rough mean multiplicity, not
+    // exact per-event bookkeeping. Each map is further split
+    // Above290MeV/Below290MeV (approx. free-nucleon N+N->N+N+pi threshold,
+    // same PARENT-KE-at-collision convention as fVertexProtByModel) via a
+    // combined key "<processName>_<Above290MeV|Below290MeV>", since most
+    // of a cascade's collisions are far below threshold and would dilute
+    // an all-energy multiplicity into something that just tracks the
+    // above/below-threshold collision fraction rather than model
+    // branching. Also keeps an "<processName>_All" key with no energy
+    // split, as a sanity-check baseline.
+    std::map<std::string, double> fInelasticCollisionCount;
+    std::map<std::string, double> fPionYieldCharged;   // pi+ and pi- combined
+    std::map<std::string, double> fPionYieldNeutral;   // pi0
+
+    // Neutron yield per hadronic-inelastic collision (Handoff 4, offset
+    // investigation at 200/500 MeV). Key = "<creatorProcessName>|<parentKE band>",
+    // value = {collisions, neutron secondaries, sum of their KE [MeV]}. Every step
+    // whose post-step process name contains "Inelastic" is one collision; only
+    // neutron secondaries are counted (no gammas/charged). Independent of, and
+    // added next to, the pion-yield block above -- that one is untouched.
+    std::map<std::string, std::array<double,3>> fNeutronYield;
+
+    // Neutron elastic collisions per parent-KE band (Handoff 4): key = band label,
+    // value = {collisions, sum KE_in [MeV], sum KE_out [MeV]}; neutron projectiles
+    // with pre-step KE >= 20 MeV, any process whose name contains "Elastic".
+    std::map<std::string, std::array<double,3>> fNeutronElastic;
+
+    // ── Diagnostic: tungsten capture-gamma multiplicity/energy-per-capture
+    // reconstruction (Handoff 1 -- 3-6 MeV hard-tail G4/FLUKA undershoot
+    // follow-up) ─────────────────────────────────────────────────────
+    // Tests whether G4's per-capture gamma-cascade energetics differ from
+    // FLUKA's, from the same JEFF-3.3 data (library confound already ruled
+    // out -- see W50_LIBRARY_CONFOUND_CHECK.md). Two pieces, combined at
+    // analysis time into mean_gammas_per_capture and mean_energy_per_capture:
+    //  - fCaptureReactionCount: number of nCapture reactions, counted
+    //    production-side (unconditional, not gated to the SLABREG->DSTREG
+    //    boundary -- same idiom as fInelasticCollisionCount above; a
+    //    capture can happen anywhere in the 50cm slab).
+    //  - fCaptureGammaEnergyAtBoundary: sum of KE (GeV, raw/unweighted --
+    //    NOT the 1/cosTheta flux weight used by fBdxPhot/fPhotOrigin) of
+    //    every SLABREG->DSTREG-crossing photon whose immediate creator
+    //    process is "nCapture". This is the FLUKA-comparable quantity:
+    //    FLUKA's own USRBDX tally likewise only sees what crosses the
+    //    boundary, so both sides report "escaped capture-gamma energy",
+    //    not raw production energy (self-absorption in 50cm W is
+    //    substantial and affects both codes' boundary tally alike).
+    //    Paired with fPhotOrigin["nCapture"].first (already-tracked raw
+    //    boundary photon count) for the gammas-per-capture numerator.
+    G4double fCaptureReactionCount = 0.;
+    G4double fCaptureGammaEnergyAtBoundary = 0.;
+
+    // ── Diagnostic: tail-only creator-process breakdown (Handoff 2 --
+    // BPE >200 MeV photon tail follow-up) ────────────────────────────
+    // The bulk photon residual (fPhotOrigin above) is already characterized
+    // and closed; this targets a separate, suspected-distinct feature near
+    // the beam-energy edge of the BPE105 photon spectrum at 500 MeV (and
+    // possibly 200 MeV) -- a shoulder with a visibly noisy G4/FLUKA ratio,
+    // which may be a different, lower-statistics phenomenon layered on top
+    // of the closed residual rather than the same mechanism.
+    //
+    // "Tail" = top decade of photon energy relative to THIS run's beam
+    // energy, i.e. [beamEnergy/10, beamEnergy]. Built in Reset() (beam
+    // energy is already set on the primary generator by the time
+    // RunAction::BeginOfRunAction calls Reset(), since /beam/energy runs
+    // before /run/beamOn in the .mac) as fTailBinEdges: 5 log-spaced
+    // sub-bins spanning the decade, coarser than fCharBins's ~27 bins/decade
+    // so each sub-bin collects more statistics.
+    //
+    // Filled at the same point as fPhotOrigin (BdxPhot energy-cut boundary
+    // crossing), same {rawCount, weightedFlux} convention, but keyed by the
+    // RAW creator-process name per tail sub-bin (not the coarse category --
+    // the point here is exactly which process dominates each part of the
+    // tail, e.g. "neutronInelastic" (quasi-elastic/direct nuclear) vs.
+    // "Decay" (pion-decay photons) vs. "eBrem" (bremsstrahlung)).
+    G4double fBeamEnergyGeV = 0.;
+    std::vector<double> fTailBinEdges;
+    std::vector<std::map<G4String, std::pair<double,double>>> fPhotOriginTail;
+
     // Helpers
     int  FindBin(const std::vector<double>& edges, double val) const;
     void WriteCSV(const std::string& filename,
                   const std::vector<double>& edges,
                   const std::vector<double>& counts,
-                  double norm) const;
+                  double norm,
+                  const std::string& columnLabel = "dPhi_dE_per_primary_per_cm2_per_GeV") const;
     void Write2DCSV(const std::string& filename,
                     const std::vector<double>& eEdges,
                     const std::vector<double>& aEdges,
@@ -120,6 +357,14 @@ private:
     static std::string ClassifyCreatorProcess(const G4String& procName);
     void WritePhotOriginCSV(const std::string& fnameSummary,
                              const std::string& fnameDetail) const;
+    void WriteNeutronKESplitCSV(const std::string& fname) const;
+    void WriteNeutronKESplitByEnergyCSV(const std::string& fname) const;
+    void WriteVertexProtSummaryCSV(const std::string& fname) const;
+    void WritePionYieldCSV(const std::string& fname) const;
+    void WriteNeutronYieldCSV(const std::string& fname) const;
+    void WriteNeutronElasticCSV(const std::string& fname) const;
+    void WriteCaptureGammaEnergeticsCSV(const std::string& fname) const;
+    void WriteTailOriginCSV(const std::string& fname) const;
 
     G4double fSlabExitZ = 0.;   // z position of slab downstream face (cm)
     G4int    fNevents   = 0;

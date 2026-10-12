@@ -1,0 +1,14 @@
+# procdiag_BPE_200only.mac
+# Targeted re-run of procdiag_BPE.mac's 200 MeV point only (native,
+# non-FLUKA build/), to pick up the new photon-energy-binned neutron-KE
+# split (PhotNeutronKESplitByEnergy_*.csv -- follow-up to the BPE105
+# 10-20 MeV photon-spectrum drop-off-shift investigation, see
+# interfacediag/BPE105_PHOTSPECTRUM_10MEV_KINK.md) without re-running the
+# unaffected 50/500 MeV points. Same geometry, statistics (500k events) as
+# procdiag_BPE.mac's 200 MeV point.
+/det/setMaterial BPE
+/det/setThickness 10.5 cm
+/run/initialize
+
+/beam/energy 200 MeV
+/run/beamOn 500000
