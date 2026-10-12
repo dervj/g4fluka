@@ -10,7 +10,8 @@
 # Inputs transferred by the submit file: g4fluka (build_fluka binary) and,
 # for interface modes, fluka_runtime_*_core.tar.gz (FLUKA data the
 # interface reads at run time). Output: out_<tag>.tar.gz with every CSV,
-# the G4 log, /usr/bin/time stats and a provenance record.
+# the G4 log, timing and a provenance record. A failed job still returns
+# out_<tag>.tar.gz with whatever logs exist, so failures can be diagnosed.
 #
 # The job FAILS (non-zero exit) unless the log proves the requested
 # physics was actually active -- the interface build silently falls back
@@ -47,19 +48,26 @@ cat > run.mac <<EOF
 /run/beamOn $NEV
 EOF
 
+# Return logs even on failure (HTCondor otherwise holds the job with nothing).
+fail() { echo "$1" >&2; tar czf "../out_${TAG}.tar.gz" --ignore-failed-read g4.log g4.err time.txt run.mac 2>/dev/null; exit "$2"; }
+
+# bash's time builtin: /usr/bin/time is missing on some OSPool workers.
+TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 chmod +x ../g4fluka
-/usr/bin/time -v ../g4fluka run.mac > g4.log 2> time.txt || { tail -50 g4.log; cat time.txt; exit 3; }
+rc=0
+{ time ../g4fluka run.mac > g4.log 2> g4.err ; } 2> time.txt || rc=$?
+[[ $rc == 0 ]] || { tail -50 g4.log g4.err; fail "g4fluka exited $rc" 3; }
 
 # Prove the physics configuration from the log itself.
 if [[ "$MODE" == native ]]; then
-  grep -q "running STOCK FTFP_BERT_HP" g4.log || { echo "native check failed" >&2; exit 4; }
+  grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
 else
   want_c=$([[ $COAL == 1 ]] && echo ON || echo OFF)
   want_h=$([[ $HEAVY == 1 ]] && echo ON || echo OFF)
   grep -q "FLUKA coalescence $want_c, heavy-fragment evaporation $want_h" g4.log \
-    || { echo "interface flag check failed" >&2; exit 4; }
+    || fail "interface flag check failed" 4
   if [[ "$MODE" == interface_allhad ]]; then
-    grep -q "FLUKA inelastic swapped in for" g4.log || { echo "allhad check failed" >&2; exit 4; }
+    grep -q "FLUKA inelastic swapped in for" g4.log || fail "allhad check failed" 4
   fi
 fi
 
@@ -68,8 +76,8 @@ fi
   echo "material=$MAT energy_MeV=$E_MEV nevents=$NEV seeds=$SEED1,$SEED2"
   echo "g4fluka_commit=${G4FLUKA_COMMIT:-unknown} binary_md5=$(md5sum ../g4fluka | cut -d' ' -f1)"
   echo "host=$(hostname) date=$(date -Is)"
-  grep -E "User time|System time|Elapsed|Maximum resident" time.txt
+  cat time.txt
 } > provenance.txt
 
-tar czf "../out_${TAG}.tar.gz" ./*.csv g4.log time.txt provenance.txt run.mac
+tar czf "../out_${TAG}.tar.gz" ./*.csv g4.log g4.err time.txt provenance.txt run.mac
 cd .. && rm -rf work fluka

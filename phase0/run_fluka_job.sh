@@ -22,15 +22,23 @@ export FLUKA_DIR="$PWD/fluka"
 export LD_LIBRARY_PATH="$FLUKA_DIR/rtlib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 chmod +x scripts/*.sh "$FLUKA_DIR"/bin/*
 
-/usr/bin/time -v scripts/run_case.sh -m "$MAT" -e "$E_GEV" -t "$TAG" -n "$NPRIM" -c "$NCYC" \
-    -o "$PWD/runs" -p "$PHYSOPT" -s "$SEED" -x "$EXE" > run_case.log 2> time.txt \
-  || { tail -50 run_case.log; cat time.txt; exit 3; }
-
 RUN="runs/$TAG"
+# Return logs even on failure (HTCondor otherwise holds the job with nothing).
+fail() {
+  echo "$1" >&2; mkdir -p "$RUN"; cp run_case.log time.txt "$RUN/" 2>/dev/null || true
+  tar czf "out_${TAG}.tar.gz" -C runs "$TAG"; exit "$2"; }
+
+# bash's time builtin: /usr/bin/time is missing on some OSPool workers.
+TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
+rc=0
+{ time scripts/run_case.sh -m "$MAT" -e "$E_GEV" -t "$TAG" -n "$NPRIM" -c "$NCYC" \
+    -o "$PWD/runs" -p "$PHYSOPT" -s "$SEED" -x "$EXE" > run_case.log 2>&1 ; } 2> time.txt || rc=$?
+[[ $rc == 0 ]] || { tail -50 run_case.log; fail "run_case.sh exited $rc" 3; }
+
 # rfluka exits 0 even when FLUKA aborts; require every cycle's scoring output.
 for c in $(seq -f '%03g' 1 "$NCYC"); do
   nfort=$(ls "$RUN"/"${TAG}${c}"_fort.* 2>/dev/null | wc -l)
-  [[ $nfort -ge 8 ]] || { echo "cycle $c: only $nfort fort files -- FLUKA failed" >&2; tail -30 "$RUN"/*.err; exit 4; }
+  [[ $nfort -ge 8 ]] || { tail -30 "$RUN"/*.err; fail "cycle $c: only $nfort fort files -- FLUKA failed" 4; }
 done
 
 {
@@ -38,7 +46,7 @@ done
   echo "fluka_version=$(awk '/^Version:/{print $2}' "$FLUKA_DIR/Version.tag") fluka_md5=$(md5sum "$FLUKA_DIR/bin/$EXE" | cut -d' ' -f1)"
   echo "fluka_reference_commit=${FLUKAREF_COMMIT:-unknown}"
   echo "host=$(hostname) date=$(date -Is)"
-  grep -E "User time|System time|Elapsed|Maximum resident" time.txt
+  cat time.txt
 } > "$RUN/provenance.txt"
 cp run_case.log time.txt "$RUN/"
 
