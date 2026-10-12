@@ -40,23 +40,27 @@ FLUKA_CONFIGS = {
     "flukadpm_both": ("both", "flukadpm"),   # coalescence + heavy-frag evaporation
 }
 
-# campaign -> list of (code, config, material, energy_MeV, n_seeds, events_per_seed)
+# campaign -> list of (code, config, material, energy_MeV, n_jobs, events_per_cycle, n_cycles)
+# G4 jobs are one seed each (n_cycles is always 1); a FLUKA job runs
+# n_cycles chained cycles, FLUKA's usual way of getting an error estimate.
 CAMPAIGNS = {
-    # Pipeline test on real workers: a few hundred events per config.
+    # Pipeline test on real workers: a few hundred events per config; the
+    # FLUKA jobs run 2 cycles to exercise the multi-cycle path.
     "smoke": [
-        ("g4", "native", "W", 200, 1, 500),
-        ("g4", "allhad_c0h0", "W", 200, 1, 500),
-        ("g4", "allhad_c1h1", "W", 200, 1, 500),
-        ("fluka", "fluka_none", "W", 200, 1, 500),
-        ("fluka", "flukadpm_both", "W", 200, 1, 500),
+        ("g4", "native", "W", 200, 1, 500, 1),
+        ("g4", "allhad_c0h0", "W", 200, 1, 500, 1),
+        ("g4", "allhad_c1h1", "W", 200, 1, 500, 1),
+        ("fluka", "fluka_none", "W", 200, 1, 300, 2),
+        ("fluka", "flukadpm_both", "W", 200, 1, 300, 2),
     ],
-    # Step 4: does coalescence / heavy-fragment evaporation matter? Matched
-    # pairs on both sides at W 200 and 500 MeV, 10 seeds x 50k = 500k each.
-    "flagcheck": [
-        (code, cfg, "W", e, 10, 50000)
-        for e in (200, 500)
-        for code, cfgs in (("g4", G4_CONFIGS), ("fluka", FLUKA_CONFIGS))
-        for cfg in cfgs
+    # Wave 1: does coalescence / heavy-fragment evaporation matter? Matched
+    # pairs on both sides at W 200 and 500 MeV, 500k events per config.
+    # Native G4 is left out (it is in the wave 2 grid regardless).
+    "wave1": [
+        *[("g4", cfg, "W", e, 5, 100000, 1)
+          for e in (200, 500) for cfg in ("allhad_c0h0", "allhad_c1h1")],
+        *[("fluka", cfg, "W", e, 1, 100000, 5)
+          for e in (200, 500) for cfg in FLUKA_CONFIGS],
     ],
 }
 
@@ -94,8 +98,8 @@ def main():
     md5 = hashlib.md5((bindir / "g4fluka").read_bytes()).hexdigest()
 
     g4_lines, fluka_lines = [], []
-    for code, cfg, mat, e_mev, nseeds, nev in CAMPAIGNS[campaign]:
-        for i in range(1, nseeds + 1):
+    for code, cfg, mat, e_mev, njobs, nev, ncyc in CAMPAIGNS[campaign]:
+        for i in range(1, njobs + 1):
             tag = f"{code}_{cfg}_{mat}_{e_mev}MeV_s{i:02d}"
             s1, s2 = seeds_for(f"{campaign}/{tag}")
             (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
@@ -105,7 +109,7 @@ def main():
             else:
                 phys, exe = FLUKA_CONFIGS[cfg]
                 fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
-                fluka_lines.append(f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {s1} {phys} {exe} {fr_commit}")
+                fluka_lines.append(f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {ncyc} {s1} {phys} {exe} {fr_commit}")
 
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)

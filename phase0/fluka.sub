@@ -1,5 +1,5 @@
-# fluka.sub -- Phase 0 standalone FLUKA jobs, one seed per line of the job
-# list. Submit from g4fluka/phase0/:
+# fluka.sub -- Phase 0 standalone FLUKA jobs, one multi-cycle run per line
+# of the job list. Submit from g4fluka/phase0/:
 #   condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
 #
 # RUNTIME is the full FLUKA runtime tarball (includes the JEFF-3.3 pointwise
@@ -10,7 +10,7 @@ FLUKAREF = /scratch/jdervan/flukastudy/fluka_reference
 
 universe   = vanilla
 executable = run_fluka_job.sh
-arguments  = $(TAG) $(MAT) $(EGEV) $(NPRIM) $(SEED) $(PHYS) $(EXE)
+arguments  = $(TAG) $(MAT) $(EGEV) $(NPRIM) $(NCYC) $(SEED) $(PHYS) $(EXE)
 environment = "FLUKAREF_COMMIT=$(COMMIT)"
 
 # The FLUKA binaries are x86-64 builds against EL9-era libraries;
@@ -31,4 +31,4 @@ request_cpus   = 1
 request_memory = 2GB
 request_disk   = 6GB
 
-queue CAMPAIGN,TAG,MAT,EGEV,NPRIM,SEED,PHYS,EXE,COMMIT from $(JOBLIST)
+queue CAMPAIGN,TAG,MAT,EGEV,NPRIM,NCYC,SEED,PHYS,EXE,COMMIT from $(JOBLIST)
