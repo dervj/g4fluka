@@ -3,9 +3,8 @@
 #   condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
 #
 # RUNTIME is the full FLUKA runtime tarball (includes the JEFF-3.3 pointwise
-# library, ~1.2 GB): an osdf:// URL for production, or a path on this AP
-# for small tests.
-RUNTIME = /ospool/uc-shared/user/jdervan/flukastudy/fluka_runtime_4-5.2_full.tar.gz
+# library, ~1.2 GB), fetched via OSDF so ap23 doesn't push it to every job.
+RUNTIME = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy/fluka_runtime_4-5.2_full.tar.gz
 FLUKAREF = /scratch/jdervan/flukastudy/fluka_reference
 
 universe   = vanilla

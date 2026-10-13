@@ -17,7 +17,7 @@
 set -euo pipefail
 
 FLUKA_SRC=/scratch/jdervan/flukastudy/fluka4-5.2
-OSPOOL_DIR=/ospool/uc-shared/user/jdervan/flukastudy
+OSPOOL_DIR=/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
 VERSION=$(awk '/^Version:/{print $2}' "$FLUKA_SRC/Version.tag")
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT

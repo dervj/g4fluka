@@ -1,0 +1,6 @@
+wave1 fluka_fluka_none_W_200MeV_s01 TUNGSTEN 0.2 100000 5 812480248 none fluka a4f70d574b
+wave1 fluka_flukadpm_none_W_200MeV_s01 TUNGSTEN 0.2 100000 5 699926718 none flukadpm a4f70d574b
+wave1 fluka_flukadpm_both_W_200MeV_s01 TUNGSTEN 0.2 100000 5 86493815 both flukadpm a4f70d574b
+wave1 fluka_fluka_none_W_500MeV_s01 TUNGSTEN 0.5 100000 5 858625113 none fluka a4f70d574b
+wave1 fluka_flukadpm_none_W_500MeV_s01 TUNGSTEN 0.5 100000 5 473620070 none flukadpm a4f70d574b
+wave1 fluka_flukadpm_both_W_500MeV_s01 TUNGSTEN 0.5 100000 5 405783203 both flukadpm a4f70d574b

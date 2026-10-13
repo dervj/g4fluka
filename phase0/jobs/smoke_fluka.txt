@@ -1,0 +1,2 @@
+smoke fluka_fluka_none_W_200MeV_s01 TUNGSTEN 0.2 300 2 89987382 none fluka a4f70d574b
+smoke fluka_flukadpm_both_W_200MeV_s01 TUNGSTEN 0.2 300 2 486754111 both flukadpm a4f70d574b

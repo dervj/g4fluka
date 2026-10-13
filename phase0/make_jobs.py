@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 G4REPO = HERE.parent
 FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
+OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
 # G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap)
 G4_CONFIGS = {
@@ -56,6 +57,8 @@ CAMPAIGNS = {
         ("fluka", "fluka_none", "W", 200, 1, 300, 2),
         ("fluka", "flukadpm_both", "W", 200, 1, 300, 2),
     ],
+    # Same 5 jobs, inputs fetched via OSDF instead of from ap23.
+    "smoke_osdf": None,
     # Wave 1: does coalescence / heavy-fragment evaporation matter? Matched
     # pairs on both sides at W 200 and 500 MeV, 500k events per config.
     # Native G4 is left out (it is in the wave 2 grid regardless).
@@ -82,6 +85,9 @@ CAMPAIGNS = {
         *[("fluka", "flukadpm_both", "BPE", e, 1, 100000, 5) for e in (200, 500)],
     ],
 }
+
+
+CAMPAIGNS["smoke_osdf"] = CAMPAIGNS["smoke"]
 
 
 def git(repo, *args):
@@ -115,6 +121,12 @@ def main():
     bindir.mkdir(exist_ok=True)
     shutil.copy2(BINARY_SRC, bindir / "g4fluka")
     md5 = hashlib.md5((bindir / "g4fluka").read_bytes()).hexdigest()
+    sub = (HERE / "g4.sub").read_text()
+    staged = OSDF_DIR / f"g4fluka_{md5[:12]}"
+    if not staged.exists() or f"g4fluka_{md5[:12]}" not in sub:
+        sys.exit(f"binary md5 {md5[:12]} is not staged for OSDF: copy binaries/g4fluka to\n"
+                 f"  {staged}\nand set G4BIN in g4.sub to that name (OSDF caches by name;\n"
+                 f"never overwrite an existing staged file).")
 
     g4_lines, g4native_lines, fluka_lines = [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc in CAMPAIGNS[campaign]:
