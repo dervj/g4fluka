@@ -17,7 +17,9 @@ set -euo pipefail
 
 TAG=$1 MAT=$2 E_GEV=$3 NPRIM=$4 NCYC=$5 SEED=$6 PHYSOPT=$7 EXE=$8
 
-tar xzf fluka_runtime_*_full.tar.gz
+# Exit 99 = worker/site problem: the submit file retries on another machine.
+site_fail() { echo "$1" | tee site_fail.txt >&2; tar czf "out_${TAG}.tar.gz" site_fail.txt; exit 99; }
+tar xzf fluka_runtime_*_full.tar.gz || site_fail "cannot unpack FLUKA runtime on $(hostname)"
 export FLUKA_DIR="$PWD/fluka"
 export LD_LIBRARY_PATH="$FLUKA_DIR/rtlib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 chmod +x scripts/*.sh "$FLUKA_DIR"/bin/*
@@ -51,4 +53,4 @@ done
 cp run_case.log time.txt "$RUN/"
 
 tar czf "out_${TAG}.tar.gz" -C runs "$TAG"
-rm -rf fluka runs
+rm -rf fluka runs fluka_runtime_*.tar.gz

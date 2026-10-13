@@ -4,6 +4,7 @@ make_jobs.py -- write Phase 0 HTCondor job lists for a named campaign.
 
     python3 make_jobs.py <campaign>        # writes jobs/<campaign>_{g4,fluka}.txt
     condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4.txt
+    condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4native.txt NATIVE=1
     condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
 
 Also freezes build_fluka/g4fluka into binaries/ (all G4 modes use this one
@@ -40,6 +41,8 @@ FLUKA_CONFIGS = {
     "flukadpm_both": ("both", "flukadpm"),   # coalescence + heavy-frag evaporation
 }
 
+WAVE2_ENERGIES = (0.1, 1, 10, 50, 100, 200, 500, 1000)   # MeV
+
 # campaign -> list of (code, config, material, energy_MeV, n_jobs, events_per_cycle, n_cycles)
 # G4 jobs are one seed each (n_cycles is always 1); a FLUKA job runs
 # n_cycles chained cycles, FLUKA's usual way of getting an error estimate.
@@ -61,6 +64,22 @@ CAMPAIGNS = {
           for e in (200, 500) for cfg in ("allhad_c0h0", "allhad_c1h1")],
         *[("fluka", cfg, "W", e, 1, 100000, 5)
           for e in (200, 500) for cfg in FLUKA_CONFIGS],
+    ],
+    # Wave 2: the full grid in the muon-collider convention (FLUKA plain
+    # PRECISIO, interface flags off) plus native G4, 500k events per point.
+    # Job sizes are from wave 1 worker timings (W 500 MeV G4 ~0.14 s/event,
+    # FLUKA ~25-60 ms/primary); W 1 GeV is split further to keep jobs <~5 h.
+    "wave2": [
+        *[("g4", cfg, mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
+          for mat in ("W", "BPE") for e in WAVE2_ENERGIES for cfg in ("native", "allhad_c0h0")],
+        *[("fluka", "fluka_none", mat, e, *((2, 50000) if (mat, e) == ("W", 1000) else (1, 100000)), 5)
+          for mat in ("W", "BPE") for e in WAVE2_ENERGIES],
+    ],
+    # Optional: flags-on matched pair for BPE (carbon) at 200/500 MeV, to
+    # pair with wave2's flags-off BPE points.
+    "wave2_bpeflags": [
+        *[("g4", "allhad_c1h1", "BPE", e, 5, 100000, 1) for e in (200, 500)],
+        *[("fluka", "flukadpm_both", "BPE", e, 1, 100000, 5) for e in (200, 500)],
     ],
 }
 
@@ -97,15 +116,16 @@ def main():
     shutil.copy2(BINARY_SRC, bindir / "g4fluka")
     md5 = hashlib.md5((bindir / "g4fluka").read_bytes()).hexdigest()
 
-    g4_lines, fluka_lines = [], []
+    g4_lines, g4native_lines, fluka_lines = [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc in CAMPAIGNS[campaign]:
         for i in range(1, njobs + 1):
-            tag = f"{code}_{cfg}_{mat}_{e_mev}MeV_s{i:02d}"
+            tag = f"{code}_{cfg}_{mat}_{e_mev:g}MeV_s{i:02d}"
             s1, s2 = seeds_for(f"{campaign}/{tag}")
             (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
             if code == "g4":
                 mode, coal, heavy = G4_CONFIGS[cfg]
-                g4_lines.append(f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev} {nev} {s1} {s2} {g4_commit}")
+                line = f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {g4_commit}"
+                (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
                 phys, exe = FLUKA_CONFIGS[cfg]
                 fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
@@ -113,7 +133,7 @@ def main():
 
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
-    for kind, lines in (("g4", g4_lines), ("fluka", fluka_lines)):
+    for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("fluka", fluka_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")
             print(f"wrote jobs/{campaign}_{kind}.txt ({len(lines)} jobs)")

@@ -15,7 +15,17 @@ environment = "FLUKAREF_COMMIT=$(COMMIT)"
 
 # The FLUKA binaries are x86-64 builds against EL9-era libraries;
 # libgfortran/libquadmath are shipped in the tarball (rtlib/).
-requirements = (OpSysMajorVer >= 9) && (Arch == "X86_64")
+requirements = (OpSysMajorVer >= 9) && (Arch == "X86_64") \
+               && (TARGET.Machine =!= MachineAttrMachine1) && (TARGET.Machine =!= MachineAttrMachine2) \
+               && (TARGET.Machine =!= MachineAttrMachine3)
+
+# Site problems (wrapper exit 99) are retried, up to 3 times, on machines
+# not already tried; transfer-failure holds are released likewise.
+job_machine_attrs = Machine
+job_machine_attrs_history_length = 4
+max_retries = 3
+retry_until = (ExitCode =!= 99)
+periodic_release = (NumJobStarts < 4) && ((HoldReasonCode == 12) || (HoldReasonCode == 13))
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT

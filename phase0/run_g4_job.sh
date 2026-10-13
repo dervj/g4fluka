@@ -20,8 +20,13 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9
 
+# Exit 99 = worker/site problem (e.g. CVMFS I/O error): the submit file
+# retries these on a different machine. A note is still returned so the
+# job isn't held for a missing output file.
+site_fail() { echo "$1" | tee site_fail.txt >&2; tar czf "out_${TAG}.tar.gz" site_fail.txt; exit 99; }
+
 G4INSTALL=/cvmfs/muoncollider.cern.ch/release/2.9/linux-almalinux9-x86_64/gcc-11.4.1/geant4-11.2.0-gb5ve6rbe4ru5cglgtbnzh3xhjeejczd
-source "${G4INSTALL}/bin/geant4.sh" > /dev/null
+source "${G4INSTALL}/bin/geant4.sh" > /dev/null 2>&1 || site_fail "cannot source Geant4 from CVMFS on $(hostname)"
 export LD_LIBRARY_PATH="${G4INSTALL}/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 case "$MAT" in
@@ -33,7 +38,7 @@ esac
 if [[ "$MODE" == native ]]; then
   unset G4FLUKA_PHYSLIST
 else
-  tar xzf fluka_runtime_*_core.tar.gz
+  tar xzf fluka_runtime_*_core.tar.gz || site_fail "cannot unpack FLUKA runtime on $(hostname)"
   export PATH="$PWD/fluka/bin:$PATH" FLUKA_PATH="$PWD/fluka" FLUKADATA="$PWD/fluka/data"
   export G4FLUKA_PHYSLIST=$MODE G4FLUKA_COALESCE=$COAL G4FLUKA_HEAVYFRAG=$HEAVY
 fi
@@ -80,4 +85,4 @@ fi
 } > provenance.txt
 
 tar czf "../out_${TAG}.tar.gz" ./*.csv g4.log g4.err time.txt provenance.txt run.mac
-cd .. && rm -rf work fluka
+cd .. && rm -rf work fluka fluka_runtime_*.tar.gz
