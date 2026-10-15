@@ -44,6 +44,9 @@ OUT = RESULTS / "wave2" / "analysis"
 BDX = {"BdxNeut": 31, "BdxProt": 32, "BdxPhot": 33, "BdxElec": 35}
 OBSERVABLES = list(BDX) + ["Edep_total", "NeutTL_total"]
 PROFILES = {"Edep": ("Edep_Zproj", 21, "edep"), "NeutFlux": ("NeutFlux_Zproj", 22, "fluence")}
+# Full exit spectra kept per sample (key "spec:<name>") for the figure script.
+# FLUKA's HAD-CHAR (unit 34) includes protons; G4's BdxCHad does not.
+SPECTRA = {**BDX, "BdxCHad": 34}
 G4_NEUT_VOXEL_AREA = 4.0  # cm^2; G4 NeutFlux_Zproj sums raw voxel densities
 TAG_RE = re.compile(r"^(g4|fluka)_(.+)_(W|BPE)_([\d.]+)MeV_s\d+$")
 
@@ -71,11 +74,13 @@ def one(ex, pattern):
 
 
 def g4_sample(ex):
-    """Scalars and depth profiles from one G4 seed."""
+    """Scalars, depth profiles and exit spectra from one G4 seed."""
     s, prof = {}, {}
-    for o in BDX:
+    for o in SPECTRA:
         a = np.loadtxt(one(ex, f"{o}_*.csv"), delimiter=",", comments="#")
-        s[o] = float(np.sum(a[:, 2] * (a[:, 1] - a[:, 0])))
+        prof[f"spec:{o}"] = (a[:, 0], a[:, 1], a[:, 2])
+        if o in BDX:
+            s[o] = float(np.sum(a[:, 2] * (a[:, 1] - a[:, 0])))
     e = np.loadtxt(one(ex, "Edep_Zproj_*.csv"), delimiter=",", comments="#")
     n = np.loadtxt(one(ex, "NeutFlux_Zproj_*.csv"), delimiter=",", comments="#")
     nf = n[:, 2] * G4_NEUT_VOXEL_AREA
@@ -87,20 +92,22 @@ def g4_sample(ex):
 
 
 def fluka_samples(ex):
-    """One (scalars, profiles) per cycle of one FLUKA job."""
+    """One (scalars, profiles + exit spectra) per cycle of one FLUKA job."""
     rundir = next(p for p in ex.iterdir() if p.is_dir())
     tag = rundir.name
     cycles = sorted({p.name[len(tag):len(tag) + 3] for p in rundir.glob(f"{tag}[0-9][0-9][0-9]_fort.31")})
     out = []
     for c in cycles:
         s, prof = {}, {}
-        for o, unit in BDX.items():
+        for o, unit in SPECTRA.items():
             base = f"percycle_{c}_{unit}"
             tab = rundir / f"{base}_tab.lis"
             if not tab.exists():
                 pp.run_merge("usxsuw", [f"{tag}{c}_fort.{unit}"], base, str(rundir))
             rows = np.asarray(pp.parse_tab_lis_1d(str(tab)))
-            s[o] = float(np.sum(rows[:, 2] * (rows[:, 1] - rows[:, 0])))
+            prof[f"spec:{o}"] = (rows[:, 0], rows[:, 1], rows[:, 2])
+            if o in BDX:
+                s[o] = float(np.sum(rows[:, 2] * (rows[:, 1] - rows[:, 0])))
         for key, (_, unit, kind) in PROFILES.items():
             prof[key] = fu.z_projection(rundir / f"{tag}{c}_fort.{unit}", kind)
         s["Edep_total"] = float(prof["Edep"][2].sum())
@@ -185,7 +192,7 @@ def main():
             for o in OBSERVABLES:
                 r, err = ratio(stats[(mat, e, num, o)], stats[(mat, e, den, o)])
                 ratio_rows.append([mat, f"{e:g}", label, o, r, err])
-            for key in PROFILES:
+            for key in PROFILES:  # depth profiles only; spectra go to plot_wave2.py
                 if not data[(mat, e, num)] or not data[(mat, e, den)]:
                     continue
                 zlo, zhi, mn, en = profile_stats(data[(mat, e, num)], key)
