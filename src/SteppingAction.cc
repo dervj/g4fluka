@@ -141,6 +141,8 @@ void SteppingAction::Reset()
     fNeutronElastic.clear();
 
     fCaptureReactionCount = 0.;
+    fCaptureProdGammaE = fCaptureProdGammaN = fCaptureProdOtherE = 0.;
+    fCaptureProdGammaEHist.fill(0.);
     fCaptureGammaEnergyAtBoundary = 0.;
 
     // Tail-only creator-process breakdown (Handoff 2): beam energy is
@@ -393,6 +395,21 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
             if (stepProc && stepProc->GetProcessName() == "nCapture") {
                 fCaptureReactionCount += 1.;
+                // Production-side energetics of this capture's secondaries
+                // (Phase 1 W energy-deposition check): what the capture
+                // releases, before any transport or escape.
+                double eg = 0., eo = 0.;
+                int ng = 0;
+                for (const G4Track* sec : *step->GetSecondaryInCurrentStep()) {
+                    const double ke = sec->GetKineticEnergy() / CLHEP::MeV;
+                    if (sec->GetParticleDefinition() == G4Gamma::Definition()) { eg += ke; ++ng; }
+                    else eo += ke;
+                }
+                fCaptureProdGammaE += eg;
+                fCaptureProdGammaN += ng;
+                fCaptureProdOtherE += eo;
+                const int ib = static_cast<int>(eg / 0.1);   // 0.1 MeV bins, 0-12 MeV
+                if (ib >= 0 && ib < kCapEBins) fCaptureProdGammaEHist[ib] += 1.;
             }
         }
     }
@@ -1231,6 +1248,16 @@ void SteppingAction::WriteCaptureGammaEnergeticsCSV(const std::string& fname) co
       << "mean_gammas_per_capture," << meanGammasPerCapture << "\n"
       << "mean_energy_per_capture_MeV," << meanEnergyPerCaptureMeV << "\n"
       << "total_capture_gamma_energy_MeV_per_primary," << totalEnergyMeVPerPrimary << "\n";
+    // Production-side (at the capture vertex, before transport): what each
+    // capture releases. Compare with S_n of the compound nucleus.
+    const double nc = fCaptureReactionCount > 0 ? fCaptureReactionCount : 1.;
+    f << "prod_gamma_energy_per_capture_MeV," << fCaptureProdGammaE / nc << "\n"
+      << "prod_gammas_per_capture," << fCaptureProdGammaN / nc << "\n"
+      << "prod_other_secondary_energy_per_capture_MeV," << fCaptureProdOtherE / nc << "\n";
+    f << "# per-capture total gamma energy histogram (production side): lo_MeV,hi_MeV,fraction_of_captures\n";
+    for (int i = 0; i < kCapEBins; ++i)
+        if (fCaptureProdGammaEHist[i] > 0)
+            f << "hist," << 0.1 * i << "," << 0.1 * (i + 1) << "," << fCaptureProdGammaEHist[i] / nc << "\n";
     f.close();
     G4cout << "[SteppingAction] Wrote " << fname << G4endl;
 }

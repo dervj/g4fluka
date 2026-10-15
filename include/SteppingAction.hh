@@ -309,6 +309,12 @@ private:
     //    Paired with fPhotOrigin["nCapture"].first (already-tracked raw
     //    boundary photon count) for the gammas-per-capture numerator.
     G4double fCaptureReactionCount = 0.;
+    // Production-side capture energetics (Phase 1): summed over captures.
+    static constexpr int kCapEBins = 120;   // 0.1 MeV bins, 0-12 MeV
+    double fCaptureProdGammaE = 0.;          // MeV, gamma KE at creation
+    double fCaptureProdGammaN = 0.;          // gamma count
+    double fCaptureProdOtherE = 0.;          // MeV, non-gamma secondaries (e-, recoil ion)
+    std::array<double, kCapEBins> fCaptureProdGammaEHist{};
     G4double fCaptureGammaEnergyAtBoundary = 0.;
 
     // ── Diagnostic: tail-only creator-process breakdown (Handoff 2 --
