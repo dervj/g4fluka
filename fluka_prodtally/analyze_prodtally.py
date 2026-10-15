@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """FLUKA-standalone vs G4 native (Bertini/FTFP) vs G4+PEANUT interface: production-side gammas per
 neutron-inelastic collision on carbon, parent KE >= 20 MeV, BPE slab, no transport.
-FLUKA side: USDRAW tally (build/prodtally.f). G4 side: lowEneutron/all_<E>_<mode>/Prod*.csv."""
+FLUKA side: USDRAW tally (build/prodtally.f). G4 side: lowEneutron/all_<E>_<mode>/Prod*.csv.
+
+PHASE0=1 switches to the matched comparison: FLUKA from runs_matched/ (plain
+PRECISIO deck, no PHYSICS cards) and G4 from the Phase 0 wave 2 BPE jobs
+(native, and the all-hadron interface with coalescence/heavy-fragment flags
+off), summed over seeds."""
 import glob, os, sys, collections
 import numpy as np
+PHASE0 = os.environ.get("PHASE0") == "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 G4 = os.path.join(os.path.dirname(HERE), "lowEneutron")
 BANDS = [(1e-4, 5e-4), (5e-4, 4e-3), (4e-3, 5e-3), (5e-3, 8e-3), (8e-3, 1e-2), (1e-2, 2e-2), (2e-2, 0.5)]
@@ -17,7 +23,7 @@ EL = {1: "H", 2: "He", 3: "Li", 4: "Be", 5: "B", 6: "C", 7: "N", 8: "O"}
 def load_fluka(E):
     ncoll = collections.defaultdict(int); gs = collections.defaultdict(lambda: np.zeros(100))
     spc = collections.defaultdict(lambda: [0., 0.]); res = collections.defaultdict(lambda: np.zeros(4))
-    files = glob.glob(os.path.join(HERE, "runs", f"{E}MeV", "s*", "pt.*.dat"))
+    files = glob.glob(os.path.join(HERE, "runs_matched" if PHASE0 else "runs", f"{E}MeV", "s*", "pt.*.dat"))
     nev = 0
     for f in files:
         for l in open(f):
@@ -33,7 +39,38 @@ def load_fluka(E):
 
 
 def load_g4(E, mode):
-    d = os.path.join(G4, f"all_{E}_{mode}"); T = f"FlukaBPE_10.5cm_{E}MeV"
+    if not PHASE0:
+        return load_g4_dir(os.path.join(G4, f"all_{E}_{mode}"), E)
+    cfg = {"native": "native", "interface": "allhad_c0h0"}[mode]
+    dirs = sorted(glob.glob(os.path.join(os.path.dirname(HERE), "phase0", "results", "wave2",
+                                         f"g4_{cfg}_BPE_{E}MeV_s*", "extract")))
+    parts = [load_g4_dir(d, E) for d in dirs]
+    if not parts:
+        sys.exit(f"no wave 2 G4 output for BPE {E} MeV {cfg}")
+    # Sum collisions; per-collision quantities are collision-weighted means.
+    nc, gs = collections.defaultdict(float), collections.defaultdict(lambda: np.zeros(100))
+    inv = collections.defaultdict(dict)
+    res = {}
+    for pnc, pgs, pinv, pres in parts:
+        for k, n in pnc.items():
+            nc[k] += n
+            gs[k] = gs[k] + pgs[k] * n
+            for sp, (c, ke) in pinv.get(k, {}).items():
+                C, K = inv[k].get(sp, (0., 0.))
+                inv[k][sp] = (C + c * n, K + c * n * ke)
+        for k, v in pres.items():
+            R = res.get(k, (0., 0., 0., 0.))
+            res[k] = (R[0] + v[0], R[1] + v[1] * v[0], R[2] + v[2] * v[0], R[3] + v[3] * v[0])
+    for k, n in nc.items():
+        if n:
+            gs[k] = gs[k] / n
+            inv[k] = {sp: (c / n, (K / c if c else 0.)) for sp, (c, K) in inv[k].items()}
+    res = {k: (v[0], v[1] / v[0], v[2] / v[0], v[3] / v[0]) if v[0] else v for k, v in res.items()}
+    return dict(nc), gs, inv, res
+
+
+def load_g4_dir(d, E):
+    T = f"FlukaBPE_10.5cm_{E}MeV"
     nc, gs = {}, collections.defaultdict(lambda: np.zeros(100))
     for l in open(os.path.join(d, f"ProdGammaPerCollision_{T}.csv")):
         if l.startswith("#"): continue
