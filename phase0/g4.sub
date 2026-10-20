@@ -21,7 +21,7 @@ endif
 
 universe   = vanilla
 executable = run_g4_job.sh
-arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SEED2)
+arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SEED2) $(PE)
 environment = "G4FLUKA_COMMIT=$(COMMIT)"
 
 # Same constraints as condor/g4fluka.sub: Geant4 from the muoncollider CVMFS
@@ -40,7 +40,6 @@ periodic_release = (NumJobStarts < 4) && ((HoldReasonCode == 12) || (HoldReasonC
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-PHASE0 = /scratch/jdervan/flukastudy/g4fluka/phase0
 transfer_input_files    = $(G4BIN) $(RUNTIME_INPUT)
 transfer_output_files   = out_$(TAG).tar.gz
 
@@ -53,4 +52,4 @@ request_cpus   = 1
 request_memory = 2GB
 request_disk   = 3GB
 
-queue CAMPAIGN,TAG,MODE,COAL,HEAVY,MAT,EMEV,NEV,SEED1,SEED2,COMMIT from $(JOBLIST)
+queue CAMPAIGN,TAG,MODE,COAL,HEAVY,MAT,EMEV,NEV,SEED1,SEED2,PE,COMMIT from $(JOBLIST)

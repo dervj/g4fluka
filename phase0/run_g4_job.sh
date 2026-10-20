@@ -2,7 +2,13 @@
 # run_g4_job.sh -- Phase 0 HTCondor worker wrapper for one G4 job.
 #
 # Usage: run_g4_job.sh <tag> <mode> <coalesce 0|1> <heavyfrag 0|1> \
-#                      <material W|BPE> <energy_MeV> <nevents> <seed1> <seed2>
+#                      <material W|BPE> <energy_MeV> <nevents> <seed1> <seed2> \
+#                      [photevap 0|1]
+#
+#   photevap=1: ParticleHP capture gammas from G4PhotonEvaporation
+#   (/process/had/particle_hp/use_photo_evaporation true), which conserves
+#   energy per capture; the default G4NDL-data final states do not (W:
+#   4.88 vs 6.25 MeV per capture, FLUKA 6.29).
 #
 #   mode: native | interface | interface_allhad (G4FLUKA_PHYSLIST values;
 #         native = stock FTFP_BERT_HP from the same build_fluka binary).
@@ -18,7 +24,7 @@
 # to stock FTFP_BERT_HP when misconfigured, so this is checked, not assumed.
 set -euo pipefail
 
-TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9
+TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 
 # Exit 99 = worker/site problem (e.g. CVMFS I/O error): the submit file
 # retries these on a different machine. A note is still returned so the
@@ -44,11 +50,17 @@ else
 fi
 
 mkdir -p work && cd work
+PE_CMD=""
+[[ "$PHOTEVAP" == 1 ]] && PE_CMD="/process/had/particle_hp/use_photo_evaporation true"
+# /control/verbose 2 echoes each command into g4.log, so the photon-
+# evaporation setting can be checked from the log below.
 cat > run.mac <<EOF
+/control/verbose 2
 /det/setMaterial $G4MAT
 /det/setThickness $THICK
 /random/setSeeds $SEED1 $SEED2
 /run/initialize
+$PE_CMD
 /beam/energy $E_MEV MeV
 /run/beamOn $NEV
 EOF
@@ -66,6 +78,11 @@ rc=0
 [[ $rc == 0 ]] || { tail -50 g4.log g4.err; fail "g4fluka exited $rc" 3; }
 
 # Prove the physics configuration from the log itself.
+if [[ "$PHOTEVAP" == 1 ]]; then
+  grep -q "^/process/had/particle_hp/use_photo_evaporation true" g4.log || fail "photevap check failed" 4
+else
+  ! grep -q "use_photo_evaporation" g4.log || fail "photevap unexpectedly set" 4
+fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
 else
@@ -79,7 +96,7 @@ else
 fi
 
 {
-  echo "tag=$TAG mode=$MODE coalesce=$COAL heavyfrag=$HEAVY"
+  echo "tag=$TAG mode=$MODE coalesce=$COAL heavyfrag=$HEAVY photevap=$PHOTEVAP"
   echo "material=$MAT energy_MeV=$E_MEV nevents=$NEV seeds=$SEED1,$SEED2"
   echo "g4fluka_commit=${G4FLUKA_COMMIT:-unknown} binary_md5=$(md5sum ../g4fluka | cut -d' ' -f1)"
   echo "host=$(hostname) date=$(date -Is)"

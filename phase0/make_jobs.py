@@ -30,10 +30,14 @@ BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
 # G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap)
+# G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap,
+# ParticleHP photon-evaporation capture gammas)
 G4_CONFIGS = {
-    "native":       ("native", 0, 0),
-    "allhad_c0h0":  ("interface_allhad", 0, 0),   # matched to plain-PRECISIO FLUKA
-    "allhad_c1h1":  ("interface_allhad", 1, 1),   # interface's shipped default
+    "native":          ("native", 0, 0, 0),
+    "allhad_c0h0":     ("interface_allhad", 0, 0, 0),   # matched to plain-PRECISIO FLUKA
+    "allhad_c1h1":     ("interface_allhad", 1, 1, 0),   # interface's shipped default
+    "native_pe":       ("native", 0, 0, 1),             # + energy-conserving capture gammas
+    "allhad_c0h0_pe":  ("interface_allhad", 0, 0, 1),
 }
 # FLUKA configs: name -> (physics option, executable)
 FLUKA_CONFIGS = {
@@ -83,6 +87,16 @@ CAMPAIGNS = {
     "wave2_bpeflags": [
         *[("g4", "allhad_c1h1", "BPE", e, 5, 100000, 1) for e in (200, 500)],
         *[("fluka", "flukadpm_both", "BPE", e, 1, 100000, 5) for e in (200, 500)],
+    ],
+    # Wave 3 (sensitivity variant, not production): W grid, G4 + interface,
+    # with photon-evaporation capture gammas. Fixes the W capture-energy
+    # shortfall (6.25 vs default 4.88 MeV/capture; FLUKA 6.29) but emits
+    # 2.75 gammas/capture vs FLUKA 5.90 (default 4.60), so it trades energy
+    # for cascade shape. The muon-collider baseline uses the default.
+    # FLUKA is unchanged: wave 2's FLUKA runs are the reference.
+    "wave3": [
+        ("g4", "allhad_c0h0_pe", "W", e, *((10, 50000) if e == 1000 else (5, 100000)), 1)
+        for e in WAVE2_ENERGIES
     ],
 }
 
@@ -135,8 +149,8 @@ def main():
             s1, s2 = seeds_for(f"{campaign}/{tag}")
             (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
             if code == "g4":
-                mode, coal, heavy = G4_CONFIGS[cfg]
-                line = f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {g4_commit}"
+                mode, coal, heavy, pe = G4_CONFIGS[cfg]
+                line = f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} {g4_commit}"
                 (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
                 phys, exe = FLUKA_CONFIGS[cfg]
