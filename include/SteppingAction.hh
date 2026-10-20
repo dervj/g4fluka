@@ -315,6 +315,13 @@ private:
     double fCaptureProdGammaN = 0.;          // gamma count
     double fCaptureProdOtherE = 0.;          // MeV, non-gamma secondaries (e-, recoil ion)
     std::array<double, kCapEBins> fCaptureProdGammaEHist{};
+    // individual capture-gamma energies, 100 log bins 1 keV - 20 MeV (same
+    // binning as fluka_prodtally/build_cap/captally.f)
+    static constexpr int kGamBins = 100;
+    static constexpr double kGamLo = 1.0e-3, kGamHi = 20.;   // MeV
+    std::array<double, kGamBins> fCaptureGammaSpec{};
+    // compound-nucleus A -> {captures, gamma MeV, gamma count}
+    std::map<int, std::array<double, 3>> fCaptureByA;
     G4double fCaptureGammaEnergyAtBoundary = 0.;
 
     // ── Diagnostic: tail-only creator-process breakdown (Handoff 2 --

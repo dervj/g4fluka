@@ -4,6 +4,12 @@
 *  interaction of a neutron whose secondaries contain no neutron. Tallies
 *  captures, gamma count and gamma energy at creation, other secondary
 *  energy, and a per-capture total-gamma-energy histogram (0.1 MeV bins).
+*  Also: individual gamma energies (GHIST, 100 log bins 1 keV - 20 MeV,
+*  same as the G4 tally) and captures/gammas/energy split by which W
+*  compound-nucleus S_n window the capture's total gamma energy falls in
+*  (FLUKA's totals sit on S_n, so the window identifies the isotope):
+*  1=187W 5.30-5.65, 2=185W 5.65-6.00, 3=183W 6.00-6.50, 4=181W 6.50-7.00,
+*  5=184W 7.20-7.80, 6=other (MeV).
 *  Output: $CAPTALLY_PREFIX.dat (rewritten every 1000 events). The first
 *  20 interactions are echoed to captally_dbg.txt to check the GENSTK
 *  content for this FLUKA version.
@@ -15,13 +21,16 @@
       INCLUDE 'paprop.inc'
       INCLUDE 'trackr.inc'
       PARAMETER ( NBC = 120 )
+      PARAMETER ( NBG = 100 )
       COMMON / CAPCM / CHIST (NBC), CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST (NBG), WCAP (6), WGAM (6), WEG (6),
      &                 NDBGC, NEVC
-      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT
+      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST, WCAP, WGAM, WEG
       INTEGER NDBGC, NEVC
       SAVE / CAPCM /
-      INTEGER MREG, I, NN, NG, IB
-      DOUBLE PRECISION EG, EO
+      INTEGER MREG, I, NN, NG, IB, JB, IW
+      DOUBLE PRECISION EG, EO, EGM
       IF ( JTRACK .NE. 8 ) RETURN
       ANINT = ANINT + 1.D+00
       NN = 0
@@ -47,20 +56,49 @@
          WRITE (79,'(6(I4,ES12.4))') ( KPART (I), TKI (I), I = 1, NP )
       END IF
       IF ( NN .GT. 0 ) RETURN
+*     Captures only from here on (inelastic-scattering gammas excluded).
+      DO 15 I = 1, NP
+         IF ( KPART (I) .EQ. 7 .AND. TKI (I) .GT. 0.D+00 ) THEN
+            JB = INT ( LOG ( TKI (I) * 1.D+03 / 1.D-03 ) /
+     &           LOG ( 2.D+04 ) * NBG ) + 1
+            IF ( JB .GE. 1 .AND. JB .LE. NBG ) GHIST (JB) =
+     &         GHIST (JB) + 1.D+00
+         END IF
+   15 CONTINUE
       CAPN  = CAPN  + 1.D+00
       CAPG  = CAPG  + NG
       CAPEG = CAPEG + EG * 1.D+03
       CAPEO = CAPEO + EO * 1.D+03
       IB = INT ( EG * 1.D+03 / 0.1D+00 ) + 1
       IF ( IB .GE. 1 .AND. IB .LE. NBC ) CHIST (IB) = CHIST (IB) + 1.D+00
+      EGM = EG * 1.D+03
+      IF ( EGM .GE. 5.30D+00 .AND. EGM .LT. 5.65D+00 ) THEN
+         IW = 1
+      ELSE IF ( EGM .GE. 5.65D+00 .AND. EGM .LT. 6.00D+00 ) THEN
+         IW = 2
+      ELSE IF ( EGM .GE. 6.00D+00 .AND. EGM .LT. 6.50D+00 ) THEN
+         IW = 3
+      ELSE IF ( EGM .GE. 6.50D+00 .AND. EGM .LT. 7.00D+00 ) THEN
+         IW = 4
+      ELSE IF ( EGM .GE. 7.20D+00 .AND. EGM .LT. 7.80D+00 ) THEN
+         IW = 5
+      ELSE
+         IW = 6
+      END IF
+      WCAP (IW) = WCAP (IW) + 1.D+00
+      WGAM (IW) = WGAM (IW) + NG
+      WEG  (IW) = WEG  (IW) + EGM
       RETURN
       END
 
       SUBROUTINE CTEVT
       PARAMETER ( NBC = 120 )
+      PARAMETER ( NBG = 100 )
       COMMON / CAPCM / CHIST (NBC), CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST (NBG), WCAP (6), WGAM (6), WEG (6),
      &                 NDBGC, NEVC
-      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT
+      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST, WCAP, WGAM, WEG
       INTEGER NDBGC, NEVC
       SAVE / CAPCM /
       NEVC = NEVC + 1
@@ -70,9 +108,12 @@
 
       SUBROUTINE CTDUMP
       PARAMETER ( NBC = 120 )
+      PARAMETER ( NBG = 100 )
       COMMON / CAPCM / CHIST (NBC), CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST (NBG), WCAP (6), WGAM (6), WEG (6),
      &                 NDBGC, NEVC
-      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT
+      DOUBLE PRECISION CHIST, CAPN, CAPG, CAPEG, CAPEO, ANINT,
+     &                 GHIST, WCAP, WGAM, WEG
       INTEGER NDBGC, NEVC
       SAVE / CAPCM /
       CHARACTER*256 PREF, FNAME
@@ -91,6 +132,15 @@
          IF ( CHIST (I) .GT. 0.D+00 ) WRITE (77,'(A,2F8.2,ES16.8)')
      &      'hist', 0.1 * (I - 1), 0.1 * I, CHIST (I)
    10 CONTINUE
+      DO 20 I = 1, NBG
+         IF ( GHIST (I) .GT. 0.D+00 ) WRITE (77,'(A,2ES14.6,ES16.8)')
+     &      'gspec', 1.D-03 * 2.D+04 ** (DBLE (I - 1) / NBG),
+     &      1.D-03 * 2.D+04 ** (DBLE (I) / NBG), GHIST (I)
+   20 CONTINUE
+      DO 30 I = 1, 6
+         IF ( WCAP (I) .GT. 0.D+00 ) WRITE (77,'(A,I3,3ES16.8)')
+     &      'window', I, WCAP (I), WGAM (I), WEG (I)
+   30 CONTINUE
       CLOSE ( 77 )
       RETURN
       END

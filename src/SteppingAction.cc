@@ -143,6 +143,8 @@ void SteppingAction::Reset()
     fCaptureReactionCount = 0.;
     fCaptureProdGammaE = fCaptureProdGammaN = fCaptureProdOtherE = 0.;
     fCaptureProdGammaEHist.fill(0.);
+    fCaptureGammaSpec.fill(0.);
+    fCaptureByA.clear();
     fCaptureGammaEnergyAtBoundary = 0.;
 
     // Tail-only creator-process breakdown (Handoff 2): beam energy is
@@ -399,12 +401,27 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                 // (Phase 1 W energy-deposition check): what the capture
                 // releases, before any transport or escape.
                 double eg = 0., eo = 0.;
-                int ng = 0;
+                int ng = 0, compoundA = 0;
                 for (const G4Track* sec : *step->GetSecondaryInCurrentStep()) {
                     const double ke = sec->GetKineticEnergy() / CLHEP::MeV;
-                    if (sec->GetParticleDefinition() == G4Gamma::Definition()) { eg += ke; ++ng; }
-                    else eo += ke;
+                    const G4ParticleDefinition* pd = sec->GetParticleDefinition();
+                    if (pd == G4Gamma::Definition()) {
+                        eg += ke; ++ng;
+                        // individual gamma spectrum, log bins 1 keV - 20 MeV
+                        if (ke > 0.) {
+                            const int jb = static_cast<int>(std::floor(
+                                std::log(ke / kGamLo) / std::log(kGamHi / kGamLo) * kGamBins));
+                            if (jb >= 0 && jb < kGamBins) fCaptureGammaSpec[jb] += 1.;
+                        }
+                    } else {
+                        eo += ke;
+                        // the recoiling compound nucleus identifies the capturing isotope
+                        if (pd->GetParticleType() == "nucleus" && pd->GetAtomicMass() > 4)
+                            compoundA = pd->GetAtomicMass();
+                    }
                 }
+                auto& byA = fCaptureByA[compoundA];
+                byA[0] += 1.; byA[1] += eg; byA[2] += ng;
                 fCaptureProdGammaE += eg;
                 fCaptureProdGammaN += ng;
                 fCaptureProdOtherE += eo;
@@ -1258,6 +1275,17 @@ void SteppingAction::WriteCaptureGammaEnergeticsCSV(const std::string& fname) co
     for (int i = 0; i < kCapEBins; ++i)
         if (fCaptureProdGammaEHist[i] > 0)
             f << "hist," << 0.1 * i << "," << 0.1 * (i + 1) << "," << fCaptureProdGammaEHist[i] / nc << "\n";
+    f << "# per-capturing-isotope (compound nucleus A from the recoil ion; 0 = none found):"
+         " byA,A,captures,gamma_MeV_per_capture,gammas_per_capture\n";
+    for (const auto& [A, v] : fCaptureByA)
+        if (v[0] > 0)
+            f << "byA," << A << "," << v[0] << "," << v[1] / v[0] << "," << v[2] / v[0] << "\n";
+    f << "# individual capture-gamma spectrum (production side), log bins: gspec,lo_MeV,hi_MeV,gammas_per_capture\n";
+    for (int i = 0; i < kGamBins; ++i)
+        if (fCaptureGammaSpec[i] > 0)
+            f << "gspec," << kGamLo * std::pow(kGamHi / kGamLo, double(i) / kGamBins) << ","
+              << kGamLo * std::pow(kGamHi / kGamLo, double(i + 1) / kGamBins) << ","
+              << fCaptureGammaSpec[i] / nc << "\n";
     f.close();
     G4cout << "[SteppingAction] Wrote " << fname << G4endl;
 }
