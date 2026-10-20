@@ -12,6 +12,13 @@ from Phase 0 / Phase 1 data with matched FLUKA settings.
   capture_gamma_energy_W.png   total gamma energy released per W capture,
                                0.1 MeV neutrons: G4 default ParticleHP,
                                G4 photo-evaporation, FLUKA
+  capture_model_W.png          W ratio to FLUKA vs beam energy (energy
+                               deposited, photons, neutrons) for G4+interface
+                               with default vs photon-evaporation capture
+                               gammas (wave 2 vs wave 3); numbers in
+                               capture_model_W.csv
+  capture_model_W_photspec.png W 500 MeV exit photon spectrum, both capture
+                               models vs FLUKA
 
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 plot_mechanisms.py
 """
@@ -166,6 +173,54 @@ def capture_gamma_energy():
     plt.close(fig)
 
 
+CAPTURE_STYLE = {  # (wave, config) -> label, colour, marker
+    ("wave2", "allhad_c0h0"): ("G4 + interface, default capture gammas", "#2a78d6", "o"),
+    ("wave3", "allhad_c0h0_pe"): ("G4 + interface, photon-evaporation capture", "#1baf7a", "^"),
+}
+
+
+def capture_model_comparison():
+    d2, _ = aw.collect("wave2")
+    d3, _ = aw.collect("wave3")
+    src = {"wave2": d2, "wave3": d3}
+    obs = [("Edep_total", "Energy deposited"), ("BdxPhot", "Photons exiting"), ("BdxNeut", "Neutrons exiting")]
+    rows = []
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharex=True)
+    for ax, (o, title) in zip(axes, obs):
+        for (wave, cfg), (label, c, m) in CAPTURE_STYLE.items():
+            pts = []
+            for e in sorted({k[1] for k in src[wave] if k[0] == "W" and k[2] == cfg}):
+                r, err = aw.ratio(aw.mean_err([s[o] for s, _ in src[wave][("W", e, cfg)]]),
+                                  aw.mean_err([s[o] for s, _ in d2[("W", e, "fluka_none")]]))
+                pts.append((e, r, err))
+                rows.append([wave, cfg, e, o, r, err])
+            x, y, er = map(np.array, zip(*pts))
+            ax.errorbar(x, y, yerr=er, color=c, marker=m, markersize=5, linewidth=1.8, capsize=2, label=label)
+        ax.axhline(1, color="#777777", linestyle="--", linewidth=1)
+        ax.set_xscale("log")
+        ax.set_title(title, fontsize=11)
+        ax.set_xlabel("Incident neutron energy [MeV]")
+        tidy(ax)
+    axes[0].set_ylabel("Ratio to FLUKA (W 50 cm)")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.06))
+    fig.savefig(OUT / "capture_model_W.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    with open(OUT / "capture_model_W.csv", "w") as f:
+        f.write("wave,config,energy_MeV,observable,ratio_to_FLUKA,ratio_err\n")
+        for r in rows:
+            f.write(",".join(str(x) for x in r) + "\n")
+
+    # W 500 MeV exit photon spectrum, both capture models vs FLUKA.
+    import plot_wave2 as pw
+    curves = [("FLUKA standalone (PRECISIO)", "#000000", "--", *pw.stats(d2[("W", 500.0, "fluka_none")], "spec:BdxPhot"))]
+    for (wave, cfg), (label, c, _) in CAPTURE_STYLE.items():
+        curves.append((label, c, "-", *pw.stats(src[wave][("W", 500.0, cfg)], "spec:BdxPhot")))
+    pw.draw(curves, "Photon energy [GeV]", r"$d\Phi/dE$ [cm$^{-2}$ GeV$^{-1}$ primary$^{-1}$]",
+            "Photon spectrum at slab exit -- W 50 cm, 500 MeV neutrons", OUT / "capture_model_W_photspec.png",
+            logx=True, ratio_log=True)
+
+
 def main():
     if not os.environ.get("FLUKA_DIR"):
         sys.exit("set FLUKA_DIR")
@@ -173,6 +228,7 @@ def main():
     capture_gamma_energy()
     gammas_per_collision()
     photon_energy_out()
+    capture_model_comparison()
     print(f"wrote {OUT}")
 
 
