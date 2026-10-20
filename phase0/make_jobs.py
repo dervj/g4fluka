@@ -88,6 +88,11 @@ CAMPAIGNS = {
         *[("g4", "allhad_c1h1", "BPE", e, 5, 100000, 1) for e in (200, 500)],
         *[("fluka", "flukadpm_both", "BPE", e, 1, 100000, 5) for e in (200, 500)],
     ],
+    # Smoke test for the rebuilt binary and the photon-evaporation switch.
+    "smoke_pe": [
+        ("g4", "allhad_c0h0_pe", "W", 10, 1, 500, 1),
+        ("g4", "native", "W", 10, 1, 500, 1),
+    ],
     # Wave 3 (sensitivity variant, not production): W grid, G4 + interface,
     # with photon-evaporation capture gammas. Fixes the W capture-energy
     # shortfall (6.25 vs default 4.88 MeV/capture; FLUKA 6.29) but emits
