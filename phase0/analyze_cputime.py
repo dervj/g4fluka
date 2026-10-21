@@ -11,6 +11,8 @@ each into extract/. Writes results/<campaign>/analysis/:
   runs.csv       every run (one row per bench.csv row, plus platform/job)
   summary.csv    per platform / point / config: median ms per event
                  (event-loop CPU / events; init excluded), spread, init time
+  consistency.csv  per-job (= per-machine) medians with CPU model, the
+                 job-to-job max/min and the within-job repetition CV
   ratios.csv     G4 / FLUKA per-event CPU, formed per job (same machine),
                  median over jobs
   breakdown.csv  time fractions by particle category (the *_tb runs), with
@@ -141,8 +143,26 @@ def main():
                             ms_per_event=med(ms), ms_min=min(ms), ms_max=max(ms),
                             warm_ms_per_event=med(warm) if warm else "",
                             init_s=med([r["init_s"] for r in rs]),
-                            hosts=" ".join(sorted({r["host"].split(".")[0] for r in rs}))))
+                            hosts=" ".join(sorted({r["host"].split(".")[0] for r in rs})),
+                            cpus="; ".join(sorted({r["cpu"] for r in rs}))))
     write_csv(out / "summary.csv", summary, list(summary[0]))
+
+    # machine-to-machine consistency: per job (= one machine) median, then
+    # the spread of those across jobs, with each job's CPU model
+    spread = []
+    for k in sorted(by):
+        per_job = defaultdict(list)
+        cpu = {}
+        for r in by[k]:
+            per_job[r["job"]].append(r["ms_per_event"])
+            cpu[r["job"]] = r["cpu"]
+        jm = {j: med(v) for j, v in per_job.items()}
+        rep_cv = [st.pstdev(v) / st.mean(v) for v in per_job.values() if len(v) > 1]
+        spread.append(dict(platform=k[0], material=k[1], energy_MeV=k[2], config=k[3],
+                           job_max_over_min=max(jm.values()) / min(jm.values()),
+                           rep_cv_median=med(rep_cv) if rep_cv else "",
+                           per_job=" | ".join(f"{cpu[j]}: {v:.4g}" for j, v in sorted(jm.items()))))
+    write_csv(out / "consistency.csv", spread, list(spread[0]))
     S = {(s["platform"], s["material"], s["energy_MeV"], s["config"]): s for s in summary}
 
     # G4/FLUKA ratios within each job (same machine), then median over jobs
