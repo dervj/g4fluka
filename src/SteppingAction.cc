@@ -24,6 +24,7 @@
 #include "G4VUserTrackInformation.hh"
 #include "G4HadronicProcess.hh"
 #include "G4Nucleus.hh"
+#include "G4GammaGeneralProcess.hh"
 
 #include <cmath>
 #include <fstream>
@@ -33,6 +34,7 @@
 #include <set>
 #include <map>
 #include <utility>
+#include <memory>
 
 // ─── Sub-20 MeV cascade fraction diagnostic: G4VUserTrackInformation
 // attached to a neutronInelastic-created gamma secondary at creation time,
@@ -90,6 +92,10 @@ SteppingAction::SteppingAction(const DetectorConstruction* det)
     fAnglBins = LinEdges(0., 180., 18);
     // Diagnostic: raw cosTheta histogram, log-spaced 1e-6 -> 1 (60 bins).
     fCosBins = LogEdges(1.e-6, 1.0, 60);
+    // Photonuclear source term (same edges as pntally.f)
+    fPNEBins  = LogEdges(1.e-3, 10., 40);
+    fPNNBins  = LogEdges(1.e-6, 10., 70);
+    fLeakBins = LogEdges(1.e-14, 10., 130);
 
     Reset();
 }
@@ -163,6 +169,13 @@ void SteppingAction::Reset()
         fTailBinEdges = LogEdges(tailLo, tailHi, 5);
     }
     fPhotOriginTail.assign(5, std::map<G4String, std::pair<double,double>>());
+
+    fPNVertex.assign(kPNClasses, std::vector<std::array<double,5>>(40, {0.,0.,0.,0.,0.}));
+    fPNMultHist.assign(kPNClasses, std::vector<std::vector<double>>(kPNBands, std::vector<double>(kPNMult, 0.)));
+    fPNNeutSpec.assign(kPNClasses, std::vector<std::vector<double>>(kPNBands, std::vector<double>(70, 0.)));
+    fPNTarget.clear();
+    fLeakNeut.assign(3, std::vector<double>(130, 0.));
+    fPNTrackLen.assign(kPNClasses, std::vector<double>(40, 0.));
 
     fNevents = 0;
 }
@@ -431,6 +444,60 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         }
     }
 
+    // ── Photonuclear source term: one gamma/e-/e+ nuclear interaction per
+    // step, wherever it happens -- see SteppingAction.hh.
+    {
+        const G4VProcess* pnProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+        if (const auto* gg = dynamic_cast<const G4GammaGeneralProcess*>(pnProc))
+            pnProc = gg->GetSelectedProcess();
+        const G4ParticleDefinition* pd = step->GetTrack()->GetParticleDefinition();
+        const int tcls = pd == G4Gamma::Definition() ? 0 : pd == G4Electron::Definition() ? 1
+                       : pd == G4Positron::Definition() ? 2 : -1;
+        if (tcls >= 0 && step->GetPreStepPoint()->GetPhysicalVolume()
+            && step->GetPreStepPoint()->GetPhysicalVolume()->GetName() == "SLABREG") {
+            int jb = FindBin(fPNEBins, step->GetPreStepPoint()->GetKineticEnergy()/GeV);
+            if (jb >= 0) fPNTrackLen[tcls][jb] += step->GetStepLength()/cm;
+        }
+        int cls = -1;
+        if (pnProc) {
+            const G4String& pn = pnProc->GetProcessName();
+            if      (pd == G4Gamma::Definition()    && pn == "photonNuclear")   cls = 0;
+            else if (pd == G4Electron::Definition() && pn == "electronNuclear") cls = 1;
+            else if (pd == G4Positron::Definition() && pn == "positronNuclear") cls = 2;
+        }
+        if (cls >= 0) {
+            const double eProj = step->GetPreStepPoint()->GetKineticEnergy()/GeV;
+            const int band = eProj < 0.025 ? 0 : eProj < 0.150 ? 1 : 2;
+            const auto* hp = dynamic_cast<const G4HadronicProcess*>(pnProc);
+            const G4Nucleus* tgt = hp ? hp->GetTargetNucleus() : nullptr;
+            int nn = 0, np = 0, npi = 0;
+            double nke = 0.;
+            if (const auto* secs = step->GetSecondaryInCurrentStep()) {
+                for (const G4Track* sec : *secs) {
+                    const G4ParticleDefinition* sd = sec->GetParticleDefinition();
+                    if (sd == G4Neutron::Definition()) {
+                        ++nn;
+                        nke += sec->GetKineticEnergy()/MeV;
+                        int jb = FindBin(fPNNBins, sec->GetKineticEnergy()/GeV);
+                        if (jb >= 0) fPNNeutSpec[cls][band][jb] += 1.;
+                    } else if (sd == G4Proton::Definition()) {
+                        ++np;
+                    } else if (sd == G4PionPlus::Definition() || sd == G4PionMinus::Definition()) {
+                        ++npi;   // charged only: FLUKA may decay pi0 before USDRAW sees it
+                    }
+                }
+            }
+            int ib = FindBin(fPNEBins, eProj);
+            if (ib >= 0) {
+                auto& v = fPNVertex[cls][ib];
+                v[0] += 1.; v[1] += nn; v[2] += nke; v[3] += np; v[4] += npi;
+            }
+            fPNMultHist[cls][band][std::min(nn, kPNMult - 1)] += 1.;
+            auto& t = fPNTarget[{cls, tgt ? tgt->GetZ_asInt() : -1}];
+            t[0] += 1.; t[1] += nn;
+        }
+    }
+
     // Only score at boundary crossings
     G4StepPoint* postPt = step->GetPostStepPoint();
     if (postPt->GetStepStatus() != fGeomBoundary) return;
@@ -438,6 +505,20 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     G4StepPoint* prePt = step->GetPreStepPoint();
     const G4VPhysicalVolume* preVol  = prePt->GetPhysicalVolume();
     const G4VPhysicalVolume* postVol = postPt->GetPhysicalVolume();
+
+    // Neutron leakage through every slab face (photonuclear study), raw
+    // one-way counts. Classified by exit position, as in pntally.f: the
+    // slab's lateral faces coincide with the world's, so a lateral exit can
+    // show up as SLABREG -> World or SLABREG -> out of world.
+    if (preVol && preVol->GetName() == "SLABREG" && postVol != preVol
+        && step->GetTrack()->GetParticleDefinition() == G4Neutron::Definition()) {
+        const G4ThreeVector& x = postPt->GetPosition();
+        const double eps = 1.e-4*cm;
+        const int face = (std::abs(x.x()) >= 100.*cm - eps || std::abs(x.y()) >= 100.*cm - eps) ? 2
+                       : (x.z() >= -eps) ? 1 : 0;
+        int jb = FindBin(fLeakBins, postPt->GetKineticEnergy()/GeV);
+        if (jb >= 0) fLeakNeut[face][jb] += 1.;
+    }
     if (!preVol || !postVol) return;
 
     // We want crossings from SLABREG (name "SLABREG") → DSTREG (name "DSTREG")
@@ -664,6 +745,59 @@ void SteppingAction::Save(const std::string& tag)
     // breakdown (Handoff 2 -- BPE >200 MeV photon tail follow-up; not a
     // FLUKA-comparable output, see SteppingAction.hh header note).
     WriteTailOriginCSV("PhotOriginTail_" + tag + ".csv");
+
+    // Photonuclear source term + neutron leakage (raw counts, matched to
+    // fluka_reference/user/photonuc/pntally.f).
+    WritePhotoNuclearCSVs(tag);
+}
+
+void SteppingAction::WritePhotoNuclearCSVs(const std::string& tag) const
+{
+    const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
+    const long nev = run ? run->GetNumberOfEvent() : 0;
+    auto openCsv = [&](const std::string& stem, const char* columns) {
+        auto f = std::make_unique<std::ofstream>(stem + "_" + tag + ".csv");
+        *f << "# events " << nev << "\n# " << columns << "\n"
+           << std::scientific << std::setprecision(6);
+        return f;
+    };
+    {
+        auto f = openCsv("PNVertex", "class,Elo_GeV,Ehi_GeV,interactions,neutrons,neutron_KE_MeV,protons,pions,tracklen_cm");
+        for (int c = 0; c < kPNClasses; ++c)
+            for (int i = 0; i < 40; ++i) {
+                const auto& v = fPNVertex[c][i];
+                *f << c << "," << fPNEBins[i] << "," << fPNEBins[i+1];
+                for (double x : v) *f << "," << x;
+                *f << "," << fPNTrackLen[c][i] << "\n";
+            }
+    }
+    {
+        auto f = openCsv("PNMult", "class,band,n_neutrons,interactions");
+        for (int c = 0; c < kPNClasses; ++c)
+            for (int b = 0; b < kPNBands; ++b)
+                for (int n = 0; n < kPNMult; ++n)
+                    *f << c << "," << b << "," << n << "," << fPNMultHist[c][b][n] << "\n";
+    }
+    {
+        auto f = openCsv("PNNeutSpec", "class,band,Elo_GeV,Ehi_GeV,neutrons");
+        for (int c = 0; c < kPNClasses; ++c)
+            for (int b = 0; b < kPNBands; ++b)
+                for (int i = 0; i < 70; ++i)
+                    *f << c << "," << b << "," << fPNNBins[i] << "," << fPNNBins[i+1] << ","
+                       << fPNNeutSpec[c][b][i] << "\n";
+    }
+    {
+        auto f = openCsv("PNTarget", "class,Z,interactions,neutrons");
+        for (const auto& [k, v] : fPNTarget)
+            *f << k.first << "," << k.second << "," << v[0] << "," << v[1] << "\n";
+    }
+    {
+        auto f = openCsv("LeakNeut", "face(0=upstream 1=downstream 2=lateral),Elo_GeV,Ehi_GeV,neutrons");
+        for (int k = 0; k < 3; ++k)
+            for (int i = 0; i < 130; ++i)
+                *f << k << "," << fLeakBins[i] << "," << fLeakBins[i+1] << "," << fLeakNeut[k][i] << "\n";
+    }
+    G4cout << "[SteppingAction] Wrote PN*/LeakNeut CSVs for " << tag << G4endl;
 }
 
 void SteppingAction::WriteCSV(const std::string& fname,

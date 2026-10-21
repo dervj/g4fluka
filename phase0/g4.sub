@@ -11,7 +11,7 @@
 # prefix because OSDF caches by name -- make_jobs.py refuses to write jobs
 # if the staged binary doesn't match binaries/g4fluka.
 OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
-G4BIN = $(OSDF)/g4fluka_a26bd85c2c59
+G4BIN = $(OSDF)/g4fluka_5f7332869b67
 RUNTIME = $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
 if defined NATIVE
   RUNTIME_INPUT =
@@ -21,7 +21,7 @@ endif
 
 universe   = vanilla
 executable = run_g4_job.sh
-arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SEED2) $(PE)
+arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SEED2) $(PE) $(PART) $(G4OPTS)
 environment = "G4FLUKA_COMMIT=$(COMMIT)"
 
 # Same constraints as condor/g4fluka.sub: Geant4 from the muoncollider CVMFS
@@ -52,4 +52,6 @@ request_cpus   = 1
 request_memory = 2GB
 request_disk   = 3GB
 
-queue CAMPAIGN,TAG,MODE,COAL,HEAVY,MAT,EMEV,NEV,SEED1,SEED2,PE,COMMIT from $(JOBLIST)
+# PART, G4OPTS (beam particle, pre-init switches; see run_g4_job.sh) were
+# appended after COMMIT; older job lists without them run neutron / none.
+queue CAMPAIGN,TAG,MODE,COAL,HEAVY,MAT,EMEV,NEV,SEED1,SEED2,PE,COMMIT,PART,G4OPTS from $(JOBLIST)

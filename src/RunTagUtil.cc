@@ -39,5 +39,7 @@ std::string BuildRunTag()
 
     std::ostringstream tag;
     tag << matName << "_" << thickCm << "cm_" << energyMeV << "MeV";
+    // Neutron-beam tags stay as they were; other beams carry the particle.
+    if (gen && gen->GetBeamParticleName() != "neutron") tag << "_" << gen->GetBeamParticleName();
     return tag.str();
 }

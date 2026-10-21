@@ -5,6 +5,7 @@
 class PrimaryGeneratorAction;
 class G4UIdirectory;
 class G4UIcmdWithADoubleAndUnit;
+class G4UIcmdWithAString;
 
 class PrimaryMessenger : public G4UImessenger
 {
@@ -17,4 +18,5 @@ private:
     PrimaryGeneratorAction*    fGun;
     G4UIdirectory*             fBeamDir;
     G4UIcmdWithADoubleAndUnit* fEnergyCmd;
+    G4UIcmdWithAString*        fParticleCmd;
 };

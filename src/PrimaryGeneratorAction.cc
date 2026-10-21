@@ -9,6 +9,7 @@
 
 // ─────────────────────────────────────────────────────────────────
 // FLUKA BEAM card: 0.5 GeV neutron, pencil beam along +Z
+// (particle settable via /beam/particle; neutron by default)
 // FLUKA BEAMPOS:   position (0,0,-53) cm
 // ─────────────────────────────────────────────────────────────────
 
@@ -45,4 +46,23 @@ G4double PrimaryGeneratorAction::GetBeamEnergy() const
 void PrimaryGeneratorAction::SetBeamEnergy(G4double E)
 {
     fGun->SetParticleEnergy(E);
+}
+
+G4String PrimaryGeneratorAction::GetBeamParticleName() const
+{
+    return fGun->GetParticleDefinition()->GetParticleName();
+}
+
+// Photonuclear study: gamma / e- / e+ beams (FLUKA BEAM SDUM PHOTON /
+// ELECTRON / POSITRON). Unknown names are rejected rather than ignored, so
+// a typo can't silently fall back to the neutron default.
+void PrimaryGeneratorAction::SetBeamParticle(const G4String& name)
+{
+    G4ParticleDefinition* pd = G4ParticleTable::GetParticleTable()->FindParticle(name);
+    if (!pd) {
+        G4Exception("PrimaryGeneratorAction::SetBeamParticle", "BadParticle",
+                    FatalException, ("unknown beam particle " + name).c_str());
+        return;
+    }
+    fGun->SetParticleDefinition(pd);
 }

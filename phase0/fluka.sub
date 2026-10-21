@@ -1,15 +1,17 @@
 # fluka.sub -- Phase 0 standalone FLUKA jobs, one multi-cycle run per line
 # of the job list. Submit from g4fluka/phase0/:
 #   condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
+#   condor_submit fluka.sub JOBLIST=jobs/<campaign>_flukapn.txt PNEXE=1
 #
 # RUNTIME is the full FLUKA runtime tarball (includes the JEFF-3.3 pointwise
 # library, ~1.2 GB), fetched via OSDF so ap23 doesn't push it to every job.
-RUNTIME = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy/fluka_runtime_4-5.2_full.tar.gz
+OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
+RUNTIME = $(OSDF)/fluka_runtime_4-5.2_full.tar.gz
 FLUKAREF = /scratch/jdervan/flukastudy/fluka_reference
 
 universe   = vanilla
 executable = run_fluka_job.sh
-arguments  = $(TAG) $(MAT) $(EGEV) $(NPRIM) $(NCYC) $(SEED) $(PHYS) $(EXE)
+arguments  = $(TAG) $(MAT) $(EGEV) $(NPRIM) $(NCYC) $(SEED) $(PHYS) $(EXE) $(BEAM) $(PNUC)
 environment = "FLUKAREF_COMMIT=$(COMMIT)"
 
 # The FLUKA binaries are x86-64 builds against EL9-era libraries;
@@ -28,7 +30,15 @@ periodic_release = (NumJobStarts < 4) && ((HoldReasonCode == 12) || (HoldReasonC
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = $(RUNTIME), $(FLUKAREF)/scripts, $(FLUKAREF)/input
+# Photonuclear-tally jobs (EXE=flukapn) also fetch the user-routine build,
+# staged on OSDF under its md5 name (make_jobs.py checks it).
+FLUKAPN = $(OSDF)/flukapn_3258e691ad9a
+if defined PNEXE
+  PN_INPUT = , $(FLUKAPN)
+else
+  PN_INPUT =
+endif
+transfer_input_files    = $(RUNTIME), $(FLUKAREF)/scripts, $(FLUKAREF)/input $(PN_INPUT)
 transfer_output_files   = out_$(TAG).tar.gz
 
 initialdir = results/$(CAMPAIGN)/$(TAG)
@@ -40,4 +50,7 @@ request_cpus   = 1
 request_memory = 2GB
 request_disk   = 6GB
 
-queue CAMPAIGN,TAG,MAT,EGEV,NPRIM,NCYC,SEED,PHYS,EXE,COMMIT from $(JOBLIST)
+# BEAM, PNUC (beam particle, MAIA photonuclear cards) were appended after
+# COMMIT; older job lists without them run NEUTRON / template PHOTONUC.
+# Submit EXE=flukapn lists with PNEXE=1.
+queue CAMPAIGN,TAG,MAT,EGEV,NPRIM,NCYC,SEED,PHYS,EXE,COMMIT,BEAM,PNUC from $(JOBLIST)

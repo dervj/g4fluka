@@ -347,6 +347,30 @@ private:
     // the point here is exactly which process dominates each part of the
     // tail, e.g. "neutronInelastic" (quasi-elastic/direct nuclear) vs.
     // "Decay" (pion-decay photons) vs. "eBrem" (bremsstrahlung)).
+    // ── Photonuclear source term (phase0/PHOTONUCLEAR_HANDOFF.md) ──────
+    // Matched to fluka_reference/user/photonuc/pntally.f (same binning, same
+    // CSV layout), counted at the vertex, not boundary-gated. A vertex is a
+    // step whose process is photonNuclear / electronNuclear / positronNuclear
+    // (unwrapped from G4GammaGeneralProcess if that is active); FLUKA's
+    // equivalent is USDRAW ICODE 101 with JTRACK 7 / 3 / 4. Projectile
+    // class kPN*: 0 gamma, 1 e-, 2 e+; projectile KE band: 0 <25 MeV (GDR),
+    // 1 25-150 MeV (quasi-deuteron), 2 >=150 MeV (Delta and above).
+    static constexpr int kPNClasses = 3, kPNBands = 3, kPNMult = 31;
+    std::vector<double> fPNEBins;     // projectile KE, 40 log bins 1 MeV - 10 GeV
+    std::vector<double> fPNNBins;     // vertex neutron KE, 70 log bins 1 keV - 10 GeV
+    std::vector<double> fLeakBins;    // leaking neutron KE, 130 log bins 1e-14 - 10 GeV
+    // [class][Ebin] -> {interactions, neutrons, neutron KE [MeV], protons, charged pions}
+    std::vector<std::vector<std::array<double,5>>> fPNVertex;
+    std::vector<std::vector<std::vector<double>>> fPNMultHist;   // [class][band][n, last = overflow]
+    std::vector<std::vector<std::vector<double>>> fPNNeutSpec;   // [class][band][fPNNBins bin]
+    std::map<std::pair<int,int>, std::array<double,2>> fPNTarget;  // (class, Z) -> {interactions, neutrons}
+    std::vector<std::vector<double>> fLeakNeut;   // [0 upstream, 1 downstream, 2 lateral][fLeakBins bin]
+    // gamma/e-/e+ track length in the slab [cm], binned in pre-step KE
+    // (fPNEBins): interactions / (n_atoms * length) per bin is the
+    // photonuclear cross section each code effectively used.
+    std::vector<std::vector<double>> fPNTrackLen;
+    void WritePhotoNuclearCSVs(const std::string& tag) const;
+
     G4double fBeamEnergyGeV = 0.;
     std::vector<double> fTailBinEdges;
     std::vector<std::map<G4String, std::pair<double,double>>> fPhotOriginTail;

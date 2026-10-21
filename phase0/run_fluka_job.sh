@@ -6,7 +6,13 @@
 #
 # Usage: run_fluka_job.sh <tag> <material TUNGSTEN|BPE> <energy_GeV> \
 #                         <nprimaries_per_cycle> <ncycles> <seed> \
-#                         <physopt none|coal|heavy|both> <exe fluka|flukadpm>
+#                         <physopt none|coal|heavy|both> <exe fluka|flukadpm|flukapn>
+#                         [beam particle] [photonuc 0|1]
+#
+# Photonuclear study (phase0/PHOTONUCLEAR_HANDOFF.md): exe=flukapn is the
+# fluka_reference/user/photonuc build (vertex / leakage / track-length
+# tallies), transferred as flukapn_<md5> and run with USERDUMP (-U);
+# photonuc=1 renders the MAIA PHOTONUC/ELECTNUC/MUMUPAIR cards (-P).
 #
 # Inputs transferred by the submit file: fluka_runtime_*_full.tar.gz and
 # the fluka_reference scripts/ + input/ directories (template + run_case.sh,
@@ -16,6 +22,7 @@
 set -euo pipefail
 
 TAG=$1 MAT=$2 E_GEV=$3 NPRIM=$4 NCYC=$5 SEED=$6 PHYSOPT=$7 EXE=$8
+BEAMPART=${9:-NEUTRON} PNUC=${10:-0}
 
 # Exit 99 = worker/site problem: the submit file retries on another machine.
 site_fail() { echo "$1" | tee site_fail.txt >&2; tar czf "out_${TAG}.tar.gz" site_fail.txt; exit 99; }
@@ -23,6 +30,17 @@ tar xzf fluka_runtime_*_full.tar.gz || site_fail "cannot unpack FLUKA runtime on
 export FLUKA_DIR="$PWD/fluka"
 export LD_LIBRARY_PATH="$FLUKA_DIR/rtlib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 chmod +x scripts/*.sh "$FLUKA_DIR"/bin/*
+
+EXTRA=(-b "$BEAMPART")
+[[ "$PNUC" == 1 ]] && EXTRA+=(-P)
+EXE_ARG=$EXE EXE_FILE="$FLUKA_DIR/bin/$EXE"
+if [[ "$EXE" == flukapn ]]; then
+  # arrives as flukapn_<md5> (OSDF name); normalise it
+  [[ -e flukapn ]] || mv flukapn_* flukapn
+  chmod +x flukapn
+  EXE_ARG="$PWD/flukapn" EXE_FILE="$PWD/flukapn"
+  EXTRA+=(-U)
+fi
 
 RUN="runs/$TAG"
 # Return logs even on failure (HTCondor otherwise holds the job with nothing).
@@ -34,18 +52,31 @@ fail() {
 TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 rc=0
 { time scripts/run_case.sh -m "$MAT" -e "$E_GEV" -t "$TAG" -n "$NPRIM" -c "$NCYC" \
-    -o "$PWD/runs" -p "$PHYSOPT" -s "$SEED" -x "$EXE" > run_case.log 2>&1 ; } 2> time.txt || rc=$?
+    -o "$PWD/runs" -p "$PHYSOPT" -s "$SEED" -x "$EXE_ARG" "${EXTRA[@]}" > run_case.log 2>&1 ; } 2> time.txt || rc=$?
 [[ $rc == 0 ]] || { tail -50 run_case.log; fail "run_case.sh exited $rc" 3; }
 
 # rfluka exits 0 even when FLUKA aborts; require every cycle's scoring output.
 for c in $(seq -f '%03g' 1 "$NCYC"); do
   nfort=$(ls "$RUN"/"${TAG}${c}"_fort.* 2>/dev/null | wc -l)
   [[ $nfort -ge 8 ]] || { tail -30 "$RUN"/*.err; fail "cycle $c: only $nfort fort files -- FLUKA failed" 4; }
+  if [[ "$EXE" == flukapn ]]; then
+    [[ -s "$RUN/${TAG}${c}_pn_vertex.csv" ]] || fail "cycle $c: no pn_vertex.csv -- tally not written" 4
+  fi
 done
+# Prove the physics from the output: beam particle, and (photonuc=1)
+# photonuclear active in the slab's own material, not just HYDROGEN.
+OUT1="$RUN/${TAG}001.out"
+grep -a -q "Next control card \*\*\*\*\*   BEAM .*$BEAMPART" "$OUT1" || fail "beam particle check failed" 4
+if [[ "$PNUC" == 1 ]]; then
+  # region table row: "<n> SLABREG <emf#> <name> <fluka material#> <name>"
+  slabmat=$(grep -a -m1 -E '^ +[0-9]+ SLABREG +[0-9]+ ' "$OUT1" | awk '{print $5}')
+  grep -a -q "Gamma Photo-nuclear int. activated for media # *$slabmat " "$OUT1" \
+    || fail "photonuclear not active for slab material #$slabmat" 4
+fi
 
 {
-  echo "tag=$TAG material=$MAT energy_GeV=$E_GEV nprimaries_per_cycle=$NPRIM cycles=$NCYC seed=$SEED physics=$PHYSOPT exe=$EXE"
-  echo "fluka_version=$(awk '/^Version:/{print $2}' "$FLUKA_DIR/Version.tag") fluka_md5=$(md5sum "$FLUKA_DIR/bin/$EXE" | cut -d' ' -f1)"
+  echo "tag=$TAG material=$MAT energy_GeV=$E_GEV nprimaries_per_cycle=$NPRIM cycles=$NCYC seed=$SEED physics=$PHYSOPT exe=$EXE beam=$BEAMPART photonuc=$PNUC"
+  echo "fluka_version=$(awk '/^Version:/{print $2}' "$FLUKA_DIR/Version.tag") fluka_md5=$(md5sum "$EXE_FILE" | cut -d' ' -f1)"
   echo "fluka_reference_commit=${FLUKAREF_COMMIT:-unknown}"
   echo "host=$(hostname) date=$(date -Is)"
   cat time.txt
@@ -53,4 +84,4 @@ done
 cp run_case.log time.txt "$RUN/"
 
 tar czf "out_${TAG}.tar.gz" -C runs "$TAG"
-rm -rf fluka runs fluka_runtime_*.tar.gz
+rm -rf fluka runs fluka_runtime_*.tar.gz flukapn

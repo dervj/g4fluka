@@ -6,6 +6,7 @@ make_jobs.py -- write Phase 0 HTCondor job lists for a named campaign.
     condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4.txt
     condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4native.txt NATIVE=1
     condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
+    condor_submit fluka.sub JOBLIST=jobs/<campaign>_flukapn.txt PNEXE=1
 
 Also freezes build_fluka/g4fluka into binaries/ (all G4 modes use this one
 binary; "native" = stock FTFP_BERT_HP from it) and stamps every job line
@@ -16,6 +17,10 @@ to a commit.
 Seeds are derived from the job tag, so regenerating a campaign gives the
 same seeds, and different tags (configs, energies, seed indices) never
 share one.
+
+FLUKA "flukapn" jobs (photonuclear study) run the user-routine build
+fluka_reference/user/photonuc/flukapn, staged on OSDF under its md5 name
+like the G4 binary, and go to their own job list (submitted with PNEXE=1).
 """
 import hashlib
 import shutil
@@ -27,28 +32,38 @@ HERE = Path(__file__).resolve().parent
 G4REPO = HERE.parent
 FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
+FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
-# G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap)
 # G4 configs: name -> (G4FLUKA_PHYSLIST mode, coalescence, heavy-fragment evap,
-# ParticleHP photon-evaporation capture gammas)
+# ParticleHP photon-evaporation capture gammas, pre-init switches (run_g4_job.sh g4opts))
 G4_CONFIGS = {
-    "native":          ("native", 0, 0, 0),
-    "allhad_c0h0":     ("interface_allhad", 0, 0, 0),   # matched to plain-PRECISIO FLUKA
-    "allhad_c1h1":     ("interface_allhad", 1, 1, 0),   # interface's shipped default
-    "native_pe":       ("native", 0, 0, 1),             # + energy-conserving capture gammas
-    "allhad_c0h0_pe":  ("interface_allhad", 0, 0, 1),
+    "native":          ("native", 0, 0, 0, "-"),
+    "allhad_c0h0":     ("interface_allhad", 0, 0, 0, "-"),   # matched to plain-PRECISIO FLUKA
+    "allhad_c1h1":     ("interface_allhad", 1, 1, 0, "-"),   # interface's shipped default
+    "native_pe":       ("native", 0, 0, 1, "-"),             # + energy-conserving capture gammas
+    "allhad_c0h0_pe":  ("interface_allhad", 0, 0, 1, "-"),
+    # photonuclear sensitivity variants: no G4GammaGeneralProcess (which drops
+    # photonNuclear above 100 MeV), and additionally G4PhotoNuclearCrossSection
+    # instead of GammaNuclearXS (G4PARTICLEXS4.0; W GDR peak ~2x FLUKA's)
+    "native_nogp":      ("native", 0, 0, 0, "nogp"),
+    "native_nogp_pnxs": ("native", 0, 0, 0, "nogp,pnxs"),
 }
-# FLUKA configs: name -> (physics option, executable)
+# FLUKA configs: name -> (physics option, executable, MAIA photonuclear cards)
 FLUKA_CONFIGS = {
-    "fluka_none":    ("none", "fluka"),      # MAIA BIB / Mac reference convention
-    "flukadpm_none": ("none", "flukadpm"),   # isolates the executable change
-    "flukadpm_both": ("both", "flukadpm"),   # coalescence + heavy-frag evaporation
+    "fluka_none":    ("none", "fluka", 0),      # MAIA BIB / Mac reference convention
+    "flukadpm_none": ("none", "flukadpm", 0),   # isolates the executable change
+    "flukadpm_both": ("both", "flukadpm", 0),   # coalescence + heavy-frag evaporation
+    # photonuclear study: tally build, PHOTONUC/ELECTNUC/MUMUPAIR in all materials
+    "flukapn":       ("none", "flukapn", 1),
 }
+# G4 beam particle -> FLUKA BEAM SDUM
+FLUKA_BEAM = {"neutron": "NEUTRON", "gamma": "PHOTON", "e-": "ELECTRON", "e+": "POSITRON"}
 
 WAVE2_ENERGIES = (0.1, 1, 10, 50, 100, 200, 500, 1000)   # MeV
 
-# campaign -> list of (code, config, material, energy_MeV, n_jobs, events_per_cycle, n_cycles)
+# campaign -> list of (code, config, material, energy_MeV, n_jobs, events_per_cycle, n_cycles
+# [, beam particle (G4 name; default neutron)])
 # G4 jobs are one seed each (n_cycles is always 1); a FLUKA job runs
 # n_cycles chained cycles, FLUKA's usual way of getting an error estimate.
 CAMPAIGNS = {
@@ -103,7 +118,39 @@ CAMPAIGNS = {
         ("g4", "allhad_c0h0_pe", "W", e, *((10, 50000) if e == 1000 else (5, 100000)), 1)
         for e in WAVE2_ENERGIES
     ],
+    # Photonuclear study (PHOTONUCLEAR_HANDOFF.md): wrapper / tally pipeline
+    # test on real workers, one job per job type.
+    "smoke_pn": [
+        ("g4", "native", "W", 50, 1, 2000, 1, "gamma"),
+        ("g4", "native_nogp_pnxs", "W", 200, 1, 500, 1, "gamma"),
+        ("g4", "allhad_c0h0", "W", 2000, 1, 100, 1, "e-"),
+        ("fluka", "flukapn", "W", 50, 1, 1000, 2, "gamma"),
+        ("fluka", "flukapn", "BPE", 2000, 1, 1000, 1, "e-"),
+    ],
+    # Photonuclear source term: gamma 15 (GDR) / 50 / 200 / 1000 MeV and e-
+    # 2 / 5 GeV on the W and BPE slabs. G4: default FTFP_BERT_HP, the two
+    # photonuclear sensitivity variants, and the interface; FLUKA: tally
+    # build with MAIA photonuclear cards. Sizes from AP timings (W: G4
+    # 1.8 / 51 ms per 50 MeV / 1 GeV photon, 0.26 s per 5 GeV e-; FLUKA
+    # ~1.4x; BPE < 1.2 ms everywhere), jobs ~<1 h.
+    "photonuc": None,
 }
+
+PN_G4 = ("native", "native_nogp", "native_nogp_pnxs", "allhad_c0h0")
+# (material, particle, energy_MeV) -> (G4 jobs, G4 events/job, FLUKA jobs, FLUKA primaries/cycle); 5 cycles
+PN_GRID = {
+    **{("W", "gamma", e): n for e, n in ((15, (1, 500000, 1, 100000)), (50, (1, 500000, 1, 100000)),
+                                         (200, (2, 250000, 2, 50000)), (1000, (4, 50000, 4, 10000)))},
+    ("W", "e-", 2000): (10, 20000, 10, 4000),
+    ("W", "e-", 5000): (10, 10000, 10, 2000),
+    **{("BPE", "gamma", e): (4, 5000000, 4, 1000000) for e in (15, 50, 200, 1000)},
+    **{("BPE", "e-", e): (4, 2500000, 4, 500000) for e in (2000, 5000)},
+}
+CAMPAIGNS["photonuc"] = [
+    job for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
+    for job in ([("g4", cfg, mat, e, ng, nevg, 1, part) for cfg in PN_G4]
+                + [("fluka", "flukapn", mat, e, nf, nevf, 5, part)])
+]
 
 
 CAMPAIGNS["smoke_osdf"] = CAMPAIGNS["smoke"]
@@ -147,24 +194,39 @@ def main():
                  f"  {staged}\nand set G4BIN in g4.sub to that name (OSDF caches by name;\n"
                  f"never overwrite an existing staged file).")
 
-    g4_lines, g4native_lines, fluka_lines = [], [], []
-    for code, cfg, mat, e_mev, njobs, nev, ncyc in CAMPAIGNS[campaign]:
+    if any(job[0] == "fluka" and FLUKA_CONFIGS[job[1]][1] == "flukapn" for job in CAMPAIGNS[campaign]):
+        pn_md5 = hashlib.md5(FLUKAPN_SRC.read_bytes()).hexdigest()
+        pn_staged = OSDF_DIR / f"flukapn_{pn_md5[:12]}"
+        if not pn_staged.exists() or f"flukapn_{pn_md5[:12]}" not in (HERE / "fluka.sub").read_text():
+            sys.exit(f"flukapn md5 {pn_md5[:12]} is not staged for OSDF: copy {FLUKAPN_SRC} to\n"
+                     f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
+        print(f"flukapn md5 {pn_md5}")
+
+    g4_lines, g4native_lines, fluka_lines, flukapn_lines = [], [], [], []
+    for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
+        part = rest[0] if rest else "neutron"
         for i in range(1, njobs + 1):
-            tag = f"{code}_{cfg}_{mat}_{e_mev:g}MeV_s{i:02d}"
+            # neutron tags (and so seeds) are unchanged from before particles existed
+            ptag = "" if part == "neutron" else f"{part.replace('-', 'm').replace('+', 'p')}_"
+            tag = f"{code}_{cfg}_{ptag}{mat}_{e_mev:g}MeV_s{i:02d}"
             s1, s2 = seeds_for(f"{campaign}/{tag}")
             (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
             if code == "g4":
-                mode, coal, heavy, pe = G4_CONFIGS[cfg]
-                line = f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} {g4_commit}"
+                mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
+                line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
+                        f"{g4_commit} {part} {g4opts}")
                 (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
-                phys, exe = FLUKA_CONFIGS[cfg]
+                phys, exe, pnuc = FLUKA_CONFIGS[cfg]
                 fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
-                fluka_lines.append(f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {ncyc} {s1} {phys} {exe} {fr_commit}")
+                (flukapn_lines if exe == "flukapn" else fluka_lines).append(
+                    f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {ncyc} {s1} {phys} {exe} {fr_commit} "
+                    f"{FLUKA_BEAM[part]} {pnuc}")
 
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
-    for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("fluka", fluka_lines)):
+    for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("fluka", fluka_lines),
+                        ("flukapn", flukapn_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")
             print(f"wrote jobs/{campaign}_{kind}.txt ({len(lines)} jobs)")

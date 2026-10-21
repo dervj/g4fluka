@@ -72,3 +72,9 @@ if(G4_USE_FLUKA)
     target_link_libraries(xsprobe ${FLUKAInterface_LIBRARIES}
         -L$ENV{FLUKA_LIB_DIR} -lgeometry -ldata -lmath -ltool -lz -lpthread)
 endif()
+add_executable(gnxsprobe probe/gnxsprobe.cc ${SOURCES})
+target_link_libraries(gnxsprobe ${Geant4_LIBRARIES})
+if(G4_USE_FLUKA)
+    target_link_libraries(gnxsprobe ${FLUKAInterface_LIBRARIES}
+        -L$ENV{FLUKA_LIB_DIR} -lgeometry -ldata -lmath -ltool -lz -lpthread)
+endif()
