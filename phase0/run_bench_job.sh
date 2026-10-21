@@ -35,6 +35,19 @@ tar xzf fluka_runtime_*_full.tar.gz || site_fail "cannot unpack FLUKA runtime on
 TOP=$PWD
 export FLUKA_DIR="$TOP/fluka"
 chmod +x scripts/*.sh "$FLUKA_DIR"/bin/*
+# rfluka refuses to start unless `gfortran -dumpversion` matches the
+# compiler FLUKA was built with, although the prebuilt executable never
+# calls it (libgfortran ships in rtlib/). Workers without gfortran get a
+# shim that answers only that query, with FLUKA's own compiler version.
+GFORTRAN_SHIM=0
+if ! command -v gfortran > /dev/null; then
+  mkdir -p "$TOP/shim"
+  printf '#!/bin/sh\n[ "$1" = -dumpversion ] && exec "%s/bin/fluka-config" --compver\nexit 1\n' "$FLUKA_DIR" \
+    > "$TOP/shim/gfortran"
+  chmod +x "$TOP/shim/gfortran"
+  export PATH="$TOP/shim:$PATH"
+  GFORTRAN_SHIM=1
+fi
 [[ -e g4fluka_lean ]] || mv g4fluka_lean_* g4fluka_lean
 chmod +x g4fluka_lean
 G4BIN="$TOP/g4fluka_lean"
@@ -59,6 +72,7 @@ fail() { echo "$1" >&2; tar czf "$TOP/out_${TAG}.tar.gz" -C "$TOP" bench; exit "
   echo "cgroup_cpu_max=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/a)"
   echo "mem_total=$(awk '/MemTotal/{print $2" "$3}' /proc/meminfo)"
   echo "loadavg_start=$(cut -d' ' -f1-3 /proc/loadavg)"
+  echo "gfortran_shim=$GFORTRAN_SHIM"
   echo "glidein_site=${GLIDEIN_Site:-${OSG_SITE_NAME:-unknown}}"
   echo "g4fluka_commit=${G4FLUKA_COMMIT:-unknown} fluka_reference_commit=${FLUKAREF_COMMIT:-unknown}"
   echo "g4_binary_md5=$(md5sum "$G4BIN" | cut -d' ' -f1)"
