@@ -110,8 +110,8 @@ fail() { echo "$1" >&2; tar czf "../out_${TAG}.tar.gz" --ignore-failed-read g4.l
 
 # bash's time builtin: /usr/bin/time is missing on some OSPool workers.
 TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
-# The binary arrives as g4fluka_<md5> (OSDF name); normalise it.
-[[ -e ../g4fluka ]] || mv ../g4fluka_* ../g4fluka
+# The binary arrives as g4fluka_<md5> or g4fluka114_<md5> (OSDF name); normalise it.
+[[ -e ../g4fluka ]] || mv ../g4fluka*_* ../g4fluka
 chmod +x ../g4fluka
 rc=0
 { time ../g4fluka run.mac > g4.log 2> g4.err ; } 2> time.txt || rc=$?
