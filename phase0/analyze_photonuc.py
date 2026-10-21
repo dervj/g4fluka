@@ -5,6 +5,7 @@ matched vertex/leakage tallies (SteppingAction PN*/LeakNeut CSVs on the G4
 side, fluka_reference/user/photonuc/pntally.f pn_*.csv on the FLUKA side).
 
     python3 analyze_photonuc.py [--n=<atoms/cm3>] <label>=<dir> [<label>=<dir> ...]
+    python3 analyze_photonuc.py --campaign=<name> [--csv=<summary.csv>]
 
 Each <dir> is searched recursively; every file of one kind is summed
 (raw counts and event counts both add, so G4 seeds and FLUKA cycles merge
@@ -15,8 +16,15 @@ neutron multiplicity fractions, photon track length and effective
 photonuclear cross section per projectile-energy bin (interactions /
 (n * track length); --n gives the atom density, W: 6.322e22), and leaking
 neutrons per primary by face and energy band.
+
+--campaign unpacks results/<name>/<tag>/out_<tag>.tar.gz (once, into
+<tag>/out/), groups jobs by (material, particle, energy) and config, and
+prints one compact table per grid point with FLUKA as the reference;
+--csv also writes the totals per point and config.
 """
 import math
+import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -36,8 +44,9 @@ LEAK_BANDS = ((0, 1e-9, "<1 eV"), (1e-9, 1e-4, "1eV-100keV"), (1e-4, 2e-2, "0.1-
 
 
 def files(d, kind):
+    """d: one directory or a list of them (e.g. the seeds of one config)."""
     stem, suffix = KINDS[kind]
-    return sorted(p for p in Path(d).rglob("*.csv")
+    return sorted(p for x in (d if isinstance(d, (list, tuple)) else [d]) for p in Path(x).rglob("*.csv")
                   if p.name.startswith(stem) or p.name.endswith(suffix))
 
 
@@ -82,9 +91,78 @@ def summarize(d):
     return out
 
 
+TAG_RE = re.compile(r"^(g4|fluka)_(.+?)_(?:(gamma|em|ep)_)?(W|BPE)_([0-9.]+)MeV_s\d+$")
+PART_NAME = {"gamma": "gamma", "em": "e-", "ep": "e+", None: "neutron"}
+ATOMS = {"W": 6.322e22}
+
+
+def campaign(name, csv_path):
+    base = Path(__file__).resolve().parent / "results" / name
+    groups = defaultdict(lambda: defaultdict(list))   # (mat, part, E) -> label -> [dirs]
+    missing = []
+    for tagdir in sorted(p for p in base.iterdir() if p.is_dir()):
+        m = TAG_RE.match(tagdir.name)
+        if not m:
+            continue
+        tar = tagdir / f"out_{tagdir.name}.tar.gz"
+        out = tagdir / "out"
+        if not tar.exists():
+            missing.append(tagdir.name)
+            continue
+        if not out.exists():
+            out.mkdir()
+            subprocess.run(["tar", "xzf", str(tar), "-C", str(out)], check=True)
+        if not files(out, "vertex"):
+            missing.append(tagdir.name + " (no PN files)")
+            continue
+        code, cfg, part, mat, e = m.groups()
+        label = "FLUKA" if code == "fluka" else cfg
+        groups[(mat, PART_NAME[part], float(e))][label].append(out)
+    if missing:
+        print(f"{len(missing)} jobs without usable output:", *missing, sep="\n  ")
+    rows = []
+    for (mat, part, e), labs in sorted(groups.items()):
+        order = sorted(labs, key=lambda l: (l != "FLUKA", l))
+        S = {l: summarize(labs[l]) for l in order}
+        ref = S.get("FLUKA")
+        print(f"\n#### {mat} {part} {e:g} MeV -- per primary (ratio to FLUKA)")
+        print(f"  {'config':18s} {'events':>9s}  {'gamma-nuc int':>22s}  {'vertex n':>22s}  n/int"
+              f"  {'leak up':>20s}  {'leak down':>20s}  {'leak lat':>20s}")
+        for l in order:
+            s = S[l]
+            nint = sum(s[c][0] for c in range(3))
+            nn = sum(s[c][1] for c in range(3))
+            leak, lnev = s["leak"]
+            lk = [sum(v[0] for k, v in leak.items() if k[0] == f) for f in range(3)]
+
+            def cell(x, n, rx=None, rn=None):
+                t = f"{x / n:.3e}" if n else "-"
+                if rx and x:
+                    t += f" ({(x / n) / (rx / rn):.2f})"
+                return f"{t:>22s}"
+            rint = sum(ref[c][0] for c in range(3)) if ref else None
+            rnn = sum(ref[c][1] for c in range(3)) if ref else None
+            rlk = ([sum(v[0] for k, v in ref["leak"][0].items() if k[0] == f) for f in range(3)]
+                   if ref else [None] * 3)
+            print(f"  {l:18s} {s['nev']:9d}  {cell(nint, s['nev'], rint, ref and ref['nev'])}"
+                  f"  {cell(nn, s['nev'], rnn, ref and ref['nev'])}  {nn / nint if nint else float('nan'):.3f}"
+                  + "".join(f"  {cell(lk[f], lnev, rlk[f], ref and ref['leak'][1])[2:]}" for f in range(3)))
+            rows.append((mat, part, e, l, s["nev"], nint, nn, *lk))
+    if csv_path:
+        with open(csv_path, "w") as f:
+            f.write("material,particle,E_MeV,config,events,pn_interactions,vertex_neutrons,"
+                    "leak_up,leak_down,leak_lat\n")
+            for r in rows:
+                f.write(",".join(str(x) for x in r) + "\n")
+        print(f"\nwrote {csv_path}")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    camp = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--campaign=")), None)
+    if camp:
+        return campaign(camp, next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--csv=")), None))
     natoms = next((float(a[4:]) for a in sys.argv[1:] if a.startswith("--n=")), None)
     runs = [a.split("=", 1) for a in sys.argv[1:] if not a.startswith("--")]
     S = {lab: summarize(d) for lab, d in runs}
