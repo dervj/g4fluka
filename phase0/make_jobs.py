@@ -7,6 +7,7 @@ make_jobs.py -- write Phase 0 HTCondor job lists for a named campaign.
     condor_submit g4.sub    JOBLIST=jobs/<campaign>_g4native.txt NATIVE=1
     condor_submit fluka.sub JOBLIST=jobs/<campaign>_fluka.txt
     condor_submit fluka.sub JOBLIST=jobs/<campaign>_flukapn.txt PNEXE=1
+    condor_submit bench.sub JOBLIST=jobs/<campaign>_bench.txt
 
 Also freezes build_fluka/g4fluka into binaries/ (all G4 modes use this one
 binary; "native" = stock FTFP_BERT_HP from it) and stamps every job line
@@ -17,6 +18,11 @@ to a commit.
 Seeds are derived from the job tag, so regenerating a campaign gives the
 same seeds, and different tags (configs, energies, seed indices) never
 share one.
+
+"bench" jobs (CPU-timing benchmark, CPU_TIMING_HANDOFF.md) run every
+configuration of one grid point back to back on one slot (run_bench_job.sh,
+bench.sub) with the lean binary build_lean/g4fluka (-DG4FLUKA_LEAN=ON),
+staged as g4fluka_lean_<md5>. Their job list is jobs/<campaign>_bench.txt.
 
 FLUKA "flukapn" jobs (photonuclear study) run the user-routine build
 fluka_reference/user/photonuc/flukapn, staged on OSDF under its md5 name
@@ -32,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 G4REPO = HERE.parent
 FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
+LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
@@ -134,6 +141,14 @@ CAMPAIGNS = {
     # 1.8 / 51 ms per 50 MeV / 1 GeV photon, 0.26 s per 5 GeV e-; FLUKA
     # ~1.4x; BPE < 1.2 ms everywhere), jobs ~<1 h.
     "photonuc": None,
+    # CPU-timing benchmark: native / interface / FLUKA (+ per-particle time
+    # breakdown) for each grid point in one job on one slot; 3 repetitions.
+    # Two jobs per point per platform (different machines, as a hardware-
+    # spread check). Platforms: "haswell" = Intel family 6 model 63, 40 MB
+    # L3 (SU-ITS, the largest homogeneous OSPool block), "zen2" = AMD
+    # family 23 model 49 (EPYC Rome). Events sized for ~45 s for the slower
+    # G4 config on ap23 (lean build), ~1.5-2x that on the workers.
+    "cputime": None,
 }
 
 PN_G4 = ("native", "native_nogp", "native_nogp_pnxs", "allhad_c0h0")
@@ -152,6 +167,21 @@ CAMPAIGNS["photonuc"] = [
                 + [("fluka", "flukapn", mat, e, nf, nevf, 5, part)])
 ]
 
+
+# (material, energy_MeV) -> events per run
+CPUTIME_NEV = {
+    ("W", 0.1): 98000, ("W", 1): 49000, ("W", 10): 20000, ("W", 50): 6300,
+    ("W", 100): 3000, ("W", 200): 1700, ("W", 500): 850, ("W", 1000): 530,
+    ("BPE", 0.1): 90000, ("BPE", 1): 65000, ("BPE", 10): 100000, ("BPE", 50): 410000,
+    ("BPE", 100): 610000, ("BPE", 200): 800000, ("BPE", 500): 790000, ("BPE", 1000): 620000,
+}
+BENCH_PLATFORMS = ("haswell", "zen2")
+BENCH_REPS = 3
+# bench entries: ("bench", platform, material, energy_MeV, n_jobs, events, repetitions)
+CAMPAIGNS["cputime"] = [("bench", plat, mat, e, 2, nev, BENCH_REPS)
+                        for plat in BENCH_PLATFORMS for (mat, e), nev in CPUTIME_NEV.items()]
+CAMPAIGNS["smoke_bench"] = [("bench", "haswell", "W", 50, 1, 300, 2),
+                            ("bench", "zen2", "BPE", 200, 1, 20000, 2)]
 
 CAMPAIGNS["smoke_osdf"] = CAMPAIGNS["smoke"]
 
@@ -176,6 +206,21 @@ def seeds_for(tag):
     return s1, s2
 
 
+def freeze_binary(src, name, subfile, var):
+    """Copy src to binaries/<name> and check it is staged on OSDF as
+    <name>_<md5[:12]> and referenced by the submit file."""
+    bindir = HERE / "binaries"
+    bindir.mkdir(exist_ok=True)
+    shutil.copy2(src, bindir / name)
+    md5 = hashlib.md5((bindir / name).read_bytes()).hexdigest()
+    staged = OSDF_DIR / f"{name}_{md5[:12]}"
+    if not staged.exists() or f"{name}_{md5[:12]}" not in (HERE / subfile).read_text():
+        sys.exit(f"binary md5 {md5[:12]} is not staged for OSDF: copy binaries/{name} to\n"
+                 f"  {staged}\nand set {var} in {subfile} to that name (OSDF caches by name;\n"
+                 f"never overwrite an existing staged file).")
+    return md5
+
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in CAMPAIGNS:
         sys.exit(f"usage: make_jobs.py <{'|'.join(CAMPAIGNS)}>")
@@ -183,16 +228,12 @@ def main():
     g4_commit = require_clean(G4REPO)
     fr_commit = require_clean(FLUKAREF)
 
-    bindir = HERE / "binaries"
-    bindir.mkdir(exist_ok=True)
-    shutil.copy2(BINARY_SRC, bindir / "g4fluka")
-    md5 = hashlib.md5((bindir / "g4fluka").read_bytes()).hexdigest()
-    sub = (HERE / "g4.sub").read_text()
-    staged = OSDF_DIR / f"g4fluka_{md5[:12]}"
-    if not staged.exists() or f"g4fluka_{md5[:12]}" not in sub:
-        sys.exit(f"binary md5 {md5[:12]} is not staged for OSDF: copy binaries/g4fluka to\n"
-                 f"  {staged}\nand set G4BIN in g4.sub to that name (OSDF caches by name;\n"
-                 f"never overwrite an existing staged file).")
+    codes = {job[0] for job in CAMPAIGNS[campaign]}
+    md5 = None
+    if "g4" in codes:
+        md5 = freeze_binary(BINARY_SRC, "g4fluka", "g4.sub", "G4BIN")
+    if "bench" in codes:
+        md5 = freeze_binary(LEAN_SRC, "g4fluka_lean", "bench.sub", "LEANBIN")
 
     if any(job[0] == "fluka" and FLUKA_CONFIGS[job[1]][1] == "flukapn" for job in CAMPAIGNS[campaign]):
         pn_md5 = hashlib.md5(FLUKAPN_SRC.read_bytes()).hexdigest()
@@ -202,7 +243,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
-    g4_lines, g4native_lines, fluka_lines, flukapn_lines = [], [], [], []
+    g4_lines, g4native_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
         for i in range(1, njobs + 1):
@@ -211,7 +252,11 @@ def main():
             tag = f"{code}_{cfg}_{ptag}{mat}_{e_mev:g}MeV_s{i:02d}"
             s1, s2 = seeds_for(f"{campaign}/{tag}")
             (HERE / "results" / campaign / tag).mkdir(parents=True, exist_ok=True)
-            if code == "g4":
+            if code == "bench":
+                # cfg = platform, ncyc = repetitions; seeds: s1 + rep (run_bench_job.sh)
+                bench_lines.append(f"{campaign} {tag} {cfg} {mat} {e_mev:g} {nev} {ncyc} {s1} "
+                                   f"{g4_commit} {fr_commit}")
+            elif code == "g4":
                 mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
@@ -226,7 +271,7 @@ def main():
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
     for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("fluka", fluka_lines),
-                        ("flukapn", flukapn_lines)):
+                        ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")
             print(f"wrote jobs/{campaign}_{kind}.txt ({len(lines)} jobs)")

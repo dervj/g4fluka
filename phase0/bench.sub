@@ -1,0 +1,54 @@
+# bench.sub -- CPU-timing benchmark jobs (CPU_TIMING_HANDOFF.md): one grid
+# point per job, all configurations back to back on one slot
+# (run_bench_job.sh). Submit from g4fluka/phase0/:
+#   condor_submit bench.sub JOBLIST=jobs/<campaign>_bench.txt
+#
+# Each job line names a platform; the job only matches that CPU type, so
+# absolute per-event costs are comparable across grid points:
+#   haswell  Intel family 6 model 63 (Haswell-EP), 40 MB L3 -- SU-ITS, the
+#            largest homogeneous block of muoncollider-CVMFS EL9 slots
+#   zen2     AMD family 23 model 49 (EPYC Rome), several sites -- cross-check
+# LEANBIN is build_lean/g4fluka (-DG4FLUKA_LEAN=ON, Release), staged under
+# its md5 name like the production binary (make_jobs.py checks it).
+OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
+LEANBIN = $(OSDF)/g4fluka_lean_3aaae855f7b7
+RUNTIME = $(OSDF)/fluka_runtime_4-5.2_full.tar.gz
+FLUKAREF = /scratch/jdervan/flukastudy/fluka_reference
+
+universe   = vanilla
+executable = run_bench_job.sh
+arguments  = $(TAG) $(MAT) $(EMEV) $(NEV) $(NREPS) $(SEED)
+environment = "G4FLUKA_COMMIT=$(COMMIT) FLUKAREF_COMMIT=$(FRCOMMIT)"
+
++BenchPlatform = "$(PLAT)"
+PLATFORM_REQ = ((MY.BenchPlatform == "haswell" && TARGET.CpuFamily =?= 6 && TARGET.CpuModelNumber =?= 63 \
+                 && TARGET.CpuCacheSize =?= 40960) \
+             || (MY.BenchPlatform == "zen2" && TARGET.CpuFamily =?= 23 && TARGET.CpuModelNumber =?= 49))
+requirements = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9) && (Arch == "X86_64") \
+               && $(PLATFORM_REQ) \
+               && (TARGET.Machine =!= MachineAttrMachine1) && (TARGET.Machine =!= MachineAttrMachine2) \
+               && (TARGET.Machine =!= MachineAttrMachine3)
+
+# Site problems (wrapper exit 99) are retried, up to 3 times, on machines
+# not already tried; transfer-failure holds are released likewise.
+job_machine_attrs = Machine
+job_machine_attrs_history_length = 4
+max_retries = 3
+retry_until = (ExitCode =!= 99)
+periodic_release = (NumJobStarts < 4) && ((HoldReasonCode == 12) || (HoldReasonCode == 13))
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(LEANBIN), $(RUNTIME), $(FLUKAREF)/scripts, $(FLUKAREF)/input
+transfer_output_files   = out_$(TAG).tar.gz
+
+initialdir = results/$(CAMPAIGN)/$(TAG)
+output = job.out
+error  = job.err
+log    = job.log
+
+request_cpus   = 1
+request_memory = 2GB
+request_disk   = 6GB
+
+queue CAMPAIGN,TAG,PLAT,MAT,EMEV,NEV,NREPS,SEED,COMMIT,FRCOMMIT from $(JOBLIST)
