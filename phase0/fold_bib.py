@@ -32,7 +32,10 @@ import analyze_wave2 as aw  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "results" / "figures_mechanisms"
-DEFAULT_SPECTRUM = HERE / "bib" / "bib_neutron_spectrum_digitized.csv"
+# Real in-time neutron spectrum from the MAIA BIB_v9 sample (mu+), made by
+# bib/extract_bib_spectrum.py. bib_neutron_spectrum_digitized.csv (read by eye
+# from a plot) is superseded: its 0.2-0.5 GeV tail was ~4-6x too high.
+DEFAULT_SPECTRUM = HERE / "bib" / "bib_neutron_spectrum_v9_mp_intime.csv"
 OBS = [("BdxNeut", "Neutrons exiting"), ("NeutTL_total", "Neutron track length"),
        ("Edep_total", "Energy deposited"), ("BdxPhot", "Photons exiting")]
 CONFIGS = [  # (campaign, config, label, colour, marker)

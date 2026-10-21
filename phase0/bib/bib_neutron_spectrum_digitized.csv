@@ -1,3 +1,4 @@
+# SUPERSEDED by bib_neutron_spectrum_v9_mp_intime.csv (real BIB_v9 sample); kept for the record.
 # PROVISIONAL. In-time (-5 to 15 ns) BIB neutron spectrum entering the
 # detector, MAIA lattice v0.8, 10 TeV, mu+ beam. Read BY EYE from the
 # user-provided histogram (orange solid curve), so values are good to
