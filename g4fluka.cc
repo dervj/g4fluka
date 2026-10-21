@@ -27,8 +27,10 @@
 
 #include "G4RunManagerFactory.hh"
 #include "G4UImanager.hh"
+#ifndef G4FLUKA_BATCH
 #include "G4UIExecutive.hh"
 #include "G4VisExecutive.hh"
+#endif
 #include "G4SystemOfUnits.hh"
 
 #include <cstdlib>
@@ -70,14 +72,15 @@ int main(int argc, char** argv)
         flukaXSOnly = (val == "nativemodel_flukaxs");
         flukaAllHadrons = (val == "interface_allhad");
     }
+#endif
     if (!usingFlukaInterface) {
-        // This binary was built with the interface but is running stock
-        // FTFP_BERT_HP -- legitimate for native runs, but previously easy to
-        // hit by accident (forgotten G4FLUKA_PHYSLIST), so say so loudly.
+        // Stock FTFP_BERT_HP -- legitimate for native runs, but with the
+        // interface build previously easy to hit by accident (forgotten
+        // G4FLUKA_PHYSLIST), so say so loudly. Non-interface builds print it
+        // too: the job wrapper's native check looks for this line.
         G4cout << "\n*** g4fluka: G4FLUKA_PHYSLIST not set to an interface mode -- "
                << "running STOCK FTFP_BERT_HP (no FLUKA physics) ***\n" << G4endl;
     }
-#endif
     if (usingFlukaInterface) {
 #ifdef G4_USE_FLUKA
         physicsList = new PhysicsListFluka(1, true, flukaXSOnly, flukaAllHadrons);
@@ -119,6 +122,11 @@ int main(int argc, char** argv)
         G4String macFile = argv[1];
         UI->ApplyCommand("/control/execute " + macFile);
     } else {
+#ifdef G4FLUKA_BATCH
+        // batch-only build (build_g4v114.sh): no UI/vis libraries linked
+        G4cerr << "usage: g4fluka <macro> (batch-only build)" << G4endl;
+        return 1;
+#else
         // Interactive mode
         G4UIExecutive* uiExec = new G4UIExecutive(argc, argv);
         G4VisManager* visMgr = new G4VisExecutive();
@@ -127,6 +135,7 @@ int main(int argc, char** argv)
         uiExec->SessionStart();
         delete uiExec;
         delete visMgr;
+#endif
     }
 
     delete runMgr;

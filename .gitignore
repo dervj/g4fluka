@@ -2,6 +2,7 @@
 build/
 build_fluka/
 build_lean/
+build_g4v114/
 
 # FLUKA.CERN-interface runtime scratch files (fluka5/RQMD/evaporation debug
 # streams and an RNG-seed timestamp; written into the CWD by the FLUKA

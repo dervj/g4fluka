@@ -39,6 +39,7 @@ G4REPO = HERE.parent
 FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
 LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
+V114_SRC = G4REPO / "build_g4v114" / "g4fluka"   # build_g4v114.sh (Geant4 11.4.2)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
@@ -55,6 +56,9 @@ G4_CONFIGS = {
     # instead of GammaNuclearXS (G4PARTICLEXS4.0; W GDR peak ~2x FLUKA's)
     "native_nogp":      ("native", 0, 0, 0, "nogp"),
     "native_nogp_pnxs": ("native", 0, 0, 0, "nogp,pnxs"),
+    # G4-version pilot: stock Geant4 11.4.2 (LCG_110a), native only
+    "native_v114":      ("native", 0, 0, 0, "g4v114"),
+    "native_pe_v114":   ("native", 0, 0, 1, "g4v114"),
 }
 # FLUKA configs: name -> (physics option, executable, MAIA photonuclear cards)
 FLUKA_CONFIGS = {
@@ -161,6 +165,18 @@ PN_GRID = {
     **{("BPE", "gamma", e): (4, 5000000, 4, 1000000) for e in (15, 50, 200, 1000)},
     **{("BPE", "e-", e): (4, 2500000, 4, 500000) for e in (2000, 5000)},
 }
+# G4-version pilot: stock 11.4.2 vs the 11.2.0 results already in hand, at
+# the points with known residuals -- W/BPE neutrons below and above 20 MeV
+# (wave2 native: same events per point), the W 50 MeV Z-profile, W 10 MeV
+# photon-evaporation capture gammas (vs wave3 allhad_c0h0_pe: identical
+# physics below 20 MeV), and W gamma 15/50 MeV (vs photonuc
+# native_nogp_pnxs, the 11.2.0 settings meant to reproduce 11.3+).
+CAMPAIGNS["g4v114"] = [
+    *[("g4", "native_v114", mat, e, 5, 100000, 1)
+      for mat, e in (("W", 1), ("W", 10), ("W", 50), ("W", 200), ("BPE", 10), ("BPE", 200))],
+    ("g4", "native_pe_v114", "W", 10, 5, 100000, 1),
+    *[("g4", "native_v114", "W", e, 1, 500000, 1, "gamma") for e in (15, 50)],
+]
 CAMPAIGNS["photonuc"] = [
     job for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
     for job in ([("g4", cfg, mat, e, ng, nevg, 1, part) for cfg in PN_G4]
@@ -229,9 +245,12 @@ def main():
     fr_commit = require_clean(FLUKAREF)
 
     codes = {job[0] for job in CAMPAIGNS[campaign]}
+    v114 = {"g4v114" in G4_CONFIGS[job[1]][4] for job in CAMPAIGNS[campaign] if job[0] == "g4"}
     md5 = None
-    if "g4" in codes:
+    if False in v114:
         md5 = freeze_binary(BINARY_SRC, "g4fluka", "g4.sub", "G4BIN")
+    if True in v114:
+        md5 = freeze_binary(V114_SRC, "g4fluka114", "g4.sub", "G4BIN (G4V114 branch)")
     if "bench" in codes:
         md5 = freeze_binary(LEAN_SRC, "g4fluka_lean", "bench.sub", "LEANBIN")
 
@@ -243,7 +262,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
-    g4_lines, g4native_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], []
+    g4_lines, g4native_lines, g4v114_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
         for i in range(1, njobs + 1):
@@ -260,7 +279,10 @@ def main():
                 mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
-                (g4native_lines if mode == "native" else g4_lines).append(line)
+                if "g4v114" in g4opts:
+                    g4v114_lines.append(line)
+                else:
+                    (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
                 phys, exe, pnuc = FLUKA_CONFIGS[cfg]
                 fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
@@ -270,8 +292,8 @@ def main():
 
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
-    for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("fluka", fluka_lines),
-                        ("flukapn", flukapn_lines), ("bench", bench_lines)):
+    for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("g4v114", g4v114_lines),
+                        ("fluka", fluka_lines), ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")
             print(f"wrote jobs/{campaign}_{kind}.txt ({len(lines)} jobs)")

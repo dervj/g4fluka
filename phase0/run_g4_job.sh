@@ -19,6 +19,8 @@
 #     pnxs  /physics_lists/em/UseGammaNuclearXS false -- photonNuclear uses
 #           G4PhotoNuclearCrossSection instead of GammaNuclearXS
 #           (G4PARTICLEXS), whose W GDR is ~2x FLUKA's
+#     g4v114  not a switch: run the Geant4 11.4.2 binary (build_g4v114.sh,
+#           LCG_110a; native only) instead of 11.2.0 -- version pilot
 #
 #   mode: native | interface | interface_allhad (G4FLUKA_PHYSLIST values;
 #         native = stock FTFP_BERT_HP from the same build_fluka binary).
@@ -36,12 +38,13 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0
+NOGP=0 PNXS=0 G4V114=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
     nogp) NOGP=1 ;;
     pnxs) PNXS=1 ;;
+    g4v114) G4V114=1 ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
   esac
 done
@@ -51,9 +54,21 @@ done
 # job isn't held for a missing output file.
 site_fail() { echo "$1" | tee site_fail.txt >&2; tar czf "out_${TAG}.tar.gz" site_fail.txt; exit 99; }
 
-G4INSTALL=/cvmfs/muoncollider.cern.ch/release/2.9/linux-almalinux9-x86_64/gcc-11.4.1/geant4-11.2.0-gb5ve6rbe4ru5cglgtbnzh3xhjeejczd
-source "${G4INSTALL}/bin/geant4.sh" > /dev/null 2>&1 || site_fail "cannot source Geant4 from CVMFS on $(hostname)"
-export LD_LIBRARY_PATH="${G4INSTALL}/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [[ "$G4V114" == 1 ]]; then
+  # G4-version pilot: batch-only native binary built against LCG_110a by
+  # build_g4v114.sh, run inside the OSPool EL9 image (g4.sub G4V114=1).
+  [[ "$MODE" == native ]] || { echo "g4v114 is native-only" >&2; exit 2; }
+  LCGVIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_110a/x86_64-el9-gcc13-opt
+  set +u   # the LCG view's setup.sh is not nounset-clean
+  source "$LCGVIEW/setup.sh" > /dev/null 2>&1 || site_fail "cannot source LCG_110a from CVMFS on $(hostname)"
+  set -u
+  G4VERSION="geant4-11-04-patch-02"
+else
+  G4INSTALL=/cvmfs/muoncollider.cern.ch/release/2.9/linux-almalinux9-x86_64/gcc-11.4.1/geant4-11.2.0-gb5ve6rbe4ru5cglgtbnzh3xhjeejczd
+  source "${G4INSTALL}/bin/geant4.sh" > /dev/null 2>&1 || site_fail "cannot source Geant4 from CVMFS on $(hostname)"
+  export LD_LIBRARY_PATH="${G4INSTALL}/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  G4VERSION="geant4-11-02 "
+fi
 
 case "$MAT" in
   W)   G4MAT=Tungsten; THICK="50 cm" ;;
@@ -103,6 +118,7 @@ rc=0
 [[ $rc == 0 ]] || { tail -50 g4.log g4.err; fail "g4fluka exited $rc" 3; }
 
 # Prove the physics configuration from the log itself.
+grep -q "Geant4 version Name: $G4VERSION" g4.log || fail "Geant4 version check failed (want $G4VERSION)" 4
 if [[ "$PHOTEVAP" == 1 ]]; then
   grep -q "^/process/had/particle_hp/use_photo_evaporation true" g4.log || fail "photevap check failed" 4
 else

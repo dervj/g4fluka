@@ -2,6 +2,7 @@
 # the job list. Submit from g4fluka/phase0/:
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4.txt
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4native.txt NATIVE=1
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114.txt NATIVE=1 G4V114=1
 #
 # The FLUKA core runtime tarball (171 MB) is only needed by interface jobs.
 # make_jobs.py writes native jobs to a separate list, submitted with
@@ -18,6 +19,16 @@ if defined NATIVE
 else
   RUNTIME_INPUT = , $(RUNTIME)
 endif
+# G4-version pilot (G4V114=1, with NATIVE=1): Geant4 11.4.2 from LCG_110a,
+# batch-only binary from build_g4v114.sh, run in the OSPool EL9 image (LCG's
+# Geant4 libraries need X11/OpenGL system libraries the bare workers may lack).
+if defined G4V114
+  G4BIN = $(OSDF)/g4fluka114_f56ea12cafa3
+  +SingularityImage = "/cvmfs/singularity.opensciencegrid.org/opensciencegrid/osgvo-el9:latest"
+  SITE_REQ = (HAS_CVMFS_sft_cern_ch =?= true) && (HAS_SINGULARITY =?= true)
+else
+  SITE_REQ = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9)
+endif
 
 universe   = vanilla
 executable = run_g4_job.sh
@@ -25,8 +36,8 @@ arguments  = $(TAG) $(MODE) $(COAL) $(HEAVY) $(MAT) $(EMEV) $(NEV) $(SEED1) $(SE
 environment = "G4FLUKA_COMMIT=$(COMMIT)"
 
 # Same constraints as condor/g4fluka.sub: Geant4 from the muoncollider CVMFS
-# repo, EL9-class glibc for the AlmaLinux9-built binary.
-requirements = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9) \
+# repo, EL9-class glibc for the AlmaLinux9-built binary (SITE_REQ above).
+requirements = $(SITE_REQ) \
                && (TARGET.Machine =!= MachineAttrMachine1) && (TARGET.Machine =!= MachineAttrMachine2) \
                && (TARGET.Machine =!= MachineAttrMachine3)
 
