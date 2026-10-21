@@ -17,13 +17,14 @@ photonuclear cross section per projectile-energy bin (interactions /
 (n * track length); --n gives the atom density, W: 6.322e22), and leaking
 neutrons per primary by face and energy band.
 
---campaign unpacks results/<name>/<tag>/out_<tag>.tar.gz (once, into
-<tag>/out/), groups jobs by (material, particle, energy) and config, and
+--campaign unpacks results/<name>/<tag>/out_<tag>.tar.gz (into <tag>/out/,
+again if the tarball is newer), groups jobs by (material, particle, energy) and config, and
 prints one compact table per grid point with FLUKA as the reference;
 --csv also writes the totals per point and config.
 """
 import math
 import re
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
@@ -109,6 +110,9 @@ def campaign(name, csv_path):
         if not tar.exists():
             missing.append(tagdir.name)
             continue
+        # re-unpack if a retried job replaced the tarball after an earlier unpack
+        if out.exists() and tar.stat().st_mtime > out.stat().st_mtime:
+            shutil.rmtree(out)
         if not out.exists():
             out.mkdir()
             subprocess.run(["tar", "xzf", str(tar), "-C", str(out)], check=True)
