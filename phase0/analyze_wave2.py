@@ -27,6 +27,7 @@ import csv
 import math
 import os
 import re
+import shutil
 import sys
 import tarfile
 from collections import defaultdict
@@ -53,8 +54,11 @@ TAG_RE = re.compile(r"^(g4|fluka)_(.+)_(W|BPE)_([\d.]+)MeV_s\d+$")
 
 def extract(jobdir):
     out = jobdir / "extract"
+    tars = list(jobdir.glob("out_*.tar.gz"))
+    # re-extract if a retried job replaced the tarball after an earlier extract
+    if out.exists() and tars and tars[0].stat().st_mtime > out.stat().st_mtime:
+        shutil.rmtree(out)
     if not out.exists():
-        tars = list(jobdir.glob("out_*.tar.gz"))
         if not tars:
             return None
         out.mkdir()
