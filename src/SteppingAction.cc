@@ -1,4 +1,5 @@
 #include "SteppingAction.hh"
+#include "TimingBreakdown.hh"
 #include "DetectorConstruction.hh"
 #include "PrimaryGeneratorAction.hh"
 
@@ -191,6 +192,11 @@ int SteppingAction::FindBin(const std::vector<double>& edges, double val) const
 // ─────────────────────────────────────────────────────────────────
 void SteppingAction::UserSteppingAction(const G4Step* step)
 {
+    // CPU-timing benchmark: per-step wall-clock attribution by particle
+    // type (runtime opt-in, G4FLUKA_TIMEBREAKDOWN=1) -- see TimingBreakdown.hh.
+    if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Step(step);
+
+#ifndef G4FLUKA_LEAN
     // ── Sub-20 MeV cascade fraction diagnostic (pass 1/2): tag
     // neutronInelastic-created photon secondaries with the parent
     // neutron's KE at the collision. Deliberately NOT gated behind the
@@ -497,6 +503,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             t[0] += 1.; t[1] += nn;
         }
     }
+#endif  // !G4FLUKA_LEAN
 
     // Only score at boundary crossings
     G4StepPoint* postPt = step->GetPostStepPoint();
@@ -505,6 +512,8 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     G4StepPoint* prePt = step->GetPreStepPoint();
     const G4VPhysicalVolume* preVol  = prePt->GetPhysicalVolume();
     const G4VPhysicalVolume* postVol = postPt->GetPhysicalVolume();
+
+#ifndef G4FLUKA_LEAN
 
     // Neutron leakage through every slab face (photonuclear study), raw
     // one-way counts. Classified by exit position, as in pntally.f: the
@@ -519,6 +528,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         int jb = FindBin(fLeakBins, postPt->GetKineticEnergy()/GeV);
         if (jb >= 0) fLeakNeut[face][jb] += 1.;
     }
+#endif  // !G4FLUKA_LEAN
     if (!preVol || !postVol) return;
 
     // We want crossings from SLABREG (name "SLABREG") → DSTREG (name "DSTREG")
@@ -550,6 +560,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     constexpr G4double kMinCos = 1.e-3;   // grazing-angle floor (see note above)
     G4double w = 1. / std::max(cosTheta, kMinCos);
 
+#ifndef G4FLUKA_LEAN
     // Diagnostic: raw (unweighted) cosTheta histogram fill -- see header note.
     // Clamp cosTheta==1 (unscattered, straight-through) into the last bin
     // rather than dropping it (FindBin's upper_bound excludes the exact
@@ -560,6 +571,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         if (ic >= 0) hist[ic] += 1.;
         else         underflow += 1.;   // ct < fCosBins.front() (~grazing to within 1e-6)
     };
+#endif  // !G4FLUKA_LEAN
 
     // ── BdxNeut ──────────────────────────────────────────────────
     if (pdef == G4Neutron::Definition()) {
@@ -579,9 +591,11 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         int ib = FindBin(fCharBins, eGeV);
         if (ib >= 0) {
             fBdxProt[ib] += w;
+#ifndef G4FLUKA_LEAN
             // Unweighted companion (see SteppingAction.hh header note) --
             // for a clean, weight-independent comparison against fVertexProt.
             fBdxProtRaw[ib] += 1.;
+#endif
         }
     }
     // ── BdxPhot ──────────────────────────────────────────────────
@@ -589,6 +603,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         int ib = FindBin(fCharBins, eGeV);
         if (ib >= 0) {
             fBdxPhot[ib] += w;
+#ifndef G4FLUKA_LEAN
             fBdxPhotW2[ib] += w*w; fBdxPhotN[ib] += 1.;
             fillCosHist(fCosPhot, fCosUnderflowPhot, cosTheta);
 
@@ -657,6 +672,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                     v2[ib] += w*w;
                 }
             }
+#endif  // !G4FLUKA_LEAN
         }
     }
     // ── BdxCHad (charged hadrons: π±, K±, etc.) ─────────────────
@@ -677,7 +693,9 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
         int ib = FindBin(fCharBins, eGeV);
         if (ib >= 0) {
             fBdxElec[ib] += w;
+#ifndef G4FLUKA_LEAN
             fillCosHist(fCosElec, fCosUnderflowElec, cosTheta);
+#endif
         }
     }
 }
@@ -699,6 +717,10 @@ void SteppingAction::Save(const std::string& tag)
     WriteCSV("BdxCHad_" + tag + ".csv", fCharBins, fBdxCHad, N * area_cm2);
     WriteCSV("BdxElec_" + tag + ".csv", fCharBins, fBdxElec, N * area_cm2);
     Write2DCSV("YldNeut_" + tag + ".csv", fNeutBins, fAnglBins, fYldNeut, N);
+#ifdef G4FLUKA_LEAN
+    // Lean (CPU-timing) build: only the FLUKA-matched scorers above exist.
+    return;
+#endif
 
     // Diagnostic: raw crossing-angle distributions (grazing-angle excess
     // investigation; not a FLUKA-comparable output, see SteppingAction.hh).

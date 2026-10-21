@@ -158,6 +158,7 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
         if (stepLen > 0.) {
             G4double vol = (fNeut.dx * fNeut.dy * fNeut.dz) / (cm*cm*cm);  // cm^3
             fNeut.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), stepLen / vol);
+#ifndef G4FLUKA_LEAN
 
             // Diagnostic (Handoff 4): same track-length contribution, also
             // binned by origin category -- see MeshSD.hh header note.
@@ -172,6 +173,7 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
             const std::string rawName = rawCreator ? std::string(rawCreator->GetProcessName().c_str())
                                                     : std::string("<primary>");
             fNeutOriginDetail[rawName] += stepLen / catVol;
+#endif
         }
     }
 
@@ -189,11 +191,13 @@ void MeshSD::Save(const std::string& tag, int nevents) const
     // MeshSD.hh header note. Incident beam energy pulled straight from the
     // run's PrimaryGeneratorAction, same source RunTagUtil::BuildRunTag()
     // uses for the tag itself.
+#ifndef G4FLUKA_LEAN
     auto* rm = G4RunManager::GetRunManager();
     auto* gen = rm ? dynamic_cast<const PrimaryGeneratorAction*>(rm->GetUserPrimaryGeneratorAction()) : nullptr;
     double energyMeV = gen ? gen->GetBeamEnergy()/CLHEP::MeV : 0.;
     WriteByOriginCSV("NeutFluxByOrigin_Zproj_" + tag + ".csv", energyMeV, N);
     WriteOriginDetailCSV("NeutFluxByOriginDetail_" + tag + ".csv", N);
+#endif
 }
 
 // Diagnostic (Handoff 4): per-z-bin process-origin composition of the

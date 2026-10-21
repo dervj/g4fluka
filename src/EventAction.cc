@@ -2,18 +2,29 @@
 #include "RunTagUtil.hh"
 #include "SteppingAction.hh"
 #include "MeshSD.hh"
+#include "TimingBreakdown.hh"
 
 #include "G4Event.hh"
+#include "G4RunManager.hh"
 
 EventAction::EventAction() {}
 EventAction::~EventAction() {}
 
-void EventAction::BeginOfEventAction(const G4Event*) {}
+void EventAction::BeginOfEventAction(const G4Event*)
+{
+    if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().BeginEvent();
+}
 
 void EventAction::EndOfEventAction(const G4Event* event)
 {
-    // Progress printout + checkpoint every 50k events.
+    if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().EndEvent();
+
+    // CPU-timing benchmark: warm-rate mark after the first 10% of events.
     G4int evtNo = event->GetEventID();
+    const G4int nToBeProcessed = G4RunManager::GetRunManager()->GetNumberOfEventsToBeProcessed();
+    if (evtNo + 1 == nToBeProcessed / 10) RunTimer::Instance().MarkWarm(evtNo + 1);
+
+    // Progress printout + checkpoint every 50k events.
     if (evtNo > 0 && evtNo % 50000 == 0) {
         G4cout << ">>> Event " << evtNo << G4endl;
 

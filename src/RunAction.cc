@@ -2,6 +2,7 @@
 #include "RunTagUtil.hh"
 #include "SteppingAction.hh"
 #include "MeshSD.hh"
+#include "TimingBreakdown.hh"
 
 #include "G4Run.hh"
 #include "G4UImanager.hh"
@@ -23,11 +24,20 @@ void RunAction::BeginOfRunAction(const G4Run*)
     // must be cleared each time or successive energy points accumulate.
     MeshSD* sdSlab = GetSlabMeshSD();
     if (sdSlab) sdSlab->Reset();
+
+    // CPU-timing benchmark: physics tables are built by now, so the
+    // event-loop clock starts here (see TimingBreakdown.hh).
+    if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Reset();
+    RunTimer::Instance().BeginRun();
 }
 
 void RunAction::EndOfRunAction(const G4Run* run)
 {
     std::string tag = BuildRunTag();
+
+    // Stop the event-loop clock before any CSV writing.
+    RunTimer::Instance().EndRun(tag, run->GetNumberOfEvent());
+    if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Save(tag, run->GetNumberOfEvent());
 
     SteppingAction* sa = GetSteppingAction();
     if (sa) sa->Save(tag);

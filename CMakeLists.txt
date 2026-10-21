@@ -32,6 +32,18 @@ else()
     Repeat cmake with -DG4_USE_FLUKA=1 (after sourcing env_FLUKA_G4_interface.sh) to enable it.")
 endif()
 
+#----------------------------------------------------------------------------
+# Lean build for the CPU-timing benchmark (phase0/CPU_TIMING_HANDOFF.md):
+# compiles out every SteppingAction/MeshSD diagnostic, keeping only the
+# scorers the FLUKA deck has (BdxNeut/Prot/Phot/CHad/Elec, YldNeut,
+# EdepSlab/NeutSlab meshes), so G4 and FLUKA pay for the same scoring.
+# Use a separate build dir (build_lean), never build_fluka.
+set(G4FLUKA_LEAN OFF CACHE BOOL "Compile out diagnostic tallies (timing benchmark)")
+if(G4FLUKA_LEAN)
+    message(STATUS "G4FLUKA_LEAN=ON : diagnostic tallies compiled out")
+    add_definitions(-DG4FLUKA_LEAN)
+endif()
+
 # Headers
 include_directories(${PROJECT_SOURCE_DIR}/include)
 if(G4_USE_FLUKA)
