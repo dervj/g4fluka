@@ -1,0 +1,19 @@
+# PROVISIONAL. In-time (-5 to 15 ns) BIB neutron spectrum entering the
+# detector, MAIA lattice v0.8, 10 TeV, mu+ beam. Read BY EYE from the
+# user-provided histogram (orange solid curve), so values are good to
+# roughly +-50%. Replace with the real histogram before publication.
+# E_GeV,dN_dlogE
+1e-6,1e3
+3e-6,1e4
+1e-5,3e4
+3e-5,2e5
+1e-4,1.2e6
+3e-4,4e6
+1e-3,8e6
+3e-3,3.5e6
+1e-2,1.2e6
+3e-2,6e5
+1e-1,6e5
+2e-1,6e5
+5e-1,1.5e5
+1.0,2e3
