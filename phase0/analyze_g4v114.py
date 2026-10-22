@@ -27,7 +27,7 @@ import analyze_wave2 as w2
 
 RES = Path(__file__).resolve().parent / "results"
 NEUT_POINTS = (("W", 1), ("W", 10), ("W", 50), ("W", 200), ("BPE", 10), ("BPE", 200))
-DEPTH_BANDS = (0, 5, 10, 20, 30, 40, 50)   # cm, for the W 50 MeV profile ratios
+DEPTH_BANDS = (0, 5, 10, 20, 30, 40, 50)   # cm of depth, for the W 50 MeV profile ratios
 
 
 def stat(samples, obs):
@@ -55,7 +55,7 @@ def scalar_table(rows):
 
 def depth_bands(samples, key):
     zlo, zhi, mean, _ = w2.profile_stats(samples, key)
-    zc = 0.5 * (zlo + zhi)
+    zc = 0.5 * (zlo + zhi) - zlo[0]   # depth from the front face (slab is z = -50..0 cm)
     # per-seed band sums, so the band ratio gets a seed-to-seed error
     per = np.array([p[key][2] for _, p in samples])
     out = []
