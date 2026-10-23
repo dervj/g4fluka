@@ -6,6 +6,7 @@ side, fluka_reference/user/photonuc/pntally.f pn_*.csv on the FLUKA side).
 
     python3 analyze_photonuc.py [--n=<atoms/cm3>] <label>=<dir> [<label>=<dir> ...]
     python3 analyze_photonuc.py --campaign=<name> [--csv=<summary.csv>]
+    python3 analyze_photonuc.py --campaign=<name> --spectra
 
 Each <dir> is searched recursively; every file of one kind is summed
 (raw counts and event counts both add, so G4 seeds and FLUKA cycles merge
@@ -97,7 +98,8 @@ PART_NAME = {"gamma": "gamma", "em": "e-", "ep": "e+", None: "neutron"}
 ATOMS = {"W": 6.322e22}
 
 
-def campaign(name, csv_path):
+def groups_for(name):
+    """(mat, particle, E) -> label -> [unpacked job dirs], for one campaign."""
     base = Path(__file__).resolve().parent / "results" / name
     groups = defaultdict(lambda: defaultdict(list))   # (mat, part, E) -> label -> [dirs]
     missing = []
@@ -124,6 +126,11 @@ def campaign(name, csv_path):
         groups[(mat, PART_NAME[part], float(e))][label].append(out)
     if missing:
         print(f"{len(missing)} jobs without usable output:", *missing, sep="\n  ")
+    return groups
+
+
+def campaign(name, csv_path):
+    groups = groups_for(name)
     rows = []
     for (mat, part, e), labs in sorted(groups.items()):
         order = sorted(labs, key=lambda l: (l != "FLUKA", l))
@@ -161,10 +168,51 @@ def campaign(name, csv_path):
         print(f"\nwrote {csv_path}")
 
 
+NSPEC_BANDS = ((0, 1e-3, "<1"), (1e-3, 3e-3, "1-3"), (3e-3, 1e-2, "3-10"), (1e-2, 2e-2, "10-20"),
+               (2e-2, 1e-1, "20-100"), (1e-1, 1e9, ">100"))   # vertex neutron KE, GeV (labels MeV)
+
+
+def spectra(name):
+    """Per grid point: vertex neutrons per photonuclear interaction (all
+    projectile classes) by neutron-KE band, multiplicity fractions, and
+    leaking neutrons per primary by energy band (all faces) -- ratios to FLUKA."""
+    for (mat, part, e), labs in sorted(groups_for(name).items()):
+        order = sorted(labs, key=lambda l: (l != "FLUKA", l))
+        S = {}
+        for l in order:
+            vtx, nev, _ = read(labs[l], "vertex")
+            nint = sum(v[0] for v in vtx.values())
+            nsp, _, _ = read(labs[l], "nspec")
+            vb = [sum(v[0] for k, v in nsp.items() if lo <= k[2] < hi) / nint for lo, hi, _ in NSPEC_BANDS]
+            mult, _, _ = read(labs[l], "mult")
+            h = [sum(v[0] for k, v in mult.items() if k[2] == m) for m in range(31)]
+            mf = [h[0] / nint, h[1] / nint, h[2] / nint, sum(h[3:]) / nint]
+            leak, lnev, _ = read(labs[l], "leak")
+            lb = [sum(v[0] for k, v in leak.items() if lo <= k[1] < hi) / lnev for lo, hi, _ in LEAK_BANDS]
+            S[l] = (nint, vb, mf, lb)
+        ref = S.get("FLUKA")
+
+        def cells(vals, rvals, f):
+            return "  ".join(f"{f(v)}" + (f"({v / r:4.2f})" if ref and r else "      ") for v, r in
+                             zip(vals, rvals if ref else vals))
+        print(f"\n#### {mat} {part} {e:g} MeV")
+        print("  vertex n / interaction, by n KE [MeV]: " + "  ".join(f"{b:>15s}" for *_, b in NSPEC_BANDS))
+        for l in order:
+            print(f"    {l:18s} {S[l][0]:7.0f} int " + cells(S[l][1], ref and ref[1], lambda v: f"{v:9.3f}"))
+        print("  multiplicity P(0n, 1n, 2n, >=3n):")
+        for l in order:
+            print(f"    {l:18s} " + cells(S[l][2], ref and ref[2], lambda v: f"{v:9.3f}"))
+        print("  leaking n / primary, all faces, by n energy: " + "  ".join(f"{b:>15s}" for *_, b in LEAK_BANDS))
+        for l in order:
+            print(f"    {l:18s} " + cells(S[l][3], ref and ref[3], lambda v: f"{v:9.2e}"))
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     camp = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--campaign=")), None)
+    if camp and "--spectra" in sys.argv:
+        return spectra(camp)
     if camp:
         return campaign(camp, next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--csv=")), None))
     natoms = next((float(a[4:]) for a in sys.argv[1:] if a.startswith("--n=")), None)
