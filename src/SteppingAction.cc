@@ -505,6 +505,12 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     }
 #endif  // !G4FLUKA_LEAN
 
+#ifdef G4FLUKA_BOUNDARY_SD
+    // Celeritas build: slab-exit crossings are scored by BoundarySD, since
+    // tracks offloaded to Celeritas (e-/e+/gamma) never reach this action.
+    return;
+#endif
+
     // Only score at boundary crossings
     G4StepPoint* postPt = step->GetPostStepPoint();
     if (postPt->GetStepStatus() != fGeomBoundary) return;
@@ -704,6 +710,46 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
 // Save results: normalise per primary, per cm² (area=40000 cm²),
 //               per GeV (bin width), consistent with FLUKA USRBDX Φ1
 // ─────────────────────────────────────────────────────────────────
+#ifdef G4FLUKA_BOUNDARY_SD
+// ─────────────────────────────────────────────────────────────────
+// Slab-exit scoring for BoundarySD (Celeritas build): one SLABREG -> DSTREG
+// crossing, with the track's kinetic energy and direction at the crossing.
+// Same fills, weights and binning as the lean path of the boundary block in
+// UserSteppingAction.
+void SteppingAction::ScoreExit(const G4ParticleDefinition* pdef, G4double ekin,
+                               const G4ThreeVector& dir)
+{
+    G4double eGeV = ekin / GeV;
+    G4double theta_deg = std::acos(std::clamp(dir.z(), -1.0, 1.0)) * (180./M_PI);
+    G4double cosTheta = std::abs(dir.z());
+    constexpr G4double kMinCos = 1.e-3;
+    G4double w = 1. / std::max(cosTheta, kMinCos);
+
+    if (pdef == G4Neutron::Definition()) {
+        int ib = FindBin(fNeutBins, eGeV);
+        if (ib >= 0) {
+            fBdxNeut[ib] += w;
+            int ia = FindBin(fAnglBins, theta_deg);
+            if (ia >= 0) fYldNeut[ia][ib] += 1.;
+        }
+        return;
+    }
+    std::vector<double>* bdx = nullptr;
+    if (pdef == G4Proton::Definition())
+        bdx = &fBdxProt;
+    else if (pdef == G4Gamma::Definition())
+        bdx = &fBdxPhot;
+    else if (pdef->GetPDGCharge() != 0 && (pdef->GetParticleType() == "baryon"
+                                           || pdef->GetParticleType() == "meson"))
+        bdx = &fBdxCHad;
+    else if (pdef == G4Electron::Definition() || pdef == G4Positron::Definition())
+        bdx = &fBdxElec;
+    if (!bdx) return;
+    int ib = FindBin(fCharBins, eGeV);
+    if (ib >= 0) (*bdx)[ib] += w;
+}
+#endif
+
 void SteppingAction::Save(const std::string& tag)
 {
     // Get number of events from run manager

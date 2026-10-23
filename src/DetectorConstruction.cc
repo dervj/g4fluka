@@ -1,6 +1,7 @@
 #include "DetectorConstruction.hh"
 #include "DetectorMessenger.hh"
 #include "MeshSD.hh"
+#include "BoundarySD.hh"
 
 #include "G4NistManager.hh"
 #include "G4Material.hh"
@@ -138,6 +139,14 @@ void DetectorConstruction::ConstructSDandField()
     auto* sdSlab = new MeshSD("SlabMesh_SD", edepSpec, neutSpec);
     sdMgr->AddNewDetector(sdSlab);
     fSlabLV->SetSensitiveDetector(sdSlab);
+
+#ifdef G4FLUKA_BOUNDARY_SD
+    // Celeritas build: slab-exit spectra scored from the DSTREG side (see
+    // BoundarySD.hh), since offloaded tracks never reach SteppingAction.
+    auto* sdExit = new BoundarySD("SlabExit_SD");
+    sdMgr->AddNewDetector(sdExit);
+    fDstrmLV->SetSensitiveDetector(sdExit);
+#endif
 }
 
 // ─── Setters called by messenger ─────────────────────────────────

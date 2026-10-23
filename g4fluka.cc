@@ -35,6 +35,38 @@
 
 #include <cstdlib>
 
+#ifdef G4FLUKA_CELERITAS
+// Celeritas (GPU EM offload): e-/e+/gamma handed to Celeritas through the
+// Geant4 tracking manager. CELER_DISABLE=1 at run time gives plain Geant4
+// from the same binary; CELER_KILL_OFFLOAD=1 kills those tracks instead.
+#include <accel/AlongStepFactory.hh>
+#include <accel/SetupOptions.hh>
+#include <accel/TrackingManagerConstructor.hh>
+#include <accel/TrackingManagerIntegration.hh>
+
+namespace
+{
+celeritas::SetupOptions MakeCelerOptions()
+{
+    celeritas::SetupOptions opts;
+    // Track-buffer sizes for CPU execution, from Celeritas's
+    // trackingmanager-offload example; GPU runs override them with the
+    // /celer/ macro commands.
+    opts.max_num_tracks = 2024;
+    opts.initializer_capacity = 2024 * 128;
+    // Celeritas has no EmStandard single Coulomb scattering, which
+    // FTFP_BERT's EM option 0 pairs with WentzelVI MSC above 100 MeV
+    opts.ignore_processes = {"CoulombScat"};
+    // no magnetic field
+    opts.make_along_step = celeritas::UniformAlongStepFactory();
+    // BoundarySD scores the slab exit in vacuum, where nothing is deposited
+    opts.sd.ignore_zero_deposition = false;
+    opts.output_file = "celeritas.out.json";
+    return opts;
+}
+}  // namespace
+#endif
+
 int main(int argc, char** argv)
 {
     // ── Run manager ───────────────────────────────────────────────
@@ -89,6 +121,11 @@ int main(int argc, char** argv)
         physicsList = new FTFP_BERT_HP();
     }
     physicsList->SetDefaultCutValue(0.1*mm);
+#ifdef G4FLUKA_CELERITAS
+    auto& celerTmi = celeritas::TrackingManagerIntegration::Instance();
+    physicsList->RegisterPhysics(new celeritas::TrackingManagerConstructor(&celerTmi));
+    celerTmi.SetOptions(MakeCelerOptions());
+#endif
     runMgr->SetUserInitialization(physicsList);
 #ifdef G4_USE_FLUKA
     if (usingFlukaInterface) {

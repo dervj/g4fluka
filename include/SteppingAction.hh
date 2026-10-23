@@ -1,5 +1,6 @@
 #pragma once
 #include "G4UserSteppingAction.hh"
+#include "G4ThreeVector.hh"
 #include "globals.hh"
 #include <vector>
 #include <string>
@@ -8,6 +9,7 @@
 #include <array>
 
 class DetectorConstruction;
+class G4ParticleDefinition;
 class G4Step;
 
 // ─────────────────────────────────────────────────────────────────
@@ -84,6 +86,12 @@ public:
     // Called by RunAction
     void Reset();
     void Save(const std::string& tag);   // tag = run label, e.g. "W_500MeV"
+
+#ifdef G4FLUKA_BOUNDARY_SD
+    // Called by BoundarySD (Celeritas build) for each slab-exit crossing
+    void ScoreExit(const G4ParticleDefinition* pdef, G4double ekin,
+                   const G4ThreeVector& dir);
+#endif
 
 private:
     const DetectorConstruction* fDet;

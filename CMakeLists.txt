@@ -39,6 +39,21 @@ endif()
 # EdepSlab/NeutSlab meshes), so G4 and FLUKA pay for the same scoring.
 # Use a separate build dir (build_lean), never build_fluka.
 set(G4FLUKA_LEAN OFF CACHE BOOL "Compile out diagnostic tallies (timing benchmark)")
+
+#----------------------------------------------------------------------------
+# Celeritas (GPU EM offload) build: e-/e+/gamma tracked by Celeritas via the
+# Geant4 tracking manager (CELER_DISABLE=1 at run time = plain Geant4).
+# Implies the lean build; slab-exit spectra move to BoundarySD on DSTREG,
+# because offloaded tracks never reach SteppingAction. Use its own build dir
+# (build_celer*), with Celeritas_DIR pointing at a Celeritas >= 0.7 install
+# built against the same Geant4.
+set(G4FLUKA_CELERITAS OFF CACHE BOOL "Offload EM to Celeritas")
+if(G4FLUKA_CELERITAS)
+    message(STATUS "G4FLUKA_CELERITAS=ON : EM offload to Celeritas (implies G4FLUKA_LEAN)")
+    set(G4FLUKA_LEAN ON CACHE BOOL "Compile out diagnostic tallies (timing benchmark)" FORCE)
+    find_package(Celeritas 0.7 REQUIRED)
+    add_definitions(-DG4FLUKA_CELERITAS -DG4FLUKA_BOUNDARY_SD)
+endif()
 if(G4FLUKA_LEAN)
     message(STATUS "G4FLUKA_LEAN=ON : diagnostic tallies compiled out")
     add_definitions(-DG4FLUKA_LEAN)
@@ -55,6 +70,15 @@ file(GLOB SOURCES ${PROJECT_SOURCE_DIR}/src/*.cc)
 
 add_executable(g4fluka g4fluka.cc ${SOURCES})
 target_link_libraries(g4fluka ${Geant4_LIBRARIES})
+if(G4FLUKA_CELERITAS)
+    # celeritas_target_link_libraries handles CUDA device linking when
+    # Celeritas was built with CUDA; plain linking otherwise
+    if(COMMAND celeritas_target_link_libraries)
+        celeritas_target_link_libraries(g4fluka Celeritas::G4)
+    else()
+        target_link_libraries(g4fluka Celeritas::G4)
+    endif()
+endif()
 if(G4_USE_FLUKA)
     target_link_libraries(g4fluka ${FLUKAInterface_LIBRARIES})
     # libfluka_no_random.a (via Biaser.o/PopulationController.o/tetraf.o,
