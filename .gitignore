@@ -4,6 +4,7 @@ build_fluka/
 build_lean/
 build_celer*/
 build_g4v114/
+build_g4v114_fluka/
 build_dirfix/
 
 # FLUKA.CERN-interface runtime scratch files (fluka5/RQMD/evaporation debug
