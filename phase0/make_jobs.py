@@ -40,6 +40,7 @@ FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
 LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
 V114_SRC = G4REPO / "build_g4v114" / "g4fluka"   # build_g4v114.sh (Geant4 11.4.2)
+DIRFIX_SRC = G4REPO / "build_dirfix" / "g4fluka"  # build_dirfix.sh (interface direction fix)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
@@ -59,6 +60,9 @@ G4_CONFIGS = {
     # G4-version pilot: stock Geant4 11.4.2 (LCG_110a), native only
     "native_v114":      ("native", 0, 0, 0, "g4v114"),
     "native_pe_v114":   ("native", 0, 0, 1, "g4v114"),
+    # 11.2.0 with the FLUKA interface's projectile-direction fix
+    # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
+    "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
 }
 # FLUKA configs: name -> (physics option, executable, MAIA photonuclear cards)
 FLUKA_CONFIGS = {
@@ -177,6 +181,15 @@ CAMPAIGNS["g4v114"] = [
     ("g4", "native_pe_v114", "W", 10, 5, 100000, 1),
     *[("g4", "native_v114", "W", e, 1, 500000, 1, "gamma") for e in (15, 50)],
 ]
+# Interface direction-fix A/B: our interface (the Geant4 11.2.0 copy)
+# rotates the final state of every non-+z projectile twice. The fixed
+# interface at the wave2 points where interface interactions of secondary
+# hadrons matter most, wave2 job sizes; wave2 allhad_c0h0 is the old arm.
+CAMPAIGNS["dirfix"] = [
+    ("g4", "allhad_c0h0_dirfix", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
+    for mat, e in (("W", 200), ("W", 500), ("W", 1000), ("BPE", 200), ("BPE", 1000))
+]
+CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
     job for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
     for job in ([("g4", cfg, mat, e, ng, nevg, 1, part) for cfg in PN_G4]
@@ -245,12 +258,16 @@ def main():
     fr_commit = require_clean(FLUKAREF)
 
     codes = {job[0] for job in CAMPAIGNS[campaign]}
-    v114 = {"g4v114" in G4_CONFIGS[job[1]][4] for job in CAMPAIGNS[campaign] if job[0] == "g4"}
+    # which G4 binary each job needs: build_fluka (""), 11.4.2 or direction fix
+    variants = {next((v for v in ("g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4]), "")
+                for job in CAMPAIGNS[campaign] if job[0] == "g4"}
     md5 = None
-    if False in v114:
+    if "" in variants:
         md5 = freeze_binary(BINARY_SRC, "g4fluka", "g4.sub", "G4BIN")
-    if True in v114:
+    if "g4v114" in variants:
         md5 = freeze_binary(V114_SRC, "g4fluka114", "g4.sub", "G4BIN (G4V114 branch)")
+    if "dirfix" in variants:
+        md5 = freeze_binary(DIRFIX_SRC, "g4fluka_dirfix", "g4.sub", "G4BIN (DIRFIX branch)")
     if "bench" in codes:
         md5 = freeze_binary(LEAN_SRC, "g4fluka_lean", "bench.sub", "LEANBIN")
 
@@ -262,7 +279,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
-    g4_lines, g4native_lines, g4v114_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], []
+    g4_lines, g4native_lines, g4v114_lines, g4dirfix_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
         for i in range(1, njobs + 1):
@@ -281,6 +298,8 @@ def main():
                         f"{g4_commit} {part} {g4opts}")
                 if "g4v114" in g4opts:
                     g4v114_lines.append(line)
+                elif "dirfix" in g4opts:
+                    g4dirfix_lines.append(line)
                 else:
                     (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
@@ -293,6 +312,7 @@ def main():
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
     for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("g4v114", g4v114_lines),
+                        ("g4dirfix", g4dirfix_lines),
                         ("fluka", fluka_lines), ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")

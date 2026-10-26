@@ -21,6 +21,9 @@
 #           (G4PARTICLEXS), whose W GDR is ~2x FLUKA's
 #     g4v114  not a switch: run the Geant4 11.4.2 binary (build_g4v114.sh,
 #           LCG_110a; native only) instead of 11.2.0 -- version pilot
+#     dirfix  not a switch: the binary is build_dirfix.sh's (11.2.0, FLUKA
+#           interface with the FlukaCern-V11-02-01 direction fix), chosen
+#           by g4.sub DIRFIX=1
 #
 #   mode: native | interface | interface_allhad (G4FLUKA_PHYSLIST values;
 #         native = stock FTFP_BERT_HP from the same build_fluka binary).
@@ -45,6 +48,7 @@ for o in ${G4OPTS//,/ }; do
     nogp) NOGP=1 ;;
     pnxs) PNXS=1 ;;
     g4v114) G4V114=1 ;;
+    dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
   esac
 done

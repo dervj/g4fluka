@@ -1,0 +1,20 @@
+--- a/source/fluka5/hadronic_interactions/interface_to_G4/fluka_interface.cc
++++ b/source/fluka5/hadronic_interactions/interface_to_G4/fluka_interface.cc
+@@ -397,10 +397,13 @@
+     const G4int targetA = targetNucleus.GetA_asInt();
+     const G4int targetZ = targetNucleus.GetZ_asInt();
+ 
+-    const auto& projectileDirection = projectile.GetMomentumDirection();
+-    G4double txx    = projectileDirection.x();
+-    G4double tyy    = projectileDirection.y();
+-    G4double tzz    = projectileDirection.z();
++    // Backport of FlukaCern-V11-02-01 (Geant4 11.3): FLUKA works in the
++    // projectile's local frame (z = projectile direction); G4HadronicProcess
++    // rotates the final state to the lab. Passing the lab direction here
++    // rotated it twice.
++    G4double txx    = 0.;
++    G4double tyy    = 0.;
++    G4double tzz    = 1.;
+ 
+ 
+     // RENAME INTO FLUKA-WORLD VARIABLES
