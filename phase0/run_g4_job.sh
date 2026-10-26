@@ -19,8 +19,9 @@
 #     pnxs  /physics_lists/em/UseGammaNuclearXS false -- photonNuclear uses
 #           G4PhotoNuclearCrossSection instead of GammaNuclearXS
 #           (G4PARTICLEXS), whose W GDR is ~2x FLUKA's
-#     g4v114  not a switch: run the Geant4 11.4.2 binary (build_g4v114.sh,
-#           LCG_110a; native only) instead of 11.2.0 -- version pilot
+#     g4v114  not a switch: run the Geant4 11.4.2 binary
+#           (build_g4v114_fluka.sh, LCG_110a; native and interface modes)
+#           instead of 11.2.0, chosen by g4.sub G4V114=1
 #     dirfix  not a switch: the binary is build_dirfix.sh's (11.2.0, FLUKA
 #           interface with the FlukaCern-V11-02-01 direction fix), chosen
 #           by g4.sub DIRFIX=1
@@ -59,9 +60,8 @@ done
 site_fail() { echo "$1" | tee site_fail.txt >&2; tar czf "out_${TAG}.tar.gz" site_fail.txt; exit 99; }
 
 if [[ "$G4V114" == 1 ]]; then
-  # G4-version pilot: batch-only native binary built against LCG_110a by
-  # build_g4v114.sh, run inside the OSPool EL9 image (g4.sub G4V114=1).
-  [[ "$MODE" == native ]] || { echo "g4v114 is native-only" >&2; exit 2; }
+  # Geant4 11.4.2: batch-only binary built against LCG_110a by
+  # build_g4v114_fluka.sh, run inside the OSPool EL9 image (g4.sub G4V114=1).
   LCGVIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_110a/x86_64-el9-gcc13-opt
   set +u   # the LCG view's setup.sh is not nounset-clean
   source "$LCGVIEW/setup.sh" > /dev/null 2>&1 || site_fail "cannot source LCG_110a from CVMFS on $(hostname)"

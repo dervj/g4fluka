@@ -2,7 +2,8 @@
 # the job list. Submit from g4fluka/phase0/:
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4.txt
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4native.txt NATIVE=1
-#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114.txt NATIVE=1 G4V114=1
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114.txt G4V114=1
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114native.txt NATIVE=1 G4V114=1
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4dirfix.txt DIRFIX=1
 #
 # The FLUKA core runtime tarball (171 MB) is only needed by interface jobs.
@@ -25,11 +26,14 @@ if defined NATIVE
 else
   RUNTIME_INPUT = , $(RUNTIME)
 endif
-# G4-version pilot (G4V114=1, with NATIVE=1): Geant4 11.4.2 from LCG_110a,
-# batch-only binary from build_g4v114.sh, run in the OSPool EL9 image (LCG's
-# Geant4 libraries need X11/OpenGL system libraries the bare workers may lack).
+# Geant4 11.4.2 (G4V114=1; add NATIVE=1 for native jobs): LCG_110a,
+# batch-only binary with the 11.4.2 FLUKA interface from
+# build_g4v114_fluka.sh, run in the OSPool EL9 image (LCG's Geant4
+# libraries need X11/OpenGL system libraries the bare workers may lack).
+# The version pilot (campaign g4v114) ran the native-only build_g4v114.sh
+# binary, g4fluka114_f56ea12cafa3.
 if defined G4V114
-  G4BIN = $(OSDF)/g4fluka114_f56ea12cafa3
+  G4BIN = $(OSDF)/g4fluka114_bd08e1f8a495
   +SingularityImage = "/cvmfs/singularity.opensciencegrid.org/opensciencegrid/osgvo-el9:latest"
   SITE_REQ = (HAS_CVMFS_sft_cern_ch =?= true) && (HAS_SINGULARITY =?= true)
 else

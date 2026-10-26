@@ -39,7 +39,7 @@ G4REPO = HERE.parent
 FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
 LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
-V114_SRC = G4REPO / "build_g4v114" / "g4fluka"   # build_g4v114.sh (Geant4 11.4.2)
+V114_SRC = G4REPO / "build_g4v114_fluka" / "g4fluka"   # build_g4v114_fluka.sh (Geant4 11.4.2)
 DIRFIX_SRC = G4REPO / "build_dirfix" / "g4fluka"  # build_dirfix.sh (interface direction fix)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
@@ -57,9 +57,11 @@ G4_CONFIGS = {
     # instead of GammaNuclearXS (G4PARTICLEXS4.0; W GDR peak ~2x FLUKA's)
     "native_nogp":      ("native", 0, 0, 0, "nogp"),
     "native_nogp_pnxs": ("native", 0, 0, 0, "nogp,pnxs"),
-    # G4-version pilot: stock Geant4 11.4.2 (LCG_110a), native only
+    # Geant4 11.4.2 (LCG_110a): version pilot (native) and production grid
     "native_v114":      ("native", 0, 0, 0, "g4v114"),
     "native_pe_v114":   ("native", 0, 0, 1, "g4v114"),
+    # 11.4.2 with its own FLUKA interface (direction fix included)
+    "allhad_c0h0_v114": ("interface_allhad", 0, 0, 0, "g4v114"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -189,6 +191,15 @@ CAMPAIGNS["dirfix"] = [
     ("g4", "allhad_c0h0_dirfix", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
     for mat, e in (("W", 200), ("W", 500), ("W", 1000), ("BPE", 200), ("BPE", 1000))
 ]
+# Geant4 11.4.2 (the version MAIA runs): native and interface over the
+# wave2 grid, wave2 job sizes. FLUKA is unchanged: wave2's FLUKA runs are
+# the reference. The 11.4 default HP capture model is the photon-
+# evaporation one, so no separate capture variant is needed.
+CAMPAIGNS["v114"] = [
+    ("g4", cfg, mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES for cfg in ("native_v114", "allhad_c0h0_v114")
+]
+CAMPAIGNS["smoke_v114"] = [("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
     job for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
@@ -279,7 +290,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
-    g4_lines, g4native_lines, g4v114_lines, g4dirfix_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], [], []
+    g4_lines, g4native_lines, g4v114_lines, g4v114native_lines, g4dirfix_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
         for i in range(1, njobs + 1):
@@ -297,7 +308,7 @@ def main():
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
                 if "g4v114" in g4opts:
-                    g4v114_lines.append(line)
+                    (g4v114native_lines if mode == "native" else g4v114_lines).append(line)
                 elif "dirfix" in g4opts:
                     g4dirfix_lines.append(line)
                 else:
@@ -312,6 +323,7 @@ def main():
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
     for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("g4v114", g4v114_lines),
+                        ("g4v114native", g4v114native_lines),
                         ("g4dirfix", g4dirfix_lines),
                         ("fluka", fluka_lines), ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:
