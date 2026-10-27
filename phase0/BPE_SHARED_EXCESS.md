@@ -83,7 +83,18 @@ BIB-weighted BPE photons: from 1.265 to 1.015 (energy-weighted), and from 1.052 
 
 **100 MeV** is the one exception. The excess is spread across all photon bands (1.02–1.12), and all five Geant4 seeds sit at 1.06–1.09 against FLUKA's 0.98–1.03. Exiting protons (1.07) and energy deposited (1.017) peak at the same point, with or without the switches. So it is a broad 100 MeV interface-vs-FLUKA feature, not this mechanism. Not investigated.
 
-W has not been run (OSPool, `make_jobs.py v114m`).
+**W** (OSPool cluster 42728012, 45/45 jobs). NRESP71 can't act in W (no carbon), so only decay-off matters there. Interface / FLUKA, default → matched:
+
+| Beam [MeV] | 0.1 | 1 | 10 | 50 | 100 | 200 | 500 | 1000 |
+|---|---|---|---|---|---|---|---|---|
+| Energy deposited, default | 1.012 | 0.985 | 1.009 | 0.990 | 1.000 | 1.003 | 1.004 | 1.005 |
+| Energy deposited, matched | 0.963 | 0.940 | 0.983 | 0.959 | 0.962 | 0.966 | 0.974 | 0.979 |
+| Photons, default | – | – | 0.96 | 0.987 | 0.944 | 0.971 | 0.995 | 0.991 |
+| Photons, matched | – | – | 0.81 | 0.930 | 0.995 | 0.925 | 0.960 | 0.943 |
+
+Energy-deposited errors are ≤0.003; photon errors are ±0.01–0.04 from 50 MeV up, and larger below. Neutrons and neutron track length don't change. BIB energy-weighted, W: energy deposited 0.998 → 0.964, photons 1.005 → 0.914.
+
+So in W, prompt-only scoring opens a 2–6% energy-deposit gap instead of closing one. The likely source is β⁻ decay of neutron-capture products (¹⁸⁷W, ¹⁸⁵W), which the FLUKA reference never scores. Nuclides unchecked; tracked in `PAPER_FRAMING.md` open items.
 
 ## Reference scatter at 200 MeV
 
@@ -98,6 +109,5 @@ The unchanged FLUKA input rerun locally (500k primaries) gives 0.925 of the wave
 
 ## Not covered
 
-- **W slab.** Radioactive decay is also on there in Geant4. W photons already agree (0.94–1.00), but the decay share was not measured.
-- **Exiting e±** are still 1.27–2.2× FLUKA after both switches, down from 1.4–3.8×. This is a separate, uninvestigated mismatch.
-- **BIB folding** (`fold_bib.py`) has not been redone with the matched arms. The 0.1 / 1 / 1000 MeV points weren't rerun.
+- **W decay share by nuclide.** See the W paragraph above. FLUKA with RADDECAY has not been run on W.
+- **Exiting e±** are still 1.27–2.2× FLUKA after both switches. This is a fluence-weight (1/cosθ) scoring artifact, not physics: the e± current agrees to 1.00–1.04 (`PAPER_FRAMING.md` open items).

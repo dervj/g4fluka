@@ -75,7 +75,7 @@ The 10 MeV point didn't need the decay-off arm: decay changes FLUKA there by 0.5
 
 Only the interface build is in scope (2026-10-27). The earlier questions on native's Bertini gammas, and the native closure check, are dropped. The shared-excess decomposition is done (section 2).
 
-1. **Full grid with both settings.** BPE done (campaign `v114m`): 0.97–1.01 at all 8 energies except 100 MeV (1.08, a broad feature shared with protons and energy deposited); BIB energy-weighted 1.015. W still to run on OSPool, where radioactive decay is also on in Geant4. This is step 1 of Part B in `PAPER_FRAMING.md`.
+1. **Full grid with both settings.** BPE done (campaign `v114m`): 0.97–1.01 at all 8 energies except 100 MeV (1.08, a broad feature shared with protons and energy deposited); BIB energy-weighted 1.015. W done too: decay-off lowers W energy deposited to 0.94–0.98 and photons by ~5%, likely ¹⁸⁷W/¹⁸⁵W β⁻ decay that the FLUKA reference doesn't score (`BPE_SHARED_EXCESS.md`). This is step 1 of Part B in `PAPER_FRAMING.md`.
 2. **Prompt-only scoring.** A time cut in the Geant4 scorers is cleaner than turning RadioactiveDecay off; it keeps delayed radiation available for the nozzle study.
 3. **Exiting e±.** Explained (2026-10-27): the e± crossing count agrees to 1.00–1.04; the excess is the 1/cosθ weight of the few near-grazing crossings (see `PAPER_FRAMING.md` open items).
 4. **NRESP71 side effect.** It also breaks up the ¹²C 15.11 MeV level, which in nature decays mainly by gamma. Small, but unchecked.
