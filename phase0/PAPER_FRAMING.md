@@ -1,11 +1,11 @@
-# Paper framing and follow-on plan
+# Paper framing
 
-Status: the user agreed to this framing on 2026-10-26, especially the FLUKA→G4 handoff setup in paper 2.
+Status: the user agreed to this framing on 2026-10-26, especially the FLUKA→G4 handoff setup. On 2026-10-27 the user clarified that this is **one paper**. The defaults comparison, the FLUKA-matched Geant4, the FLUKA→G4 handoff for BIB and the Celeritas speed-up were never meant as separate papers. Parts A and B below are sections of that paper.
 It sums up the main study and the photonuclear, CPU-timing and Celeritas side studies. The detailed numbers are in their memory notes and `results/` analyses.
 
-## Paper 1: Geant4 + FLUKA.CERN interface vs standalone FLUKA, default configurations
+**Question.** Can the part of the muon-collider BIB simulation that FLUKA does now move into Geant4, where Celeritas can speed it up, without losing the description? Part A compares the default configurations and attributes every difference. Part B builds a FLUKA-matched Geant4, applies it to a FLUKA→G4 handoff at the nozzle, and measures the Celeritas speed-up.
 
-**Question.** Can muon-collider work that is normally done in standalone FLUKA be handed to Geant4 + the FLUKA.CERN interface (PEANUT) without losing the description? Also, what should people asking the same question for other setups check?
+## Part A: Geant4 (native and + FLUKA.CERN interface) vs standalone FLUKA, default configurations
 
 **What is compared.**
 - Slabs: W 50 cm and BPE 10.5 cm.
@@ -14,7 +14,7 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
   - Geant4 native (FTFP_BERT_HP);
   - Geant4 + interface, with all hadron inelastic processes swapped to FLUKA and the coalescence and heavy-fragment flags off;
   - FLUKA with plain DEFAULTS PRECISIO (the muon-collider convention).
-- The paper compares the codes and attributes the differences. It does not say which code is right.
+- Part A compares the codes and attributes the differences. It does not say which code is right.
 
 **Main results (Geant4 11.4.2, as MAIA uses; updated 2026-10-27).** Produced by `analyze_v114.py`, with figures `results/v114/analysis/ratios_{W,BPE}.png`.
 
@@ -28,16 +28,14 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 | Weighted by the BIB neutron spectrum (BIB_v9, energy-weighted) | Interface neutrons W 1.03, BPE 1.00; native W neutrons 1.14. Energy deposited 0.99–1.00, except native BPE 0.90 (`fold_bib.py --g4v114`). |
 | CPU, same machine (measured on 11.2) | G4/FLUKA is 2–3.5× in W. e±/γ take 20–33% of G4 time in W, so Celeritas can give at most about 1.5× for neutron beams. |
 
-**Scope statements to include.**
+**Scope statements for Part A.**
 - The 0.5 GeV upper edge of the exit spectra.
 - FLUKA photonuclear was active only in hydrogen. This is negligible for neutron beams.
-- Photonuclear physics and EM showers are not tested.
+- Part A's neutron beams don't test photonuclear physics or EM showers. Part B step 2 covers them; until it runs they are "not tested".
 
-**Outlook section.** Give the table of settings below as "how to close most of the gap". It needs no new runs.
+## Part B: FLUKA-matched Geant4, a FLUKA→G4 handoff for BIB, and Celeritas
 
-## Paper 2: FLUKA-matched Geant4 and a FLUKA→G4 handoff for BIB, then Celeritas
-
-**Idea.** First show which Geant4 settings reproduce FLUKA. Then move the part of the BIB simulation that FLUKA does now into Geant4, where Celeritas can speed it up.
+**Idea.** First show which Geant4 settings reproduce FLUKA; this table bridges Part A and Part B. Then move the part of the BIB simulation that FLUKA does now into Geant4, where Celeritas can speed it up.
 
 **Settings that could close each gap.**
 
@@ -68,6 +66,12 @@ The nozzle needs careful FLUKA combinatorial geometry.
 4. Celeritas timing on the nozzle.
 
 Steps 1–2 reuse the phase0 job tooling and can start before the Celeritas question is settled.
+
+**Consequences of one paper.**
+- The paper is no longer slabs only: the nozzle hybrid (step 3) is in scope, with its careful FLUKA combinatorial geometry.
+- Photon and electron beams, photonuclear physics and the EM comparison move into the paper. The photonuclear side study (`PHOTONUCLEAR_HANDOFF.md`) becomes a paper section, not just a scope note.
+- The Celeritas question is now on the paper's critical path. It is still descoped pending the user's conversation with a Celeritas developer (Celeritas 0.7.0 drops photonuclear for offloaded photons).
+- Part A is finished on 11.4.2. It can be written up while Part B proceeds, but it is not published on its own.
 
 ## Geant4 version (revisited 2026-10-26)
 
