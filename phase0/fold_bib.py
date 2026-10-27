@@ -17,7 +17,10 @@ This is a figure of merit, not a BIB simulation: each slab point is a
 monoenergetic beam on a fixed geometry, and the 0.1 MeV point also stands
 in for the spectrum below it.
 
-    FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 fold_bib.py [spectrum.csv]
+    FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 fold_bib.py [--g4v114] [spectrum.csv]
+
+--g4v114 folds the Geant4 11.4.2 grid (campaign v114) instead of 11.2.0
+(wave2, wave3); outputs get the suffix _g4v114.
 """
 import math
 import sys
@@ -43,6 +46,10 @@ CONFIGS = [  # (campaign, config, label, colour, marker)
     ("wave2", "allhad_c0h0", "G4 + interface", "#2a78d6", "o"),
     ("wave3", "allhad_c0h0_pe", "G4 + interface, photon-evap. capture", "#1baf7a", "^"),
 ]
+CONFIGS_V114 = [
+    ("v114", "native_v114", "G4 11.4.2 native", "#eb6834", "s"),
+    ("v114", "allhad_c0h0_v114", "G4 11.4.2 + interface", "#2a78d6", "o"),
+]
 
 
 def load_spectrum(path):
@@ -67,9 +74,16 @@ def weights(grid_mev, spec, energy_weighted):
 
 
 def main():
-    spec_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SPECTRUM
+    global CONFIGS
+    args = [a for a in sys.argv[1:] if a != "--g4v114"]
+    suffix = "_g4v114" if "--g4v114" in sys.argv else ""
+    if suffix:
+        CONFIGS = CONFIGS_V114
+    spec_path = Path(args[0]) if args else DEFAULT_SPECTRUM
     spec = load_spectrum(spec_path)
-    data = {"wave2": aw.collect("wave2")[0], "wave3": aw.collect("wave3")[0]}
+    data = {"wave2": aw.collect("wave2")[0]}
+    for camp in {c[0] for c in CONFIGS} - {"wave2"}:
+        data[camp] = aw.collect(camp)[0]
     grid = sorted({k[1] for k in data["wave2"] if k[0] == "W"})
     rows = []
     for mat in ("W", "BPE"):
@@ -91,7 +105,7 @@ def main():
                     rows.append((mat, cfg, label, obs, wname, float(np.sum(wn * r[ok])),
                                  float(math.sqrt(np.sum((wn * e[ok]) ** 2)))))
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / "bib_folded_ratios.csv", "w") as f:
+    with open(OUT / f"bib_folded_ratios{suffix}.csv", "w") as f:
         f.write(f"# BIB spectrum: {spec_path.name}\n")
         f.write("material,config,observable,weighting,folded_ratio_to_FLUKA,err\n")
         for mat, cfg, _, obs, wname, v, err in rows:
@@ -103,13 +117,13 @@ def main():
                 sel = [x for x in rows if x[0] == mat and x[1] == cfg and x[4] == wname]
                 if sel:
                     print(f"  {mat:3s} {label:40s} " + "  ".join(f"{o}: {v:.3f}±{err:.3f}" for _, _, _, o, _, v, err in sel))
-    plot(rows, spec_path)
+    plot(rows, spec_path, suffix)
 
 
 XMAX = 1.45   # ratios above this are drawn as labelled arrows at the edge
 
 
-def plot(rows, spec_path):
+def plot(rows, spec_path, suffix):
     fig, axes = plt.subplots(2, 2, figsize=(11, 6.2), sharex=True)
     for i, mat in enumerate(("W", "BPE")):
         for j, wname in enumerate(("count", "energy")):
@@ -119,7 +133,7 @@ def plot(rows, spec_path):
                 sel = {x[3]: (x[5], x[6]) for x in rows if x[0] == mat and x[1] == cfg and x[4] == wname}
                 if not sel:
                     continue
-                off = (k - 1) * 0.22
+                off = (k - (len(CONFIGS) - 1) / 2) * 0.22
                 v = np.array([sel[o][0] for o, _ in OBS])
                 e = np.array([sel[o][1] for o, _ in OBS])
                 inside = v <= XMAX
@@ -142,7 +156,7 @@ def plot(rows, spec_path):
     note = "PROVISIONAL spectrum (read by eye from plot)" if "digitized" in spec_path.name else spec_path.name
     fig.text(0.99, -0.01, f"BIB neutron spectrum: {note}", ha="right", fontsize=8, color="#555555")
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(OUT / "bib_folded_ratios.png", dpi=150, bbox_inches="tight")
+    fig.savefig(OUT / f"bib_folded_ratios{suffix}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 

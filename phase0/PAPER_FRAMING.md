@@ -16,16 +16,17 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
   - FLUKA with plain DEFAULTS PRECISIO (the muon-collider convention).
 - The paper compares the codes and attributes the differences. It does not say which code is right.
 
-**Main results (Geant4 11.2.0).**
+**Main results (Geant4 11.4.2, as MAIA uses; updated 2026-10-27).** Produced by `analyze_v114.py`, with figures `results/v114/analysis/ratios_{W,BPE}.png`.
 
 | Observable | Result |
 |---|---|
-| Interface vs FLUKA, ≥50 MeV | Exiting neutrons, neutron track length and BPE energy deposited agree to 1–3%. |
-| Native G4 vs FLUKA | Off by up to 32%. Native G4 makes about 8.5× the gammas per carbon collision. |
-| W energy deposited | 0.80–0.95 of FLUKA. Cause: in 11.2 the default HP capture model releases 4.9 MeV of gamma energy per capture, against FLUKA's 6.3 MeV. This shortfall is specific to 11.2: the 11.4 default capture model gives 0.98–1.01. |
-| BPE photons | 1.15–1.37 of FLUKA. Cause: G4 NeutronHP ¹²C lines, below 20 MeV, where both G4 builds use the same physics. |
-| Weighted by the BIB neutron spectrum (BIB_v9) | Interface neutrons 1.00–1.01; native W neutrons 1.10. |
-| CPU, same machine | G4/FLUKA is 2–3.5× in W. e±/γ take 20–33% of G4 time in W, so Celeritas can give at most about 1.5× for neutron beams. |
+| Interface vs FLUKA, ≥50 MeV | Exiting neutrons: W 1.01–1.03 (1.08 at 50 MeV), BPE 0.99–1.01. Neutron track length within 1%. Energy deposited: W 0.99–1.005, BPE 0.96–1.02. |
+| Native G4 vs FLUKA | Off by up to 34%: W exiting neutrons 1.34 at 50 MeV and 0.85 at 1 GeV. BPE energy deposited 0.76 at 200 MeV. BPE photons 2.3–3.7×. Native G4 makes about 8.5× the gammas per carbon collision. |
+| W energy deposited | 0.99–1.01 for both builds at every energy. In 11.2 it was 0.80–0.95, because the default HP capture model released 4.9 MeV per capture against FLUKA's 6.3 MeV. The 11.4 default capture model fixes it. |
+| W photons | Interface 0.94–0.995 at ≥50 MeV. The spectrum lies between 11.2's default capture model and its photon-evaporation option (see below). |
+| BPE photons | Interface 1.17–1.39. Cause: G4 NeutronHP ¹²C lines below 20 MeV, where both G4 builds use the same physics. Native 2.3–3.7×. Side study: `BPE_PHOTON_HANDOFF.md`. |
+| Weighted by the BIB neutron spectrum (BIB_v9, energy-weighted) | Interface neutrons W 1.03, BPE 1.00; native W neutrons 1.14. Energy deposited 0.99–1.00, except native BPE 0.90 (`fold_bib.py --g4v114`). |
+| CPU, same machine (measured on 11.2) | G4/FLUKA is 2–3.5× in W. e±/γ take 20–33% of G4 time in W, so Celeritas can give at most about 1.5× for neutron beams. |
 
 **Scope statements to include.**
 - The 0.5 GeV upper edge of the exit spectra.
@@ -43,7 +44,7 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 | Mismatch with defaults | Setting to try | Status |
 |---|---|---|
 | Hadron inelastic | FLUKA.CERN interface, all hadrons | Matches to 1–3% |
-| W capture gammas | Photon evaporation (the default from 11.4); G4CASCADE untested | Energy fixed. Multiplicity (2.75 vs 5.90) and spectrum not fixed. |
+| W capture gammas | 11.4 default (nRadCaptureHP); 11.2 photon evaporation; G4CASCADE untested | 11.4: energy fixed, W photons 0.94–1.00, mild spectral distortion. 11.2 photon evaporation: energy fixed, multiplicity (2.75 vs 5.90) and spectrum not. |
 | BPE ¹²C gamma lines below 20 MeV | None known | Open |
 | W photonuclear: bug above 100 MeV, cross section 2× | 11.4 (or `UseGeneralProcess false` + CHIPS cross section) | Rate within about 5–12% |
 | BPE photonuclear: boron 9×, carbon 1.65× | Custom cross-section data only | Open |
@@ -91,4 +92,30 @@ The 11.4.2 interface also carries the FLUKA 4-5.x COMMON-block change (V11-03-02
 2. **Build the interface from the 11.4.2 example against LCG_110a Geant4 11.4.2 and FLUKA 4-5.2, and rebuild g4fluka against it.** Use the geant4-config route of `build_g4v114.sh`, because LCG's CMake config needs X11/Motif.
 3. **Re-run the native and interface grid on 11.4.2:** about 63 + 63 jobs; the FLUKA reference and its jobs are reused.
 
-The 11.4 default capture model already behaves like the wave 3 photon-evaporation variant, so no separate photon-evaporation campaign is needed. The 11.2 results stay in the paper as the release-2.9 comparison and as the explanation of the capture-model change.
+**Outcome (2026-10-27): all three steps done.** The paper's results now come from 11.4.2.
+
+1. **Direction-fix A/B on 11.2** (campaign `dirfix`, `analyze_dirfix.py`, 30 jobs). Ratios are fixed interface / old interface.
+   - W exiting neutrons: 1.024, 1.035 and 1.025 at 200, 500 and 1000 MeV, ±0.004.
+   - W exiting neutrons above 20 MeV: 1.05–1.07.
+   - Total energy deposited and neutron track length: unchanged to 0.1%.
+   - The back of the slab gains 1–3%: the old interface spread the cascade too wide.
+   - BPE: no change at 200 MeV, +1.7% at 1 GeV.
+   - Interface/FLUKA W exiting neutrons go from 0.99/0.97/0.98 to 1.016/1.004/1.001, against 1.020/1.016/1.011 on 11.4.2.
+2. **11.4.2 interface build:** `build_g4v114_fluka.sh`.
+3. **11.4.2 grid** (campaign `v114`, 170 jobs). The two code changes explain the move from 11.2 to 11.4.2:
+   - the direction fix moves the W neutrons;
+   - the capture model moves the W energy deposited and photons.
+
+   The figure is `results/v114/analysis/version_{W,BPE}.png`.
+
+**W photon spectrum.** Ratios to FLUKA by photon-energy band, W at 500 MeV:
+
+| | 1–2 MeV | 2–4 MeV | 6–8 MeV |
+|---|---|---|---|
+| 11.2 default capture | 1.01 | 0.73 | 0.8 |
+| 11.2 photon evaporation | 0.67 | 1.46 | 14 |
+| 11.4.2 | 0.89 | 1.24 | 1.3 ± 0.4 |
+
+So the 11.4 default capture model is not the wave 3 photon-evaporation variant: the distortion is milder, and the spurious 6–8 MeV line is gone.
+
+**Open for the user:** whether any 11.2 content stays in the paper, for example a short version-sensitivity paragraph built on `version_{W,BPE}.png`.
