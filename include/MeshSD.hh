@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <array>
 
 class G4Track;
 
@@ -90,6 +91,14 @@ private:
 
     Grid fEdep;
     Grid fNeut;
+
+    // W decay/Edep check (phase0/W_DECAY_EDEP.md): slab energy deposit split
+    // by the step's post-step global time (<1 us, 1 us-1 s, 1 s-1 h, >1 h),
+    // so prompt-only scoring can be a time cut instead of RadioactiveDecay
+    // off; and RadioactiveDecay steps by decaying nuclide (count, time sum).
+    std::array<double, 4> fEdepTime{};
+    std::map<std::string, std::array<double, 2>> fDecays;
+    void WriteEdepTimeCSV(const std::string& fname, double norm) const;
 
     // Diagnostic (Handoff 4): one Z-only Grid per origin category (nx=ny=1,
     // same x/y bounds and z binning as fNeut -- reuses fNeut's own

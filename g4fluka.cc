@@ -35,6 +35,32 @@
 
 #include <cstdlib>
 
+#include "G4VPhysicsConstructor.hh"
+#include "G4PhysListUtil.hh"
+#include "G4HadronicProcess.hh"
+#include "G4NeutronHPCaptureXS.hh"
+#include "G4Neutron.hh"
+
+// Stock FTFP_BERT_HP pairs nRadCaptureHP (G4NeutronRadCaptureHP), which
+// captures on whatever isotope G4CrossSectionDataStore::SampleZandA picked,
+// with G4NeutronHPCaptureData, whose GetIsoCrossSection ignores Z/A and
+// returns the element cross section -- so the capturing isotope is sampled
+// by abundance alone (natural W: 183W 14% of captures vs ~24% weighted by
+// cross section, as FLUKA does; phase0/W_DECAY_EDEP.md). Registered last,
+// this adds G4NeutronHPCaptureXS (same G4NDL data, per isotope) on top of
+// the capture data store; the element capture rate is unchanged.
+class CaptureIsoXS : public G4VPhysicsConstructor
+{
+public:
+    CaptureIsoXS() : G4VPhysicsConstructor("CaptureIsoXS") {}
+    void ConstructParticle() override {}
+    void ConstructProcess() override
+    {
+        if (G4HadronicProcess* cap = G4PhysListUtil::FindCaptureProcess(G4Neutron::Neutron()))
+            cap->AddDataSet(new G4NeutronHPCaptureXS);
+    }
+};
+
 #ifdef G4FLUKA_CELERITAS
 // Celeritas (GPU EM offload): e-/e+/gamma handed to Celeritas through the
 // Geant4 tracking manager. CELER_DISABLE=1 at run time gives plain Geant4
@@ -121,6 +147,11 @@ int main(int argc, char** argv)
         physicsList = new FTFP_BERT_HP();
     }
     physicsList->SetDefaultCutValue(0.1*mm);
+    // G4FLUKA_CAPXS=hp: per-isotope capture XS (see CaptureIsoXS above).
+    if (const char* env = std::getenv("G4FLUKA_CAPXS"); env && G4String(env) == "hp") {
+        G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- G4NeutronHPCaptureXS added to nCapture ***\n" << G4endl;
+        physicsList->RegisterPhysics(new CaptureIsoXS);
+    }
 #ifdef G4FLUKA_CELERITAS
     auto& celerTmi = celeritas::TrackingManagerIntegration::Instance();
     physicsList->RegisterPhysics(new celeritas::TrackingManagerConstructor(&celerTmi));

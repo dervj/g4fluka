@@ -115,6 +115,8 @@ void MeshSD::Reset()
 {
     std::fill(fEdep.data.begin(), fEdep.data.end(), 0.);
     std::fill(fNeut.data.begin(), fNeut.data.end(), 0.);
+    fEdepTime.fill(0.);
+    fDecays.clear();
     for (auto& kv : fNeutByOrigin) {
         std::fill(kv.second.data.begin(), kv.second.data.end(), 0.);
     }
@@ -147,8 +149,16 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     // Energy deposition in GeV (FLUKA USRBIN ENERGY), spread along the step's
     // z-extent rather than dumped entirely in the pre-step voxel.
     G4double edep = step->GetTotalEnergyDeposit() / GeV;
+    const G4double tGlob = step->GetPostStepPoint()->GetGlobalTime();
     if (edep > 0.) {
         fEdep.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), edep);
+        const int it = tGlob < 1.*microsecond ? 0 : tGlob < 1.*s ? 1 : tGlob < 3600.*s ? 2 : 3;
+        fEdepTime[it] += edep;
+    }
+    if (const G4VProcess* pd = step->GetPostStepPoint()->GetProcessDefinedStep();
+        pd && pd->GetProcessName() == "RadioactiveDecay") {
+        auto& d = fDecays[track->GetParticleDefinition()->GetParticleName()];
+        d[0] += 1.; d[1] += tGlob / s;
     }
 
     // Neutron track-length flux: tl/V  (FLUKA USRBIN NEUTRON), likewise
@@ -185,6 +195,7 @@ void MeshSD::Save(const std::string& tag, int nevents) const
     double N = (nevents > 0) ? nevents : 1.;
     fEdep.SaveZProjection("Edep_Zproj_" + tag + ".csv", "Edep", N);
     fNeut.SaveZProjection("NeutFlux_Zproj_" + tag + ".csv", "NeutFlux", N);
+    WriteEdepTimeCSV("EdepTime_" + tag + ".csv", N);
 
     // Diagnostic (Handoff 4): process-labeled Z-profile, XY-integrated,
     // paired with the (unmodified) NeutFlux_Zproj_*.csv above -- see
@@ -281,4 +292,20 @@ void MeshSD::WriteByOriginCSV(const std::string& fname, double energyMeV, double
     }
     f.close();
     G4cout << "[MeshSD] Wrote " << fname << G4endl;
+}
+
+// W decay/Edep check: slab Edep per primary by post-step global time, and
+// RadioactiveDecay steps per primary by decaying nuclide (mean decay time).
+void MeshSD::WriteEdepTimeCSV(const std::string& fname, double norm) const
+{
+    static const char* kBins[4] = {"lt1us", "1us-1s", "1s-1h", "gt1h"};
+    std::ofstream f(fname);
+    f << "# Slab energy deposit per primary [GeV] by post-step global time; sums to\n"
+         "# the Edep_Zproj total. decay rows: RadioactiveDecay steps per primary by\n"
+         "# decaying nuclide, with mean global time of the decay [s].\n"
+         "kind,key,value,extra\n";
+    f << std::setprecision(8);
+    for (int i = 0; i < 4; ++i) f << "edep," << kBins[i] << "," << fEdepTime[i] / norm << ",\n";
+    for (const auto& [name, d] : fDecays)
+        f << "decay," << name << "," << d[0] / norm << "," << (d[0] > 0. ? d[1] / d[0] : 0.) << "\n";
 }
