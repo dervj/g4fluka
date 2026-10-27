@@ -24,8 +24,8 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 | Native G4 vs FLUKA | Off by up to 34%: W exiting neutrons 1.34 at 50 MeV and 0.85 at 1 GeV. BPE energy deposited 0.76 at 200 MeV. BPE photons 2.3–3.7×. Native G4 makes about 8.5× the gammas per carbon collision. |
 | W energy deposited | 0.99–1.01 for both builds at every energy. In 11.2 it was 0.80–0.95, because the default HP capture model released 4.9 MeV per capture against FLUKA's 6.3 MeV. The 11.4 default capture model fixes it. |
 | W photons | Interface 0.94–0.995 at ≥50 MeV. The spectrum lies between 11.2's default capture model and its photon-evaporation option (see below). |
-| BPE photons | Interface 1.17–1.39. Cause: G4 NeutronHP ¹²C lines below 20 MeV, where both G4 builds use the same physics. Native 2.3–3.7×. Side study: `BPE_PHOTON_HANDOFF.md`. |
-| Weighted by the BIB neutron spectrum (BIB_v9, energy-weighted) | Interface neutrons W 1.03, BPE 1.00; native W neutrons 1.14. Energy deposited 0.99–1.00, except native BPE 0.90 (`fold_bib.py --g4v114`). |
+| BPE photons | Interface 1.17–1.39, from two Geant4 settings outside the hadronic swap (`BPE_SHARED_EXCESS.md`). (1) Below 20 MeV, NeutronHP de-excites the carbon break-up channels by gamma emission unless NRESP71 is on, and it is off by default. These are ¹²C(n,n') to levels ≥ 7.65 MeV, flagged for 3α break-up in the data, and ¹²C(n,α)⁹Be*. (2) Radioactive decay adds the ¹¹C/¹⁰C β⁺ 0.511 MeV line and its Compton continuum; the FLUKA reference scores prompt radiation only. Matching both (campaign `v114m`) gives 0.97–1.01 at every grid energy except 100 MeV (1.08; see the open items). The ¹²C lines at 9.6–16 MeV are part of (1). They make the 10–20 MeV shoulder but only 2–10% of the excess count. Native 2.3–3.7×. |
+| Weighted by the BIB neutron spectrum (BIB_v9, energy-weighted) | Interface neutrons W 1.03, BPE 1.00; native W neutrons 1.14. Energy deposited 0.99–1.00, except native BPE 0.90 (`fold_bib.py --g4v114`). BPE photons: interface 1.27, FLUKA-matched interface 1.015 (count-weighted 1.05 → 1.00). |
 | CPU, same machine (measured on 11.2) | G4/FLUKA is 2–3.5× in W. e±/γ take 20–33% of G4 time in W, so Celeritas can give at most about 1.5× for neutron beams. |
 
 **Scope statements for Part A.**
@@ -43,7 +43,7 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 |---|---|---|
 | Hadron inelastic | FLUKA.CERN interface, all hadrons | Matches to 1–3% |
 | W capture gammas | 11.4 default (nRadCaptureHP); 11.2 photon evaporation; G4CASCADE untested | 11.4: energy fixed, W photons 0.94–1.00, mild spectral distortion. 11.2 photon evaporation: energy fixed, multiplicity (2.75 vs 5.90) and spectrum not. |
-| BPE ¹²C gamma lines below 20 MeV | None known | Open |
+| BPE photons: carbon break-up channels emitted as gammas (NeutronHP), radioactive-decay photons | `/process/had/particle_hp/use_NRESP71_model true` (after `/run/initialize`); prompt-only scoring (a scorer time cut, or `/process/inactivate RadioactiveDecay`) | BPE grid (`v114m`, all 8 energies): 0.97–1.01 except 100 MeV (1.08); BIB energy-weighted 1.015. Neutrons and energy deposited unchanged. W: jobs defined in `make_jobs.py` `v114m`, not yet run. |
 | W photonuclear: bug above 100 MeV, cross section 2× | 11.4 (or `UseGeneralProcess false` + CHIPS cross section) | Rate within about 5–12% |
 | BPE photonuclear: boron 9×, carbon 1.65× | Custom cross-section data only | Open |
 | EM showers in W (production cuts, thresholds) | Not yet compared directly | Gap |
@@ -60,10 +60,14 @@ The nozzle needs careful FLUKA combinatorial geometry.
 - a designed energy-split workaround: photons below about 1.8 MeV go to Celeritas, which keeps about ×18–42 on W.
 
 **Order of work.**
-1. Re-run the slab grid with the matched settings.
+1. Re-run the slab grid with the matched settings (campaign `v114m`: config `allhad_c0h0_v114m`, `run_g4_job.sh` g4opts `nresp71,nordm`). BPE is done (run locally with `run_v114m_local.py`; `analyze_v114.py` → `matched_BPE.png`, `fold_bib.py --g4v114`). W goes on OSPool.
 2. Photon and electron beams on the W slab, and a direct EM comparison.
 3. The nozzle hybrid against FLUKA.
 4. Celeritas timing on the nozzle.
+
+**Open items from step 1 (interface vs FLUKA):**
+- BPE e± exiting: 1.3–3.8× at every energy; the matched settings don't change it. Not investigated.
+- BPE 100 MeV: about +8% broad-band photons, +7% protons and +1.7% energy deposited, with or without the matched settings; 50 and 200 MeV agree. Not investigated.
 
 Steps 1–2 reuse the phase0 job tooling and can start before the Celeritas question is settled.
 

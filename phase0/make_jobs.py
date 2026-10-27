@@ -62,6 +62,9 @@ G4_CONFIGS = {
     "native_pe_v114":   ("native", 0, 0, 1, "g4v114"),
     # 11.4.2 with its own FLUKA interface (direction fix included)
     "allhad_c0h0_v114": ("interface_allhad", 0, 0, 0, "g4v114"),
+    # ... matched to the FLUKA reference outside the hadronic swap: NRESP71
+    # carbon break-up and prompt-only scoring (BPE_SHARED_EXCESS.md)
+    "allhad_c0h0_v114m": ("interface_allhad", 0, 0, 0, "g4v114,nresp71,nordm"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -198,6 +201,12 @@ CAMPAIGNS["dirfix"] = [
 CAMPAIGNS["v114"] = [
     ("g4", cfg, mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
     for mat in ("W", "BPE") for e in WAVE2_ENERGIES for cfg in ("native_v114", "allhad_c0h0_v114")
+]
+# The interface with the FLUKA-matched settings over the same grid
+# (paper Part B step 1). BPE was run locally (run_v114m_local.py); W on OSPool.
+CAMPAIGNS["v114m"] = [
+    ("g4", "allhad_c0h0_v114m", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
 ]
 CAMPAIGNS["smoke_v114"] = [("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]

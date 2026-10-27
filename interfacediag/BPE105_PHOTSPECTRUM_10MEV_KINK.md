@@ -221,19 +221,24 @@ gammas come from neutronInelastic on Z=6 (carbon); boron ~1e-1 of that, capture 
 Line energies coincide with C-12 levels (9.64, 12.71, 15.11, 16.1 MeV). At 14 MeV the 15-16
 MeV lines are absent (threshold ~16.4/17.4 MeV), at 18 MeV they appear -- consistent.
 
-So the interface-curve shoulder at ~10-16 MeV is G4 NeutronHP 12C(n,n'g) discrete gammas
-from neutrons < 20 MeV, which FLUKA's pointwise treatment does not produce at that level.
-Not PEANUT-vs-Bertini, not the 20 MeV split, not a FLUKA gamma-group edge (pointwise mode
-generates gammas via FLUKA's own de-excitation model, not the 42-group matrix).
+So the interface-curve shoulder at ~10-16 MeV is discrete G4 NeutronHP gammas from 12C(n,n')
+on neutrons < 20 MeV, which FLUKA does not produce. Not PEANUT-vs-Bertini, not the 20 MeV split,
+not a FLUKA gamma-group edge (pointwise mode generates gammas via FLUKA's own de-excitation
+model, not the 42-group matrix).
 
-NOT established: which code is right. Untested guess: FLUKA's light-nucleus de-excitation
-(Fermi break-up) sends excited C-12 to alpha/3-alpha channels instead of gamma emission,
-whereas NeutronHP uses evaluated photon-production data. Note the C-12 9.64 MeV level is
-essentially a 3-alpha emitter (gamma branch ~1e-6), so a large 9-10 MeV G4 line may itself be
-unphysical; 12.71 and 15.11 MeV do have real gamma branches. Needs a check against the
-evaluated file / 12C(n,n'g) measurements. Also not yet done: confirming in the 200 MeV run that
-these carbon lines make up the Below20 photons in the 10-16 MeV shoulder (needs a parent-KE
-split on GammaProdByTarget).
+**Mechanism (resolved 2026-10-27, `phase0/BPE_SHARED_EXCESS.md`).**
+- These lines are not evaluated photon-production data. The C-nat file in G4NDL4.7.1 flags the
+  12C(n,n') levels from 7.65 MeV upward (MT 52-91) with LR=23, meaning break-up into 3 alpha. Its
+  photon data cover only the 4.44 MeV line.
+- By default G4ParticleHPInelasticCompFS ignores LR and de-excites the residual with gammas from
+  the legacy level table Inelastic/Gammas/z6.a12. That gives the 9.64, 12.71, 15.11 and 16.1 MeV lines.
+- The NRESP71 carbon model does the break-up instead
+  (/process/had/particle_hp/use_NRESP71_model true; off by default). With it, the interface
+  8-20 MeV band goes from 2.49 / 1.62 to 1.07 / 0.81 of FLUKA at 50 / 200 MeV, so the
+  shoulder goes away.
+- These lines are NOT the cause of the integrated 1.2-1.4 interface/FLUKA BPE photon ratio: they
+  carry only 2-10% of the excess count. Cause there: the same break-up issue at lower energies,
+  plus radioactive decay (see BPE_SHARED_EXCESS.md).
 
 ## Follow-up 3 (2026-09-24): 200 MeV attribution link -- confirmed for the interface build
 
@@ -250,8 +255,8 @@ native and interface (`g4fluka/lowEneutron/g4_200MeV_{native,interface}`,
 Interface: the 10-20 MeV photons are ~94% neutronInelastic on carbon from parent neutrons
 < 20 MeV (G4 NeutronHP), with peaks at ~9.6, ~12.7 and ~14-16.6 MeV (same lines as the 14/18
 MeV isolated test). PEANUT-handled carbon photons vanish above ~10 MeV. This closes the
-attribution: interface shoulder = G4 NeutronHP 12C(n,n'g) lines; FLUKA standalone lacks them
-(isolated test).
+attribution: the interface shoulder = G4 NeutronHP carbon lines (break-up levels emitted as
+gammas; see the mechanism note in Follow-up 2). FLUKA standalone lacks them (isolated test).
 Native: carbon also dominates 10-20 MeV (~89%), but mostly from parent >= 20 MeV (Bertini /
 G4 de-excitation, 67%), not HP lines (21%) -- a different G4 mechanism. So "shared G4 shoulder"
 has two sources: HP lines (interface) vs. Bertini-driven carbon de-excitation (native).
@@ -304,7 +309,7 @@ all for neutronInelastic on carbon, parent >= 20 MeV.
 Share of full BdxPhot in 10-20 MeV (interface): 50 MeV: 97.4% HP-carbon (parent < 20 MeV);
 200 MeV: 95.2%; 500 MeV: 9.8% HP-carbon, 75.6% eBrem, 12.9% annihilation.
 Native 10-20 MeV: 50 MeV 71.8% HP-carbon; 200 MeV 20% HP-C / 70% Bertini-C (parent >= 20 MeV); 500 MeV 5.6% HP-C, 47% Bertini-C, 30% eBrem.
-=> Same mechanism at 50 MeV (HP 12C(n,n'g) from sub-20 MeV neutrons); at 50 MeV even native's shoulder is HP-driven.
+=> Same mechanism at 50 MeV (HP carbon break-up levels emitted as gammas, from sub-20 MeV neutrons); at 50 MeV even native's shoulder is HP-driven.
 Absolute 10-20 MeV interface fluence per primary [cm^-2]: HP-carbon 2.8e-8 (50), 9.1e-9 (200), 9.9e-9 (500) --
 roughly constant -- while all other sources go 1.3e-9, 6.3e-10, 3.2e-8: at 500 MeV the pion-decay-fed EM shower
 (eBrem/annihilation) raises the band ~50x and swamps the HP lines. FLUKA's own 10-20 MeV flux rises 4.6e-10 -> 3.4e-8

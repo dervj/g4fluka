@@ -15,7 +15,9 @@ Errors are 1–4%. Geant4 11.2.0 gives the same numbers within errors. Weighted 
 
 There are two separate excesses:
 1. **Native's factor of 2–3.7 at ≥50 MeV.** This is the bulk of the "2–3× in BPE" question.
-2. **The 1.2–1.4 that both builds share.** It starts at 10 MeV, where the interface doesn't act yet.
+2. **The 1.2–1.4 that both builds share.** It starts at 10 MeV, where the interface doesn't act yet. **Resolved 2026-10-27**; see section 2.
+
+**Status (2026-10-27).** The study only concerns the interface build. Native-vs-FLUKA (excess 1, open question 1) is out of scope. The shared excess (excess 2) is resolved. What remains is listed under "Open questions".
 
 ## What is already established
 
@@ -42,25 +44,41 @@ Gammas per carbon collision:
 
 **Figures:** `phase0/results/figures_mechanisms/gammas_per_collision_C.png` and `photon_energy_out.png`.
 
-### 2. The shared 1.2–1.4: NeutronHP carbon lines below 20 MeV
+### 2. The shared 1.2–1.4: two Geant4 settings outside the hadronic swap (resolved 2026-10-27)
 
-Below 20 MeV both G4 builds run the same physics (NeutronHP).
-- Isolated 14 and 18 MeV neutron beams on BPE (`g4fluka/lowEneutron/`) show G4 emitting discrete ¹²C lines from (n,n'γ) at about 9.6, 12.7 and 15–16 MeV. FLUKA's pointwise treatment does not emit them. Above 8 MeV, G4/FLUKA is 34–1000×; the 4.44 MeV line agrees.
-- The lines come from G4NDL4.7 `Inelastic/Gammas/z6.a12`, a legacy table that is not JEFF-3.3.
-- The 9.64 MeV level of ¹²C decays almost entirely by α emission (3α), so a strong 9.6 MeV gamma line is suspect.
-- In the interface, these lines make the 10–20 MeV shoulder of the photon spectrum.
-- Write-up: `interfacediag/BPE105_PHOTSPECTRUM_10MEV_KINK.md`, including its later follow-ups.
-- Not quantified: how much of the integrated 1.2–1.4 comes from these lines and how much from other bands. For example, the capture lines at 2.2 MeV (H) and 0.48 MeV (B) agree at 0.1–1 MeV.
+Full write-up: `BPE_SHARED_EXCESS.md` (`run_bpe_shared.sh`, `analyze_bpe_shared.py`).
+
+**The ¹²C lines are not the cause.** Split by photon energy, the excess sits mostly below 1 MeV. The 8–20 MeV band carries only 2–10% of the excess count. That band holds the ¹²C lines at about 9.6, 12.7 and 15–16 MeV, found with isolated 14 and 18 MeV beams (`g4fluka/lowEneutron/`). Those lines make the 10–20 MeV shoulder of the interface spectrum, not the integrated ratio.
+
+**Cause 1: carbon break-up channels emitted as gammas (NeutronHP, below 20 MeV).**
+- The C-nat data in G4NDL4.7.1 flag the ¹²C(n,n') levels from 7.65 MeV upward and the continuum (MT 52–91) with LR=23, meaning break-up into 3α. (n,α) to ⁹Be has a cross section but no final state.
+- By default `G4ParticleHPInelasticCompFS` ignores LR and de-excites the residual with gammas from the legacy level tables `Inelastic/Gammas/z6.a12` and `z4.a9`.
+- This produces the ¹²C lines above. At a 10 MeV beam, where the 9.64 MeV level is closed, it also produces lines at 3.05 MeV (⁹Be*) and 0.20–0.25 MeV.
+- The NRESP71 carbon model does the break-up instead. It is off by default: `/process/had/particle_hp/use_NRESP71_model true`, after `/run/initialize`.
+
+**Cause 2: radioactive decay.**
+- Geant4 decays the ¹¹C and ¹⁰C residuals, and BdxPhot has no time cut. The β⁺ annihilation then gives a 0.511 MeV line (18× at 200 MeV) and its Compton continuum.
+- The FLUKA reference has no RADDECAY, so it scores prompt radiation only.
+- FLUKA with RADDECAY reproduces Geant4's decay share: +11% / +33% against Geant4's +13% / +32% at 50 / 200 MeV.
+
+**Result.** Interface exiting photons / FLUKA:
+
+| Beam [MeV] | 10 | 50 | 200 | 500 |
+|---|---|---|---|---|
+| default | 1.196 | 1.257 | 1.310 | 1.295 |
+| + NRESP71 | 0.987 | 1.138 | 1.248 | 1.212 |
+| + NRESP71, decay off | – | 1.008 | 0.946 | 0.954 |
+
+The 10 MeV point didn't need the decay-off arm: decay changes FLUKA there by 0.5%. Neutrons and energy deposited don't change. The 200 MeV FLUKA photon reference itself scatters about ±4% per sample.
 
 ## Open questions, in rough priority
 
-1. **Is native's ~1.8 gammas per carbon collision real?**
-   - Find which G4 class emits them in Bertini's light-nucleus de-excitation: G4BertiniCascade → G4PreCompound / G4ExcitationHandler → G4PhotonEvaporation or Fermi break-up.
-   - Explain why the count doesn't depend on the residual.
-   - Check G4 11.4 options that affect it, such as `G4DeexPrecoParameters` and Bertini's own precompound switch.
-2. **Data.** Measured ¹²C(n,xγ) cross sections, especially the 4.44 MeV line, from threshold up to ~200 MeV would arbitrate questions 1 and 3. LANSCE/GEANIE measurements are the obvious first search, then EXFOR.
-3. **Shared excess.** Decompose the integrated 1.2–1.4 by band and by origin. The phase0 outputs `PhotOriginByEnergy_*`, `PhotNeutronKESplitByEnergy_*` and `GammaProdByTarget_*` should be enough without new runs. Then judge the 9.6 MeV line against the ¹²C level scheme.
-4. **Closure.** Does (gammas per collision × collisions) plus NeutronHP plus capture reproduce the exiting-photon ratios across the grid? An earlier pass left 17–36% of the 200 MeV native excess unexplained.
+Only the interface build is in scope (2026-10-27). The earlier questions on native's Bertini gammas, and the native closure check, are dropped. The shared-excess decomposition is done (section 2).
+
+1. **Full grid with both settings.** BPE done (campaign `v114m`): 0.97–1.01 at all 8 energies except 100 MeV (1.08, a broad feature shared with protons and energy deposited); BIB energy-weighted 1.015. W still to run on OSPool, where radioactive decay is also on in Geant4. This is step 1 of Part B in `PAPER_FRAMING.md`.
+2. **Prompt-only scoring.** A time cut in the Geant4 scorers is cleaner than turning RadioactiveDecay off; it keeps delayed radiation available for the nozzle study.
+3. **Exiting e±.** These are still 1.3–2.2× FLUKA after both settings (1.4–3.8× with defaults). Not investigated.
+4. **NRESP71 side effect.** It also breaks up the ¹²C 15.11 MeV level, which in nature decays mainly by gamma. Small, but unchecked.
 
 ## Practicalities
 

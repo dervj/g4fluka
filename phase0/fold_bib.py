@@ -19,8 +19,9 @@ in for the spectrum below it.
 
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 fold_bib.py [--g4v114] [spectrum.csv]
 
---g4v114 folds the Geant4 11.4.2 grid (campaign v114) instead of 11.2.0
-(wave2, wave3); outputs get the suffix _g4v114.
+--g4v114 folds the Geant4 11.4.2 grid (campaigns v114 and v114m) instead of
+11.2.0 (wave2, wave3); outputs get the suffix _g4v114. A configuration
+missing any grid point for a material is skipped for that material.
 """
 import math
 import sys
@@ -49,6 +50,8 @@ CONFIGS = [  # (campaign, config, label, colour, marker)
 CONFIGS_V114 = [
     ("v114", "native_v114", "G4 11.4.2 native", "#eb6834", "s"),
     ("v114", "allhad_c0h0_v114", "G4 11.4.2 + interface", "#2a78d6", "o"),
+    # FLUKA-matched settings (NRESP71, prompt-only scoring; BPE_SHARED_EXCESS.md)
+    ("v114m", "allhad_c0h0_v114m", "G4 11.4.2 + interface, FLUKA-matched", "#1baf7a", "^"),
 ]
 
 
@@ -69,7 +72,7 @@ def weights(grid_mev, spec, energy_weighted):
     w = []
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (fine >= lo) & (fine < hi)
-        w.append(np.trapz(f[m], fine[m]) if m.sum() > 1 else 0.0)
+        w.append(np.trapezoid(f[m], fine[m]) if m.sum() > 1 else 0.0)
     return np.array(w)
 
 
@@ -88,7 +91,10 @@ def main():
     rows = []
     for mat in ("W", "BPE"):
         for camp, cfg, label, *_ in CONFIGS:
-            if not any(k[0] == mat and k[2] == cfg for k in data[camp]):
+            have = [E for E in grid if data[camp].get((mat, E, cfg))]
+            if len(have) < len(grid):
+                if have:
+                    print(f"skip {mat} {cfg}: {len(have)}/{len(grid)} grid points")
                 continue
             for obs, _ in OBS:
                 r, e = [], []
@@ -138,7 +144,7 @@ def plot(rows, spec_path, suffix):
                 e = np.array([sel[o][1] for o, _ in OBS])
                 inside = v <= XMAX
                 ax.errorbar(v[inside], (y + off)[inside], xerr=e[inside], fmt=mk, color=col, markersize=7,
-                            capsize=2, label=label if (i, j) == (0, 0) else None)
+                            capsize=2, label=label)
                 for vv, yy in zip(v[~inside], (y + off)[~inside]):   # off-scale: arrow + value
                     ax.annotate(f"{vv:.2f}", xy=(XMAX, yy), xytext=(XMAX - 0.12, yy), color=col, fontsize=8,
                                 va="center", annotation_clip=False,
@@ -152,7 +158,13 @@ def plot(rows, spec_path, suffix):
             ax.spines[["top", "right"]].set_visible(False)
     for ax in axes[1]:
         ax.set_xlabel("Folded ratio to FLUKA")
-    fig.legend(loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.02))
+    # one entry per configuration, from whichever panel has it (v114m may lack W)
+    seen = {}
+    for ax in axes.flat:
+        for h, lab in zip(*ax.get_legend_handles_labels()):
+            seen.setdefault(lab, h)
+    fig.legend(list(seen.values()), list(seen), loc="upper center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 1.02))
     note = "PROVISIONAL spectrum (read by eye from plot)" if "digitized" in spec_path.name else spec_path.name
     fig.text(0.99, -0.01, f"BIB neutron spectrum: {note}", ha="right", fontsize=8, color="#555555")
     fig.tight_layout(rect=(0, 0, 1, 0.95))

@@ -19,6 +19,12 @@
 #     pnxs  /physics_lists/em/UseGammaNuclearXS false -- photonNuclear uses
 #           G4PhotoNuclearCrossSection instead of GammaNuclearXS
 #           (G4PARTICLEXS), whose W GDR is ~2x FLUKA's
+#     nresp71  /process/had/particle_hp/use_NRESP71_model true -- ParticleHP
+#           breaks up the carbon levels flagged LR>0 (3 alpha, 9Be* -> n) instead
+#           of emitting gammas from the legacy Gammas/ tables (off by default;
+#           BPE_SHARED_EXCESS.md). Set after /run/initialize, like the next one.
+#     nordm  /process/inactivate RadioactiveDecay -- prompt-only scoring, as
+#           the FLUKA reference (no RADDECAY); BdxPhot has no time cut
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
 #           (build_g4v114_fluka.sh, LCG_110a; native and interface modes)
 #           instead of 11.2.0, chosen by g4.sub G4V114=1
@@ -42,12 +48,14 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0 G4V114=0
+NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
     nogp) NOGP=1 ;;
     pnxs) PNXS=1 ;;
+    nresp71) NRESP=1 ;;
+    nordm) NORDM=1 ;;
     g4v114) G4V114=1 ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
@@ -91,6 +99,10 @@ fi
 mkdir -p work && cd work
 PE_CMD=""
 [[ "$PHOTEVAP" == 1 ]] && PE_CMD="/process/had/particle_hp/use_photo_evaporation true"
+# Post-init: these UI commands only exist once the physics is built.
+POSTINIT=""
+[[ "$NRESP" == 1 ]] && POSTINIT+="/process/had/particle_hp/use_NRESP71_model true"$'\n'
+[[ "$NORDM" == 1 ]] && POSTINIT+="/process/inactivate RadioactiveDecay"$'\n'
 # Pre-init: EM parameters / G4EmExtraPhysics read these at construction.
 PREINIT=""
 [[ "$NOGP" == 1 ]] && PREINIT+="/process/em/UseGeneralProcess false"$'\n'
@@ -104,7 +116,7 @@ $PREINIT/det/setMaterial $G4MAT
 /random/setSeeds $SEED1 $SEED2
 /run/initialize
 $PE_CMD
-/beam/particle $PART
+$POSTINIT/beam/particle $PART
 /beam/energy $E_MEV MeV
 /run/beamOn $NEV
 EOF
@@ -134,6 +146,11 @@ want_xs=$([[ $PNXS == 1 ]] && echo PhotoNuclearXS || echo GammaNuclearXS)
 grep -A6 "Hadronic Processes for gamma" g4.log | grep -q "Cr_sctns: *$want_xs:" \
   || fail "photonNuclear cross-section check failed (want $want_xs)" 4
 grep -q "^Use general process  *$((1 - NOGP))\$" g4.log || fail "general-process check failed" 4
+grep -q "Use NRESP71Model  *$NRESP\$" g4.log || fail "NRESP71 check failed (want $NRESP)" 4
+if [[ "$NORDM" == 1 ]]; then
+  grep -q "^/process/inactivate RadioactiveDecay\$" g4.log || fail "RadioactiveDecay inactivation check failed" 4
+  ! grep -q -i "illegal process" g4.log || fail "RadioactiveDecay inactivation rejected" 4
+fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
 else
