@@ -22,7 +22,7 @@
 // ─── Constructor ──────────────────────────────────────────────────
 DetectorConstruction::DetectorConstruction()
     : fSlabThick(50.*cm),   // default: 50 cm Tungsten  (THICK=50 in .inp)
-      fSlabMat(nullptr), fMatTungsten(nullptr), fMatBPE(nullptr), fMatVacuum(nullptr)
+      fSlabMat(nullptr), fMatTungsten(nullptr), fMatBPE(nullptr), fMatLH2(nullptr), fMatVacuum(nullptr)
 {
     fMessenger = new DetectorMessenger(this);
     DefineMaterials();
@@ -71,6 +71,11 @@ void DetectorConstruction::DefineMaterials()
     fMatBPE->AddMaterial(matBoron,  0.050);
     fMatBPE->AddMaterial(matPoly,   0.856);
     fMatBPE->AddElement (elH,       0.094);
+
+    // ── Liquid hydrogen  rho=0.0708 (FLUKA: HYDROGEN redefined to 0.0708) ──
+    // Pure n-p elastic below the pion threshold (~290 MeV): isolates the
+    // Geant4 elastic model, which the FLUKA interface does not replace.
+    fMatLH2 = nist->FindOrBuildMaterial("G4_lH2");
 }
 
 // ─── Geometry ────────────────────────────────────────────────────
@@ -154,6 +159,8 @@ void DetectorConstruction::SetSlabMaterial(const G4String& name)
 {
     if (name == "BPE" || name == "bpe") {
         fSlabMat = fMatBPE;
+    } else if (name == "LH2") {
+        fSlabMat = fMatLH2;
     } else {
         fSlabMat = fMatTungsten;
     }

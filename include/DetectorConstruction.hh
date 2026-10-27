@@ -47,6 +47,7 @@ private:
     G4Material* fSlabMat;
     G4Material* fMatTungsten;
     G4Material* fMatBPE;
+    G4Material* fMatLH2;   // liquid hydrogen: n-p elastic test target
     G4Material* fMatVacuum;
 
     G4LogicalVolume* fSlabLV  = nullptr;

@@ -13,7 +13,7 @@ DetectorMessenger::DetectorMessenger(DetectorConstruction* det)
     fDetDir->SetGuidance("Detector configuration commands");
 
     fMatCmd = new G4UIcmdWithAString("/det/setMaterial", this);
-    fMatCmd->SetGuidance("Set slab material: Tungsten or BPE");
+    fMatCmd->SetGuidance("Set slab material: Tungsten, BPE or LH2");
     fMatCmd->SetParameterName("material", false);
     fMatCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
