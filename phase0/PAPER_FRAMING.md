@@ -66,8 +66,8 @@ The nozzle needs careful FLUKA combinatorial geometry.
 4. Celeritas timing on the nozzle.
 
 **Open items from step 1 (interface vs FLUKA):**
-- BPE e± exiting: 1.3–3.8× at every energy; the matched settings don't change it. Not investigated.
-- BPE 100 MeV: about +8% broad-band photons, +7% protons and +1.7% energy deposited, with or without the matched settings; 50 and 200 MeV agree. Not investigated.
+- BPE e± exiting, 1.3–3.8×: **a scoring artifact, not physics.** The e± *current* (raw crossings, no 1/cosθ) agrees to 1.00–1.04 at 10, 50, 100, 200 and 1000 MeV (`results/elec_current/`, FLUKA rerun with current USRBDX). The excess is entirely in the fluence weight: Geant4's mean 1/cosθ for e± is 2.6–6.9 against FLUKA's 1.6–2.2. It comes from the 2–5% of crossings with cosθ < 0.1, which Geant4 weights up to 1000× (`kMinCos` = 1e-3 in `SteppingAction.cc`). No single floor reproduces FLUKA (0.13–0.33 depending on energy), so FLUKA's grazing-angle handling, in its tally or its charged-particle stepping, is not pinned down. Photons are unaffected (current and fluence both ≈ 1). For the paper, quote e± current, or fluence with both codes restricted to cosθ > 0.1.
+- BPE 100 MeV: about +8% broad-band photons, +7% protons and +1.7% energy deposited, with or without the matched settings, in both the 11.2 and 11.4.2 interface builds; native doesn't show it. **Lead, untested:** the proton excess sits at high proton energy (+13% at 60–80 MeV, +17% at 80–120 MeV; below 30 MeV agrees), and at 200 MeV the same region is 5% low. Those are n-p elastic recoils. The interface swaps only inelastic physics, so neutron elastic above 19.5 MeV is still Geant4's `hElasticCHIPS` + G4NeutronElasticXS. Test: a thin hydrogen or CH₂ target at 100 and 200 MeV, comparing the recoil-proton energy and angle spectra between the codes.
 
 Steps 1–2 reuse the phase0 job tooling and can start before the Celeritas question is settled.
 
