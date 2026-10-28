@@ -1,5 +1,6 @@
 #include "SteppingAction.hh"
 #include "TimingBreakdown.hh"
+#include "TrackingAction.hh"
 #include "DetectorConstruction.hh"
 #include "PrimaryGeneratorAction.hh"
 
@@ -112,6 +113,7 @@ void SteppingAction::Reset()
     fBdxPhotN.assign(100, 0.);
     fBdxCHad.assign(100, 0.);
     fBdxElec.assign(100, 0.);
+    for (auto* v : {&fBdxNeutP, &fBdxProtP, &fBdxPhotP, &fBdxCHadP, &fBdxElecP}) v->assign(100, 0.);
 
     fYldNeut.assign(18, std::vector<double>(100, 0.));
     // (for yield: 18 angle bins × 100 energy bins matching BdxNeut range)
@@ -704,6 +706,23 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
 #endif
         }
     }
+
+    // Prompt-only copies: same fills, skipping tracks that descend from a
+    // ground-state radioactive decay (TrackingAction.hh).
+    if (!TrackingAction::CurrentTrackDelayed()) {
+        std::vector<double>* p = nullptr;
+        const std::vector<double>* bins = &fCharBins;
+        if (pdef == G4Neutron::Definition()) { p = &fBdxNeutP; bins = &fNeutBins; }
+        else if (pdef == G4Proton::Definition()) p = &fBdxProtP;
+        else if (pdef == G4Gamma::Definition()) p = &fBdxPhotP;
+        else if (pdef->GetPDGCharge() != 0 && (pdef->GetParticleType() == "baryon"
+                                               || pdef->GetParticleType() == "meson")) p = &fBdxCHadP;
+        else if (pdef == G4Electron::Definition() || pdef == G4Positron::Definition()) p = &fBdxElecP;
+        if (p) {
+            int ib = FindBin(*bins, eGeV);
+            if (ib >= 0) (*p)[ib] += w;
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -762,6 +781,11 @@ void SteppingAction::Save(const std::string& tag)
     WriteCSV("BdxPhot_" + tag + ".csv", fCharBins, fBdxPhot, N * area_cm2);
     WriteCSV("BdxCHad_" + tag + ".csv", fCharBins, fBdxCHad, N * area_cm2);
     WriteCSV("BdxElec_" + tag + ".csv", fCharBins, fBdxElec, N * area_cm2);
+    WriteCSV("BdxNeutPrompt_" + tag + ".csv", fNeutBins, fBdxNeutP, N * area_cm2);
+    WriteCSV("BdxProtPrompt_" + tag + ".csv", fCharBins, fBdxProtP, N * area_cm2);
+    WriteCSV("BdxPhotPrompt_" + tag + ".csv", fCharBins, fBdxPhotP, N * area_cm2);
+    WriteCSV("BdxCHadPrompt_" + tag + ".csv", fCharBins, fBdxCHadP, N * area_cm2);
+    WriteCSV("BdxElecPrompt_" + tag + ".csv", fCharBins, fBdxElecP, N * area_cm2);
     Write2DCSV("YldNeut_" + tag + ".csv", fNeutBins, fAnglBins, fYldNeut, N);
 #ifdef G4FLUKA_LEAN
     // Lean (CPU-timing) build: only the FLUKA-matched scorers above exist.

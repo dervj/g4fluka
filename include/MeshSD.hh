@@ -91,6 +91,10 @@ private:
 
     Grid fEdep;
     Grid fNeut;
+    // prompt-only z profiles (no ground-state radioactive-decay
+    // descendants; TrackingAction.hh): EdepPrompt_Zproj / NeutFluxPrompt_Zproj
+    Grid fEdepPrompt;
+    Grid fNeutPrompt;
 
     // W decay/Edep check (phase0/W_DECAY_EDEP.md): slab energy deposit split
     // by the step's post-step global time (<1 us, 1 us-1 s, 1 s-1 h, >1 h),

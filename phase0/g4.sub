@@ -5,6 +5,7 @@
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114.txt G4V114=1
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114native.txt NATIVE=1 G4V114=1
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4dirfix.txt DIRFIX=1
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114u.txt G4V114=1 G4V114U=1
 #
 # The FLUKA core runtime tarball (171 MB) is only needed by interface jobs.
 # make_jobs.py writes native jobs to a separate list, submitted with
@@ -38,6 +39,12 @@ if defined G4V114
   SITE_REQ = (HAS_CVMFS_sft_cern_ch =?= true) && (HAS_SINGULARITY =?= true)
 else
   SITE_REQ = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9)
+endif
+# Unified matched configuration (G4V114U=1, together with G4V114=1):
+# build_g4v114u.sh binary. Not staged yet -- make_jobs.py refuses to write
+# jobs until this names the staged file.
+if defined G4V114U
+  G4BIN = $(OSDF)/g4fluka114u_NOT_STAGED
 endif
 
 universe   = vanilla

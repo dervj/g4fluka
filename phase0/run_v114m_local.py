@@ -5,9 +5,11 @@ OSPool, through the unchanged run_g4_job.sh, so the outputs
 (results/<campaign>/<tag>/out_<tag>.tar.gz) are what an OSPool job returns
 and analyze_wave2.collect() reads them as usual. Tags, seeds and job sizes
 come from make_jobs.py; the binary is build_g4v114_fluka's (the one
-make_jobs.py stages for 11.4.2 jobs) and the FLUKA runtime the OSDF copy.
+make_jobs.py stages for 11.4.2 jobs), or build_g4v114u's for v114u configs,
+and the FLUKA runtime the OSDF copy.
 
-Used for the cheap BPE half of campaign v114m; W goes to OSPool.
+Used for the cheap BPE half of campaign v114m (W went to OSPool), and for
+the unified-configuration validation campaign v114u_val.
 
     python3 run_v114m_local.py <campaign> <W|BPE> [n_parallel]
 Skips jobs that already have an output tarball.
@@ -27,7 +29,8 @@ def run(campaign, tag, line_args):
     jobdir.mkdir(parents=True, exist_ok=True)
     if list(jobdir.glob("out_*.tar.gz")):
         return tag, "exists"
-    for name, src in (("g4fluka", mj.V114_SRC), (RUNTIME.name, RUNTIME)):
+    binary = mj.V114U_SRC if "v114u" in line_args[-1].split(",") else mj.V114_SRC
+    for name, src in (("g4fluka", binary), (RUNTIME.name, RUNTIME)):
         link = jobdir / name
         if not link.exists():
             link.symlink_to(src)

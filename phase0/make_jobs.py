@@ -40,6 +40,7 @@ FLUKAREF = G4REPO.parent / "fluka_reference"
 BINARY_SRC = G4REPO / "build_fluka" / "g4fluka"
 LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
 V114_SRC = G4REPO / "build_g4v114_fluka" / "g4fluka"   # build_g4v114_fluka.sh (Geant4 11.4.2)
+V114U_SRC = G4REPO / "build_g4v114u" / "g4fluka"   # build_g4v114u.sh (11.4.2 + prompt tagging + CAPXS)
 DIRFIX_SRC = G4REPO / "build_dirfix" / "g4fluka"  # build_dirfix.sh (interface direction fix)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
@@ -65,6 +66,11 @@ G4_CONFIGS = {
     # ... matched to the FLUKA reference outside the hadronic swap: NRESP71
     # carbon break-up and prompt-only scoring (BPE_SHARED_EXCESS.md)
     "allhad_c0h0_v114m": ("interface_allhad", 0, 0, 0, "g4v114,nresp71,nordm"),
+    # The unified matched configuration (W_DECAY_EDEP.md), one for every
+    # material and energy: NRESP71, per-isotope capture cross section,
+    # RadioactiveDecay ON; prompt-only observables from the *Prompt_*.csv
+    # scorers (decay-type tagging), totals from the usual ones.
+    "allhad_c0h0_v114u": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -208,6 +214,16 @@ CAMPAIGNS["v114m"] = [
     ("g4", "allhad_c0h0_v114m", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
     for mat in ("W", "BPE") for e in WAVE2_ENERGIES
 ]
+# Unified configuration: local validation subset (run_v114m_local.py), then
+# the full grid. W 200 MeV validation jobs are 20k events (local wall time).
+CAMPAIGNS["v114u_val"] = [
+    ("g4", "allhad_c0h0_v114u", mat, e, 5, 20000 if (mat, e) == ("W", 200) else 100000, 1)
+    for mat, e in (("BPE", 10), ("BPE", 200), ("W", 0.1), ("W", 200))
+]
+CAMPAIGNS["v114u"] = [
+    ("g4", "allhad_c0h0_v114u", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
 CAMPAIGNS["smoke_v114"] = [("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
@@ -279,13 +295,15 @@ def main():
 
     codes = {job[0] for job in CAMPAIGNS[campaign]}
     # which G4 binary each job needs: build_fluka (""), 11.4.2 or direction fix
-    variants = {next((v for v in ("g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4]), "")
+    variants = {next((v for v in ("v114u", "g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4].split(",")), "")
                 for job in CAMPAIGNS[campaign] if job[0] == "g4"}
     md5 = None
     if "" in variants:
         md5 = freeze_binary(BINARY_SRC, "g4fluka", "g4.sub", "G4BIN")
     if "g4v114" in variants:
         md5 = freeze_binary(V114_SRC, "g4fluka114", "g4.sub", "G4BIN (G4V114 branch)")
+    if "v114u" in variants:
+        md5 = freeze_binary(V114U_SRC, "g4fluka114u", "g4.sub", "G4BIN (G4V114U branch)")
     if "dirfix" in variants:
         md5 = freeze_binary(DIRFIX_SRC, "g4fluka_dirfix", "g4.sub", "G4BIN (DIRFIX branch)")
     if "bench" in codes:
@@ -299,6 +317,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
+    g4v114u_lines = []
     g4_lines, g4native_lines, g4v114_lines, g4v114native_lines, g4dirfix_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
@@ -316,7 +335,9 @@ def main():
                 mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
-                if "g4v114" in g4opts:
+                if "v114u" in g4opts.split(","):
+                    g4v114u_lines.append(line)
+                elif "g4v114" in g4opts:
                     (g4v114native_lines if mode == "native" else g4v114_lines).append(line)
                 elif "dirfix" in g4opts:
                     g4dirfix_lines.append(line)
@@ -332,7 +353,7 @@ def main():
     jobdir = HERE / "jobs"
     jobdir.mkdir(exist_ok=True)
     for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("g4v114", g4v114_lines),
-                        ("g4v114native", g4v114native_lines),
+                        ("g4v114native", g4v114native_lines), ("g4v114u", g4v114u_lines),
                         ("g4dirfix", g4dirfix_lines),
                         ("fluka", fluka_lines), ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:

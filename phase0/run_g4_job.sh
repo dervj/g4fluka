@@ -24,7 +24,15 @@
 #           of emitting gammas from the legacy Gammas/ tables (off by default;
 #           BPE_SHARED_EXCESS.md). Set after /run/initialize, like the next one.
 #     nordm  /process/inactivate RadioactiveDecay -- prompt-only scoring, as
-#           the FLUKA reference (no RADDECAY); BdxPhot has no time cut
+#           the FLUKA reference (no RADDECAY); BdxPhot has no time cut.
+#           Superseded by the *Prompt_*.csv scorers (TrackingAction.hh): in W
+#           it also drops isomer energy FLUKA emits promptly (W_DECAY_EDEP.md)
+#     capxs  G4FLUKA_CAPXS=hp: nCapture also gets G4NeutronHPCaptureXS, so the
+#           capturing isotope is weighted by its cross section (stock
+#           G4NeutronHPCaptureData gives every isotope the element value;
+#           W_DECAY_EDEP.md)
+#     v114u  not a switch: run build_g4v114u.sh's binary (11.4.2 + prompt
+#           tagging + CAPXS), chosen by g4.sub G4V114U=1; with g4v114
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
 #           (build_g4v114_fluka.sh, LCG_110a; native and interface modes)
 #           instead of 11.2.0, chosen by g4.sub G4V114=1
@@ -48,7 +56,7 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0
+NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
@@ -57,6 +65,8 @@ for o in ${G4OPTS//,/ }; do
     nresp71) NRESP=1 ;;
     nordm) NORDM=1 ;;
     g4v114) G4V114=1 ;;
+    capxs) CAPXS=1 ;;
+    v114u) ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
   esac
@@ -95,6 +105,8 @@ else
   export PATH="$PWD/fluka/bin:$PATH" FLUKA_PATH="$PWD/fluka" FLUKADATA="$PWD/fluka/data"
   export G4FLUKA_PHYSLIST=$MODE G4FLUKA_COALESCE=$COAL G4FLUKA_HEAVYFRAG=$HEAVY
 fi
+
+if [[ "$CAPXS" == 1 ]]; then export G4FLUKA_CAPXS=hp; else unset G4FLUKA_CAPXS; fi
 
 mkdir -p work && cd work
 PE_CMD=""
@@ -150,6 +162,16 @@ grep -q "Use NRESP71Model  *$NRESP\$" g4.log || fail "NRESP71 check failed (want
 if [[ "$NORDM" == 1 ]]; then
   grep -q "^/process/inactivate RadioactiveDecay\$" g4.log || fail "RadioactiveDecay inactivation check failed" 4
   ! grep -q -i "illegal process" g4.log || fail "RadioactiveDecay inactivation rejected" 4
+else
+  grep -q "Process: RadioactiveDecay" g4.log || fail "RadioactiveDecay not registered" 4
+fi
+# capture cross section: with capxs the per-isotope set leads the nCapture list
+first_cap=$(grep -A6 "Process: nCapture" g4.log | grep -m1 "Cr_sctns:" | awk '{print $2}')
+if [[ "$CAPXS" == 1 ]]; then
+  grep -q "G4FLUKA_CAPXS=hp -- G4NeutronHPCaptureXS added" g4.log && [[ "$first_cap" == neutronCaptureHP: ]] \
+    || fail "capxs check failed (first nCapture XS: $first_cap)" 4
+else
+  [[ "$first_cap" != neutronCaptureHP: ]] || fail "capxs unexpectedly active" 4
 fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4

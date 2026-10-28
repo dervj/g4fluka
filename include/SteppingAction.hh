@@ -109,6 +109,9 @@ private:
     std::vector<double> fBdxPhot;
     std::vector<double> fBdxCHad;
     std::vector<double> fBdxElec;
+    // prompt-only copies (no ground-state radioactive-decay descendants;
+    // TrackingAction.hh), written as Bdx<X>Prompt_*.csv
+    std::vector<double> fBdxNeutP, fBdxProtP, fBdxPhotP, fBdxCHadP, fBdxElecP;
 
     // ── Diagnostic: raw crossing-angle histograms (grazing-angle excess
     // investigation) ─────────────────────────────────────────────────

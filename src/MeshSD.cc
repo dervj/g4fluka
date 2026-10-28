@@ -1,4 +1,5 @@
 #include "MeshSD.hh"
+#include "TrackingAction.hh"
 #include "G4Step.hh"
 #include "G4Track.hh"
 #include "G4Neutron.hh"
@@ -96,7 +97,12 @@ MeshSD::MeshSD(const G4String& name,
                const GridSpec& neutGrid)
     : G4VSensitiveDetector(name),
       fEdep(MakeGrid(edepGrid)),
-      fNeut(MakeGrid(neutGrid))
+      fNeut(MakeGrid(neutGrid)),
+      // prompt-only z profiles: same x/y bounds and z binning, nx=ny=1
+      fEdepPrompt(MakeGrid({ edepGrid.xmin, edepGrid.xmax, 1, edepGrid.ymin, edepGrid.ymax, 1,
+                             edepGrid.zmin, edepGrid.zmax, edepGrid.nz })),
+      fNeutPrompt(MakeGrid({ neutGrid.xmin, neutGrid.xmax, 1, neutGrid.ymin, neutGrid.ymax, 1,
+                             neutGrid.zmin, neutGrid.zmax, neutGrid.nz }))
 {
     // Diagnostic (Handoff 4) origin-category grids: nx=ny=1 (XY-integrated
     // from the start -- this diagnostic only needs the Z profile), same
@@ -115,6 +121,8 @@ void MeshSD::Reset()
 {
     std::fill(fEdep.data.begin(), fEdep.data.end(), 0.);
     std::fill(fNeut.data.begin(), fNeut.data.end(), 0.);
+    std::fill(fEdepPrompt.data.begin(), fEdepPrompt.data.end(), 0.);
+    std::fill(fNeutPrompt.data.begin(), fNeutPrompt.data.end(), 0.);
     fEdepTime.fill(0.);
     fDecays.clear();
     for (auto& kv : fNeutByOrigin) {
@@ -152,6 +160,8 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     const G4double tGlob = step->GetPostStepPoint()->GetGlobalTime();
     if (edep > 0.) {
         fEdep.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), edep);
+        if (!TrackingAction::CurrentTrackDelayed())
+            fEdepPrompt.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), edep);
         const int it = tGlob < 1.*microsecond ? 0 : tGlob < 1.*s ? 1 : tGlob < 3600.*s ? 2 : 3;
         fEdepTime[it] += edep;
     }
@@ -168,6 +178,9 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
         if (stepLen > 0.) {
             G4double vol = (fNeut.dx * fNeut.dy * fNeut.dz) / (cm*cm*cm);  // cm^3
             fNeut.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), stepLen / vol);
+            // same full-grid voxel volume, so the z projection matches NeutFlux_Zproj
+            if (!TrackingAction::CurrentTrackDelayed())
+                fNeutPrompt.AddAlongZ(prePos.x(), prePos.y(), prePos.z(), postPos.z(), stepLen / vol);
 #ifndef G4FLUKA_LEAN
 
             // Diagnostic (Handoff 4): same track-length contribution, also
@@ -195,6 +208,8 @@ void MeshSD::Save(const std::string& tag, int nevents) const
     double N = (nevents > 0) ? nevents : 1.;
     fEdep.SaveZProjection("Edep_Zproj_" + tag + ".csv", "Edep", N);
     fNeut.SaveZProjection("NeutFlux_Zproj_" + tag + ".csv", "NeutFlux", N);
+    fEdepPrompt.SaveZProjection("EdepPrompt_Zproj_" + tag + ".csv", "Edep", N);
+    fNeutPrompt.SaveZProjection("NeutFluxPrompt_Zproj_" + tag + ".csv", "NeutFlux", N);
     WriteEdepTimeCSV("EdepTime_" + tag + ".csv", N);
 
     // Diagnostic (Handoff 4): process-labeled Z-profile, XY-integrated,

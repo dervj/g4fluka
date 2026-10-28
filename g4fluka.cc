@@ -11,6 +11,7 @@
 #include "RunAction.hh"
 #include "EventAction.hh"
 #include "SteppingAction.hh"
+#include "TrackingAction.hh"
 
 // Physics list – FTFP_BERT_HP is the standard for neutron work
 // (HP = high-precision thermal neutrons; analogous to FLUKA PRECISIO + LOW-PWXS)
@@ -181,6 +182,9 @@ int main(int argc, char** argv)
     // SteppingAction needs the detector for geometry queries
     auto* steppingAction = new SteppingAction(det);
     runMgr->SetUserAction(steppingAction);
+
+    // Prompt/delayed tagging for the scorers' *Prompt_*.csv copies
+    runMgr->SetUserAction(new TrackingAction());
 
     // ── UI/Vis or batch ──────────────────────────────────────────
     G4UImanager* UI = G4UImanager::GetUIpointer();
