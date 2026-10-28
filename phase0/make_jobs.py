@@ -231,6 +231,14 @@ CAMPAIGNS["photonuc"] = [
     for job in ([("g4", cfg, mat, e, ng, nevg, 1, part) for cfg in PN_G4]
                 + [("fluka", "flukapn", mat, e, nf, nevf, 5, part)])
 ]
+# EM-shower study (EM_SHOWER_HANDOFF.md): the photonuclear grid with the
+# unified configuration only. photonuc's job sizes, but >= 10 seeds per
+# point (photon exit tallies vary 2-3% seed to seed). FLUKA: photonuc's
+# flukapn jobs are the reference (analyze_photonuc.py --ref=photonuc).
+CAMPAIGNS["photonuc_v114u"] = [
+    ("g4", "allhad_c0h0_v114u", mat, e, max(ng, 10), nevg, 1, part)
+    for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
+]
 
 
 # (material, energy_MeV) -> events per run

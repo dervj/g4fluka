@@ -9,9 +9,11 @@ make_jobs.py stages for 11.4.2 jobs), or build_g4v114u's for v114u configs,
 and the FLUKA runtime the OSDF copy.
 
 Used for the cheap BPE half of campaign v114m (W went to OSPool), and for
-the unified-configuration validation campaign v114u_val.
+the unified-configuration validation campaign v114u_val. Photon / electron
+beam campaigns (photonuc_v114u) run too; --nev=<n> overrides the events per
+job (smoke tests, into results/<campaign>_smoke/).
 
-    python3 run_v114m_local.py <campaign> <W|BPE> [n_parallel]
+    python3 run_v114m_local.py <campaign> <W|BPE> [n_parallel] [--part=<gamma|e->] [--e=<MeV>] [--nev=<n>]
 Skips jobs that already have an output tarball.
 """
 import os
@@ -43,24 +45,31 @@ def run(campaign, tag, line_args):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in mj.CAMPAIGNS:
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) < 2 or args[0] not in mj.CAMPAIGNS:
         sys.exit(__doc__)
-    campaign, material = sys.argv[1], sys.argv[2]
-    npar = int(sys.argv[3]) if len(sys.argv) > 3 else 20
+    campaign, material = args[0], args[1]
+    npar = int(args[2]) if len(args) > 2 else 20
+    outcamp = campaign + ("_smoke" if "nev" in opts else "")
     jobs = []
     for code, cfg, mat, e_mev, njobs, nev, _ncyc, *rest in mj.CAMPAIGNS[campaign]:
-        if code != "g4" or mat != material or rest:
+        part = rest[0] if rest else "neutron"
+        if (code != "g4" or mat != material or part != opts.get("part", part)
+                or ("e" in opts and float(opts["e"]) != e_mev)):
             continue
         mode, coal, heavy, pe, g4opts = mj.G4_CONFIGS[cfg]
         if "g4v114" not in g4opts:
             sys.exit(f"{cfg}: only 11.4.2 configs run locally")
         for i in range(1, njobs + 1):
-            tag = f"{code}_{cfg}_{mat}_{e_mev:g}MeV_s{i:02d}"
+            # same tag (and seed) convention as make_jobs.py
+            ptag = "" if part == "neutron" else f"{part.replace('-', 'm').replace('+', 'p')}_"
+            tag = f"{code}_{cfg}_{ptag}{mat}_{e_mev:g}MeV_s{i:02d}"
             s1, s2 = mj.seeds_for(f"{campaign}/{tag}")
-            jobs.append((tag, [tag, mode, str(coal), str(heavy), mat, f"{e_mev:g}", str(nev),
-                               str(s1), str(s2), str(pe), "neutron", g4opts]))
+            jobs.append((tag, [tag, mode, str(coal), str(heavy), mat, f"{e_mev:g}", opts.get("nev", str(nev)),
+                               str(s1), str(s2), str(pe), part, g4opts]))
     with ThreadPoolExecutor(npar) as pool:
-        for tag, status in pool.map(lambda j: run(campaign, *j), jobs):
+        for tag, status in pool.map(lambda j: run(outcamp, *j), jobs):
             print(tag, status, flush=True)
 
 
