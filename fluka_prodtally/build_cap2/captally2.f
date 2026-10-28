@@ -8,7 +8,11 @@
 *  residual IBRES - 1 (classes 1=186 2=184 3=182 4=183 5=180 6=other,
 *  i.e. compound 187,185,183,184,181), the isotope-vs-window crosstab,
 *  and the neutron kinetic energy at capture per isotope class (10
-*  log bins/decade, 1e-11 - 1e-3 GeV). The first 30 captures dump
+*  log bins/decade, 1e-11 - 1e-3 GeV). Also the interactions WITH a
+*  neutron among the secondaries (scattering): their count, and the
+*  number and energy of gammas they emit ((n,n'gamma) at these energies)
+*  plus the kinetic energy of their other non-neutron secondaries.
+*  The first 30 captures dump
 *  RESNUC/FHEAVY to captally_dbg.txt to show which fields are filled.
 *  Output: $CAPTALLY_PREFIX.dat (rewritten every 1000 events).
       SUBROUTINE CTFILL ( MREG )
@@ -39,7 +43,22 @@
             EO = EO + TKI (I)
          END IF
    10 CONTINUE
-      IF ( NN .GT. 0 ) RETURN
+      IF ( NN .GT. 0 ) THEN
+         SCN = SCN + 1.D+00
+         IF ( NG .GT. 0 ) SCNG = SCNG + 1.D+00
+         SCG  = SCG  + NG
+         SCEG = SCEG + EG * 1.D+03
+         SCEO = SCEO + EO * 1.D+03
+*        neutron energy lost in interactions that emit gammas (the
+*        level energy for (n,n'gamma)): incoming minus outgoing neutrons
+         IF ( NG .GT. 0 ) THEN
+            SCDE = SCDE + ( ETRACK - AM (8) ) * 1.D+03
+            DO 12 I = 1, NP
+               IF ( KPART (I) .EQ. 8 ) SCDE = SCDE - TKI (I) * 1.D+03
+   12       CONTINUE
+         END IF
+         RETURN
+      END IF
       EKN = ETRACK - AM (8)
       IF ( NDBGC .LT. 30 ) THEN
          IF ( NDBGC .EQ. 0 ) OPEN ( UNIT = 79, FILE =
@@ -137,6 +156,12 @@
       WRITE (77,'(A,ES16.8)') 'capture_gammas', CAPG
       WRITE (77,'(A,ES16.8)') 'capture_gamma_energy_MeV', CAPEG
       WRITE (77,'(A,ES16.8)') 'capture_other_energy_MeV', CAPEO
+      WRITE (77,'(A,ES16.8)') 'scatter_interactions', SCN
+      WRITE (77,'(A,ES16.8)') 'scatter_with_gamma', SCNG
+      WRITE (77,'(A,ES16.8)') 'scatter_gammas', SCG
+      WRITE (77,'(A,ES16.8)') 'scatter_gamma_energy_MeV', SCEG
+      WRITE (77,'(A,ES16.8)') 'scatter_other_energy_MeV', SCEO
+      WRITE (77,'(A,ES16.8)') 'scatter_gamma_neutron_eloss_MeV', SCDE
       DO 10 I = 1, NBC
          IF ( CHIST (I) .GT. 0.D+00 ) WRITE (77,'(A,2F8.2,ES16.8)')
      &      'hist', 0.1 * (I - 1), 0.1 * I, CHIST (I)

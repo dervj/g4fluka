@@ -195,6 +195,10 @@ private:
     std::vector<double> fBdxPhotW2, fBdxPhotN;                                 // sum w^2 and raw count per BdxPhot bin
     std::map<std::string, std::vector<double>> fPhotByKEandZW2, fPhotOriginByEnergyW2;
     std::map<std::string, std::vector<double>> fGammaProdFine;                 // key -> 400 x 0.05 MeV bins
+    // <process>_Z<n> -> {interactions, with gamma, gammas, E_gamma, E_e+-, E_ion KE,
+    // E_ion excitation, E_n in, E_n out, E_other} for neutronInelastic/nCapture < 20 MeV
+    std::map<std::string, std::array<double, 10>> fLowEBudget;
+    std::map<std::string, std::vector<double>> fLowEMissing;   // per-interaction missing energy, 1 keV bins
     void WriteStatCSVs(const std::string& tag) const;
 
     std::vector<std::vector<double>> fPhotNeutronKESplitByEnergyCount;

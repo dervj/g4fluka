@@ -26,6 +26,7 @@
 #include "G4VUserTrackInformation.hh"
 #include "G4HadronicProcess.hh"
 #include "G4Nucleus.hh"
+#include "G4Ions.hh"
 #include "G4GammaGeneralProcess.hh"
 
 #include <cmath>
@@ -131,6 +132,8 @@ void SteppingAction::Reset()
     fPhotByKEandZW2.clear();
     fPhotOriginByEnergyW2.clear();
     fGammaProdFine.clear();
+    fLowEBudget.clear();
+    fLowEMissing.clear();
     fProdGammaSpec.clear();
     fProdCollisions.clear();
     fProdInventory.clear();
@@ -233,6 +236,48 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                     }
                 }
             }
+        }
+    }
+
+    // ── Low-energy neutron interaction energy budget (W 1 MeV energy-deposit
+    // check, W_DECAY_EDEP.md): per neutronInelastic / nCapture step below
+    // 20 MeV, by target Z, where the energy goes -- gammas, e+-, recoil KE,
+    // excitation left in the residual nucleus (de-excited later by
+    // RadioactiveDecay), outgoing neutrons. Compare with captally2.f.
+    {
+        const G4Track* t = step->GetTrack();
+        const G4VProcess* pr = step->GetPostStepPoint()->GetProcessDefinedStep();
+        const G4double ein = step->GetPreStepPoint()->GetKineticEnergy();
+        if (t->GetParticleDefinition() == G4Neutron::Definition() && pr && ein < 20.*MeV
+            && (pr->GetProcessName() == "neutronInelastic" || pr->GetProcessName() == "nCapture")) {
+            const auto* hp = dynamic_cast<const G4HadronicProcess*>(pr);
+            const G4Nucleus* tgt = hp ? hp->GetTargetNucleus() : nullptr;
+            auto& b = fLowEBudget[pr->GetProcessName() + "_Z" + (tgt ? std::to_string(tgt->GetZ_asInt()) : std::string("?"))];
+            int ng = 0;
+            b[0] += 1.; b[7] += ein/MeV;
+            if (t->GetTrackStatus() == fAlive) b[8] += step->GetPostStepPoint()->GetKineticEnergy()/MeV;
+            for (const G4Track* sec : *step->GetSecondaryInCurrentStep()) {
+                const G4ParticleDefinition* d = sec->GetParticleDefinition();
+                const double ke = sec->GetKineticEnergy()/MeV;
+                if (d == G4Gamma::Definition()) { ++ng; b[3] += ke; }
+                else if (d == G4Electron::Definition() || d == G4Positron::Definition()) b[4] += ke;
+                else if (d == G4Neutron::Definition()) b[8] += ke;
+                else if (const auto* ion = dynamic_cast<const G4Ions*>(d)) {
+                    b[5] += ke; b[6] += ion->GetExcitationEnergy()/MeV;
+                } else b[9] += ke;
+            }
+            b[2] += ng;
+            if (ng > 0) b[1] += 1.;
+            // per-interaction energy not carried by any secondary, 1 keV bins
+            double out = (t->GetTrackStatus() == fAlive) ? step->GetPostStepPoint()->GetKineticEnergy()/MeV : 0.;
+            for (const G4Track* sec : *step->GetSecondaryInCurrentStep()) {
+                out += sec->GetKineticEnergy()/MeV;
+                if (const auto* ion = dynamic_cast<const G4Ions*>(sec->GetParticleDefinition()))
+                    out += ion->GetExcitationEnergy()/MeV;
+            }
+            auto& h = fLowEMissing[pr->GetProcessName()];
+            if (h.empty()) h.assign(201, 0.);
+            h[std::clamp(static_cast<int>((ein/MeV - out) * 1000.), 0, 200)] += 1.;
         }
     }
 
@@ -811,6 +856,21 @@ void SteppingAction::Save(const std::string& tag)
     WritePhotByKEandZCSV("PhotByKEandZ_" + tag + ".csv");
     WriteProdGammaPerCollisionCSV("ProdGammaPerCollision_" + tag + ".csv");
     WriteInventoryCSVs(tag);
+    {
+        std::ofstream f("LowENeutronBudget_" + tag + ".csv");
+        f << "# Low-energy (<20 MeV) neutronInelastic / nCapture energy budget per primary, by target Z.\n"
+             "# key,interactions,interactions_with_gamma,gammas,E_gamma_MeV,E_epm_MeV,E_ion_KE_MeV,"
+             "E_ion_excitation_MeV,E_n_in_MeV,E_n_out_MeV,E_other_MeV\n";
+        for (const auto& [k, b] : fLowEBudget) {
+            f << k;
+            for (double x : b) f << "," << std::scientific << std::setprecision(6) << x / N;
+            f << "\n";
+        }
+        // missing energy per interaction (in - all outgoing KE and excitation), 1 keV bins, 200 = overflow
+        for (const auto& [k, h] : fLowEMissing)
+            for (int i = 0; i < (int)h.size(); ++i)
+                if (h[i] > 0) f << "missing_" << k << "," << i << "," << std::scientific << h[i] / N << "\n";
+    }
     WriteStatCSVs(tag);
 
     // Diagnostic: vertex-vs-boundary proton spectrum + pion-yield-per-

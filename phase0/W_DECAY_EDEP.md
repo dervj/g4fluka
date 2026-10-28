@@ -241,3 +241,36 @@ The arm `run_wdecay.sh fluka evrd` uses one cycle and the same seed as the `ref`
 **Open.**
 - **W 1 MeV energy deposited, 0.973.** It isn't capture. FLUKA's capture tally at 1 MeV (`results/wdecay/fluka/captally_W_1MeV/`) gives 0.3715 captures per primary at 6.46 MeV each, against Geant4's 0.3705 at 6.38. The ratio of capture-gamma energy is 0.985, the same as at 0.1 MeV, where energy deposited closes to 0.998 once the isomer energy is counted. The likely source is W inelastic scattering (n,n′γ), which opens up near 1 MeV. Not tested.
 - **W energy deposited at ≥50 MeV,** 1–2% low.
+
+## Update 2026-10-28: W 1 MeV energy-deposit residual, accounted
+
+**The gap.** Unified prompt energy deposited at W 1 MeV is 2.831 vs FLUKA 2.909 MeV per primary: **−0.078 ± 0.007 MeV** (at 0.1 MeV, −0.004).
+
+**The method.** An exact per-interaction energy budget on both sides:
+- **Geant4:** `LowENeutronBudget_*.csv`, a new SteppingAction tally. For `neutronInelastic` / `nCapture` steps below 20 MeV, by target Z, it records neutron energy in and out, and the energy in gammas, e±, recoil kinetic energy, residual-ion excitation and other secondaries. It also histograms each interaction's missing energy in 1 keV bins.
+- **FLUKA:** `captally2.f` now also tallies scattering interactions (those with an outgoing neutron): their gammas, gamma energy and neutron energy loss.
+- **Runs:** `run_wdecay.sh g4 capxs 1` (unified physics, 5 seeds × 100k, private build `build_wdecay`) and `run_captally2.sh TUNGSTEN 1`.
+
+| W 1 MeV, MeV per primary | Geant4 | FLUKA |
+|---|---|---|
+| Capture: energy released (γ + isomer excitation) | 2.404 (2.376 + 0.028) | 2.400 |
+| Inelastic: interactions | 2.79 | 2.78 |
+| Inelastic: neutron energy loss | 0.501 | 0.501 |
+| Inelastic: γ / conversion e⁻ / recoil KE | 0.209 / 0.201 / 0.018 | 0.483 / – / not in GENSTK |
+| **Inelastic: not carried by any secondary** | **0.073** | 0.018 (recoils) |
+
+**Attribution.** Geant4's NeutronHP inelastic final state for W loses **0.073 MeV per primary**. That matches the −0.078 ± 0.007 gap, so the 1 MeV residual is explained. Capture conserves energy: zero is missing per interaction.
+
+**Mechanism.** The per-interaction missing energy sits in sharp lines at W nuclear level energies, not at atomic binding energies:
+
+| Missing energy | Share of inelastic interactions | Level |
+|---|---|---|
+| 46–47 keV | 3.6% | ¹⁸³W 46.48 keV |
+| 99–101 keV | 2.2% | ¹⁸²W 2⁺ 100.1 keV, ¹⁸³W 99.08 keV |
+| 111–112 keV | 0.4% | ¹⁸⁴W 2⁺ 111.2 keV |
+| 122–123 keV | 1.9% | ¹⁸⁶W 2⁺ 122.6 keV |
+| ≥ 200 keV | 5.1% | higher levels |
+
+In about 13% of interactions the residual nucleus is left excited, and that energy is neither emitted nor recorded on the ion. Neither `/process/had/particle_hp/use_photo_evaporation true` nor `/process/em/fluo true` (+ Auger) changes anything; the results are bit-identical. So no switch was found.
+
+**Status.** A Geant4 defect outside the FLUKA swap (NeutronHP below 20 MeV), stated in the paper as an attribution. Not established, though plausible: the same loss contributes to the −1 to −2% at ≥50 MeV, since cascade neutrons below 20 MeV go through the same NeutronHP inelastic.
