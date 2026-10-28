@@ -48,13 +48,23 @@ PROFILES = {
 MAT_LABEL = {"W": "W 50 cm", "BPE": "BPE 10.5 cm"}
 
 
-def stats(samples, key, add_key=None):
-    """Bin edges, mean and standard error over samples for one quantity."""
+def stats(samples, key, add_key=None, rebin=1):
+    """Bin edges, mean and standard error over samples for one quantity.
+
+    rebin > 1 merges that many adjacent bins (width-weighted) in each sample
+    before averaging, so the errors still come from the sample spread.
+    """
     lo, hi, _ = samples[0][1][key]
+    lo, hi = np.asarray(lo), np.asarray(hi)
     arr = np.array([p[key][2] + (p[add_key][2] if add_key else 0.0) for _, p in samples])
+    if rebin > 1:
+        nb = len(lo) // rebin * rebin
+        w = (hi - lo)[:nb]
+        arr = (arr[:, :nb] * w).reshape(len(arr), -1, rebin).sum(axis=2) / w.reshape(-1, rebin).sum(axis=1)
+        lo, hi = lo[:nb:rebin], hi[rebin - 1:nb:rebin]
     n = len(arr)
     err = arr.std(axis=0, ddof=1) / math.sqrt(n) if n > 1 else np.zeros(arr.shape[1])
-    return np.asarray(lo), np.asarray(hi), arr.mean(axis=0), err
+    return lo, hi, arr.mean(axis=0), err
 
 
 def ratio_band(num, den):
@@ -66,8 +76,12 @@ def ratio_band(num, den):
     return np.where(ok, r, np.nan), np.where(ok, re_, np.nan)
 
 
-def draw(curves, xlabel, ylabel, title, out, logx, ratio_log):
-    """curves: list of (label, colour, style, lo, hi, mean, err); first is FLUKA."""
+def draw(curves, xlabel, ylabel, title, out, logx, ratio_log, ratio_points=False):
+    """curves: list of (label, colour, style, lo, hi, mean, err); first is FLUKA.
+
+    ratio_points draws the ratio panel as points with error bars, nudged
+    sideways per curve so they don't overlap, instead of steps and bands.
+    """
     fig, (ax, axr) = plt.subplots(2, 1, figsize=(7, 6.4), sharex=True,
                                   gridspec_kw={"height_ratios": [3, 1.3], "hspace": 0.06})
     for label, col, ls, lo, hi, m, e in curves:
@@ -75,13 +89,21 @@ def draw(curves, xlabel, ylabel, title, out, logx, ratio_log):
         ax.stairs(m, np.append(lo, hi[-1]), color=col, linestyle=ls, linewidth=1.8, label=label)
         ax.errorbar(mid, m, yerr=e, fmt="none", ecolor=col, elinewidth=0.8, alpha=0.7)
     flo, fhi, fm, fe = curves[0][3:]
-    for label, col, ls, lo, hi, m, e in curves[1:]:
+    nr = len(curves) - 1
+    for i, (label, col, ls, lo, hi, m, e) in enumerate(curves[1:]):
         if len(m) != len(fm) or not np.allclose(lo, flo, rtol=2e-3, atol=1e-12):
             raise ValueError(f"{out.name}: {label} bins differ from FLUKA's")
         mid = np.sqrt(lo * hi) if logx else 0.5 * (lo + hi)
         r, re_ = ratio_band((m, e), (fm, fe))
-        axr.fill_between(mid, r - re_, r + re_, step="mid", color=col, alpha=0.25, linewidth=0)
-        axr.plot(mid, r, drawstyle="steps-mid", color=col, linewidth=1.4)
+        if ratio_points:
+            # spread the curves over the middle half of each bin
+            f = (i - (nr - 1) / 2) / max(nr, 1) * 0.5
+            x = lo * (hi / lo) ** (0.5 + f) if logx else lo + (hi - lo) * (0.5 + f)
+            axr.errorbar(x, r, yerr=re_, fmt="o", color=col, markersize=3.5,
+                         elinewidth=0.9, capsize=0)
+        else:
+            axr.fill_between(mid, r - re_, r + re_, step="mid", color=col, alpha=0.25, linewidth=0)
+            axr.plot(mid, r, drawstyle="steps-mid", color=col, linewidth=1.4)
     axr.axhline(1.0, color="#777777", linewidth=0.9, linestyle=":")
     if logx:
         ax.set_xscale("log")

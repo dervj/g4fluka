@@ -16,7 +16,7 @@ The paper attributes differences and does not say which code is right. Whether e
 
 - **W photonuclear interactions match FLUKA** [M]. The ratio is 0.98–1.00 in showers, 0.89 at 15 MeV and 1.05 at 50 MeV; 11.2.0 gave 1.95–2.55. The effective cross section per photon-energy band shows it: the giant-resonance band is 0.88–0.95, from the CHIPS cross section that 11.3+ uses for Z = 74.
 - **W photonuclear neutrons are 0.80–0.84 of FLUKA** (neutron track length 0.85–0.88).
-  - [M] 85–100% of the deficit is fewer neutrons per interaction in the giant-resonance band (photons <25 MeV), and the missing neutrons are below 1 MeV.
+  - [M] At every point except the 15 MeV beam, fewer neutrons per interaction in the giant-resonance band (photons <25 MeV) carry 81–107% of the deficit. At 15 MeV they carry 45%; the 0.89 interaction rate (giant-resonance cross section) carries the rest. 89–105% of the missing neutrons are below 1 MeV.
   - [M] At 12 MeV, 12.8% of 11.4.2's interactions emit no neutron (11.2: 0.9%), and at 15 MeV FLUKA has 9.4% (γ,2n) against Geant4's 0.8%.
   - [M] 11.4.2 vs 11.2 final states show the change is in the de-excitation, at the same model and cross section.
   - [I] Which 11.3/11.4 de-excitation change causes it is not identified.
@@ -44,6 +44,7 @@ The paper attributes differences and does not say which code is right. Whether e
 | FLUKA | photonuc's `flukapn` jobs (`results/photonuc/fluka_flukapn_*`, 5 cycles each), reused unchanged. |
 | FLUKA e± / photon current | `run_fluka_current.py`: 10 local runs per BPE point (4×10⁶ primaries for γ, 2×10⁶ for e⁻). Plain `fluka` runs photonuc's deck with USERDUMP removed (the tally lives in `flukapn`'s user routines; physics identical) and current USRBDX added (WHAT(1) = −1, units 36/37). The deck keeps its fluence USRBDX: rerun / photonuc fluence is 0.998–1.001 for e± and photons at every point. |
 | Analysis | `analyze_emshower.py` writes `results/photonuc_v114u/analysis/{emshower.txt, pn_source.csv, slab.csv}`; `--ctx` adds 11.2. Tables [1]–[8]: source, n/int, cross sections, leakage, slab observables, primary attenuation, neutron budget, neutron spectrum. Errors are the standard error over G4 seeds and FLUKA cycles (or reruns). G4 slab observables use the prompt scorers (`*Prompt_*.csv`). Tooling: `analyze_photonuc.py --ref=<campaign>`; `analyze_wave2.collect()` reads particle-beam tags; `run_v114m_local.py` runs particle beams. |
+| Figures | `plot_emshower.py` writes `results/photonuc_v114u/figures/*.{png,pdf}` from the CSVs above, the attenuation runs and the tracking logs: `em_observables`, `edep_depth`, `attenuation`, `pn_source`, `pn_budget`, `pn_multiplicity_W`, `vertex_n_spectrum_W`, `c12_finalstate_BPE`. |
 | Diagnostics (local, same configuration) | `pn_finalstate.py`: photonuclear final states from `/tracking/verbose 1` with the EM photon processes off, on 11.4.2 and 11.2.0. BPE 50 MeV; W 12, 50 and 500 MeV. Logs, macros and `summary.txt` are in `results/photonuc_v114u/finalstate/`. `photon_attenuation.py`: narrow-beam transmission through a slab in both codes, giving μ_G4/μ_FLUKA. W 1 cm at 1–200 MeV; BPE 50 cm at 15–450 MeV. Results in `results/photonuc_v114u/attenuation/*.txt`. |
 
 All ratios are G4 / FLUKA. Errors are 1σ.
