@@ -49,7 +49,8 @@ PROFILES = {"Edep": ("Edep_Zproj", 21, "edep"), "NeutFlux": ("NeutFlux_Zproj", 2
 # FLUKA's HAD-CHAR (unit 34) includes protons; G4's BdxCHad does not.
 SPECTRA = {**BDX, "BdxCHad": 34}
 G4_NEUT_VOXEL_AREA = 4.0  # cm^2; G4 NeutFlux_Zproj sums raw voxel densities
-TAG_RE = re.compile(r"^(g4|fluka)_(.+)_(W|BPE)_([\d.]+)MeV_s\d+$")
+# photon / electron beam tags (photonuc grids) carry a particle field; see collect()
+TAG_RE = re.compile(r"^(g4|fluka)_(.+?)_(?:(gamma|em|ep)_)?(W|BPE)_([\d.]+)MeV_s\d+$")
 
 
 def extract(jobdir):
@@ -128,14 +129,19 @@ def collect(campaign):
     """(material, energy, config) -> list of (scalars, profiles) samples.
     G4 jobs with prompt-only scorers (unified configuration, v114u): config
     holds the prompt sample, which is what the FLUKA reference (no RADDECAY)
-    scores, and config + "_total" the decay-included one."""
+    scores, and config + "_total" the decay-included one.
+    Photon / electron beam tags parse too; the key has no particle field, so
+    a campaign must not mix particles at one (material, energy) -- checked."""
     data = defaultdict(list)
     missing = []
+    particle = {}
     for jobdir in sorted((RESULTS / campaign).glob("*_s[0-9][0-9]")):
         m = TAG_RE.match(jobdir.name)
         if not m:
             continue
-        code, cfg, mat, e = m.groups()
+        code, cfg, part, mat, e = m.groups()
+        if particle.setdefault((mat, float(e)), part) != part:
+            sys.exit(f"{campaign}: {mat} {e} MeV has more than one beam particle")
         ex = extract(jobdir)
         if ex is None:
             missing.append(jobdir.name)

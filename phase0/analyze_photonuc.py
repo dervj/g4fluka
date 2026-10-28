@@ -7,6 +7,7 @@ side, fluka_reference/user/photonuc/pntally.f pn_*.csv on the FLUKA side).
     python3 analyze_photonuc.py [--n=<atoms/cm3>] <label>=<dir> [<label>=<dir> ...]
     python3 analyze_photonuc.py --campaign=<name> [--csv=<summary.csv>]
     python3 analyze_photonuc.py --campaign=<name> --spectra
+    python3 analyze_photonuc.py --campaign=<name> --ref=<campaign> [...]
 
 Each <dir> is searched recursively; every file of one kind is summed
 (raw counts and event counts both add, so G4 seeds and FLUKA cycles merge
@@ -21,7 +22,9 @@ neutrons per primary by face and energy band.
 --campaign unpacks results/<name>/<tag>/out_<tag>.tar.gz (into <tag>/out/,
 again if the tarball is newer), groups jobs by (material, particle, energy) and config, and
 prints one compact table per grid point with FLUKA as the reference;
---csv also writes the totals per point and config.
+--csv also writes the totals per point and config. --ref=<campaign> takes the
+FLUKA jobs from that campaign instead (e.g. photonuc_v114u, whose G4 jobs
+reuse photonuc's FLUKA runs).
 """
 import math
 import re
@@ -54,10 +57,15 @@ def files(d, kind):
 
 def read(d, kind):
     """Sum rows over files: key = leading integer columns, values = floats."""
+    return read_files(files(d, kind), kind)
+
+
+def read_files(paths, kind):
+    """read() over an explicit file list (e.g. one FLUKA cycle's file)."""
     nkey = {"vertex": 3, "mult": 3, "nspec": 4, "target": 2, "leak": 3}[kind]
     nint = {"vertex": 1, "mult": 3, "nspec": 2, "target": 2, "leak": 1}[kind]
     tot, nev, nfiles = defaultdict(lambda: None), 0, 0
-    for p in files(d, kind):
+    for p in paths:
         nfiles += 1
         for line in p.read_text().splitlines():
             if line.startswith("# events"):
@@ -98,12 +106,16 @@ PART_NAME = {"gamma": "gamma", "em": "e-", "ep": "e+", None: "neutron"}
 ATOMS = {"W": 6.322e22}
 
 
-def groups_for(name):
-    """(mat, particle, E) -> label -> [unpacked job dirs], for one campaign."""
-    base = Path(__file__).resolve().parent / "results" / name
+def groups_for(name, ref=None):
+    """(mat, particle, E) -> label -> [unpacked job dirs], for one campaign;
+    with ref, the FLUKA jobs come from campaign ref (and name's are ignored)."""
+    res = Path(__file__).resolve().parent / "results"
     groups = defaultdict(lambda: defaultdict(list))   # (mat, part, E) -> label -> [dirs]
     missing = []
-    for tagdir in sorted(p for p in base.iterdir() if p.is_dir()):
+    tagdirs = sorted(p for p in (res / name).iterdir() if p.is_dir() and not (ref and p.name.startswith("fluka_")))
+    if ref:
+        tagdirs += sorted(p for p in (res / ref).iterdir() if p.is_dir() and p.name.startswith("fluka_"))
+    for tagdir in tagdirs:
         m = TAG_RE.match(tagdir.name)
         if not m:
             continue
@@ -124,13 +136,16 @@ def groups_for(name):
         code, cfg, part, mat, e = m.groups()
         label = "FLUKA" if code == "fluka" else cfg
         groups[(mat, PART_NAME[part], float(e))][label].append(out)
+    if ref:   # only the grid points the campaign itself ran
+        mine = {k for k, labs in groups.items() if any(l != "FLUKA" for l in labs)}
+        groups = {k: v for k, v in groups.items() if k in mine}
     if missing:
         print(f"{len(missing)} jobs without usable output:", *missing, sep="\n  ")
     return groups
 
 
-def campaign(name, csv_path):
-    groups = groups_for(name)
+def campaign(name, csv_path, ref=None):
+    groups = groups_for(name, ref)
     rows = []
     for (mat, part, e), labs in sorted(groups.items()):
         order = sorted(labs, key=lambda l: (l != "FLUKA", l))
@@ -172,11 +187,11 @@ NSPEC_BANDS = ((0, 1e-3, "<1"), (1e-3, 3e-3, "1-3"), (3e-3, 1e-2, "3-10"), (1e-2
                (2e-2, 1e-1, "20-100"), (1e-1, 1e9, ">100"))   # vertex neutron KE, GeV (labels MeV)
 
 
-def spectra(name):
+def spectra(name, ref=None):
     """Per grid point: vertex neutrons per photonuclear interaction (all
     projectile classes) by neutron-KE band, multiplicity fractions, and
     leaking neutrons per primary by energy band (all faces) -- ratios to FLUKA."""
-    for (mat, part, e), labs in sorted(groups_for(name).items()):
+    for (mat, part, e), labs in sorted(groups_for(name, ref).items()):
         order = sorted(labs, key=lambda l: (l != "FLUKA", l))
         S = {}
         for l in order:
@@ -211,10 +226,11 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     camp = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--campaign=")), None)
+    ref = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--ref=")), None)
     if camp and "--spectra" in sys.argv:
-        return spectra(camp)
+        return spectra(camp, ref)
     if camp:
-        return campaign(camp, next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--csv=")), None))
+        return campaign(camp, next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--csv=")), None), ref)
     natoms = next((float(a[4:]) for a in sys.argv[1:] if a.startswith("--n=")), None)
     runs = [a.split("=", 1) for a in sys.argv[1:] if not a.startswith("--")]
     S = {lab: summarize(d) for lab, d in runs}

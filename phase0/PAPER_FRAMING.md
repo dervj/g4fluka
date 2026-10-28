@@ -31,7 +31,7 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 **Scope statements for Part A.**
 - The 0.5 GeV upper edge of the exit spectra.
 - FLUKA photonuclear was active only in hydrogen. This is negligible for neutron beams.
-- Part A's neutron beams don't test photonuclear physics or EM showers. Part B step 2 covers them; until it runs they are "not tested".
+- Part A's neutron beams don't test photonuclear physics or EM showers. Part B step 2 covers them (done 2026-10-28, `EM_SHOWER.md`).
 
 ## Part B: FLUKA-matched Geant4, a FLUKA→G4 handoff for BIB, and Celeritas
 
@@ -44,9 +44,11 @@ It sums up the main study and the photonuclear, CPU-timing and Celeritas side st
 | Hadron inelastic | FLUKA.CERN interface, all hadrons | Matches to 1–3% |
 | W capture gammas and capture isotope | 11.4 default (nRadCaptureHP) + `CaptureIsoSelectXS` on nCapture (`G4FLUKA_CAPXS=hp`: stock rate, isotope by cross section; adding `G4NeutronHPCaptureXS` outright breaks thermal H capture, −60%); 11.2 photon evaporation; G4CASCADE untested | 11.4 alone: per-isotope energy right, isotope mix by abundance (6.03 vs 6.28 MeV per capture). With the fix: mix matches FLUKA to 0.006, 6.21 MeV per capture; unified-configuration W energy deposited at 0.1 MeV 1.000 prompt (local validation, `W_DECAY_EDEP.md`). 11.2 photon evaporation: energy fixed, multiplicity (2.75 vs 5.90) and spectrum not. |
 | BPE photons: carbon break-up channels emitted as gammas (NeutronHP), radioactive-decay photons | `/process/had/particle_hp/use_NRESP71_model true` (after `/run/initialize`); prompt-only scoring (a scorer time cut, or `/process/inactivate RadioactiveDecay`) | BPE grid (`v114m`, all 8 energies): 0.97–1.01 except 100 MeV (1.08); BIB energy-weighted 1.015. Neutrons and energy deposited unchanged. W (`v114m`, OSPool cluster 42728012, 45/45): neutrons and track length unchanged, but decay off lowers energy deposited to 0.94–0.98 and photons at ≥200 MeV to 0.93–0.96. In W, decay off is not clean prompt-only scoring: it also removes ¹⁸³ᵐW/¹⁸⁵ᵐW isomer and sub-µs level de-excitation that FLUKA emits promptly; no single time cut works for both W (isomers 5 s–100 s are prompt) and BPE (¹⁰C/¹¹C β⁺ 19 s–20 min are delayed). The unified configuration keeps decay on and scores prompt by decay type (`*Prompt_*.csv`; `W_DECAY_EDEP.md`); validated locally on BPE 10/200 MeV and W 0.1/200 MeV. |
-| W photonuclear: bug above 100 MeV, cross section 2× | 11.4 (or `UseGeneralProcess false` + CHIPS cross section) | Rate within about 5–12% |
-| BPE photonuclear: boron 9×, carbon 1.65× | Custom cross-section data only | Open |
-| EM showers in W (production cuts, thresholds) | Not yet compared directly | Gap |
+| W photonuclear: bug above 100 MeV, cross section 2× | 11.4 (or `UseGeneralProcess false` + CHIPS cross section) | **Measured on 11.4.2, unified configuration (`EM_SHOWER.md`, campaign `photonuc_v114u`).** Interactions 0.98–1.00 in 2–5 GeV e⁻ and 1 GeV γ showers, 0.89 / 1.05 at 15 / 50 MeV: the bug and the cross section are fixed. **But vertex neutrons are 0.80–0.84 (track length 0.86–0.88).** The cause is 11.4.2's de-excitation of photo-excited W, not the cross section: at 12 MeV ~13% of interactions decay purely by gammas (11.2: ~1%), giving 0.87 vs 0.99 n per interaction, and fewer neutrons at every photon energy (n/int 0.80–0.90 of FLUKA). Also (γ,2n) at 15 MeV: 0.8% vs FLUKA 9.4%. No UI switch; which 11.3/11.4 de-excitation change is responsible is open. |
+| W photonuclear final state (11.4.2 de-excitation) | Diagnostic build setting `G4DeexPrecoParameters` (proposed, not run) | New gap: 0.80–0.84 of FLUKA's photonuclear neutrons |
+| BPE photonuclear: boron 9×, carbon 1.65× | Custom cross-section data only | **Measured on 11.4.2.** The cross sections are unchanged from 11.2 (15 MeV interactions 0.11, 50 MeV 1.63). New in 11.4.2: photo-excited ¹²C goes to 3α in 95% of interactions at 50 MeV (Fermi break-up excitation limit removed, de-excitation V11-03-19), so n/int below 150 MeV is 0.05 vs FLUKA 0.4–0.6. Neutrons: 0.05 (γ 15), 0.14 (γ 50), 0.80–0.91 (e⁻ 2–5 GeV), 1.11–1.21 (γ ≥200 MeV, Bertini). Open; minor for the nozzle. |
+| Electronuclear | — | Measured: W 0.24–0.27% of interactions vs FLUKA 0.74–0.77% (11.4.2 cross section 0 below 25 MeV, 0.1× at 25–150 MeV); negligible for the neutron source. BPE matches (carried by the >1 GeV primary). |
+| EM showers in W (production cuts, thresholds) | None needed | **Measured (`EM_SHOWER.md`).** Energy deposited W 0.998–1.000, BPE e⁻ 1.000, BPE γ 0.984–0.996 (total photon attenuation in BPE ±1.5%). W shower shape differs by 1–7% across depth bands (Geant4 EM, same in 11.2; not attenuation at the minimum; open). BPE photons exiting 0.99–1.01, e± current 0.986–1.025; nothing EM exits 50 cm of W. Thresholds differ (e± 100 keV vs 352 keV production / 1 keV transport) but only below the 100 keV scoring threshold and the depth bins; no matched-threshold run needed. |
 
 **The handoff setup.** In MAIA, FLUKA simulates the machine lattice and the nozzles, and hands particles to Geant4 at the detector envelope. Moving the lattice, fields and muon-decay source into Geant4 is a large project. The first target is instead a hybrid:
 - FLUKA writes particles at a surface upstream of the nozzle.
@@ -61,7 +63,7 @@ The nozzle needs careful FLUKA combinatorial geometry.
 
 **Order of work.**
 1. Re-run the slab grid with the matched settings. First `v114m` (NRESP71, decay off; BPE local, W OSPool), superseded by the **unified configuration** `v114u` (config `allhad_c0h0_v114u`, g4opts `g4v114,v114u,nresp71,capxs`; OSPool cluster 42755568, 2026-10-28, 85/85). `analyze_v114.py` → `matched_{W,BPE}.png` (default / v114m / unified); `fold_bib.py --g4v114`. Prompt-only values come from the `*Prompt_*.csv` scorers (`analyze_wave2.collect` keys them as the config; totals as `<config>_total`).
-2. Photon and electron beams on the W slab, and a direct EM comparison.
+2. Photon and electron beams on the W and BPE slabs, and a direct EM comparison. **Done 2026-10-28** (`EM_SHOWER.md`; campaign `photonuc_v114u`, OSPool cluster 42804281, 120 jobs; FLUKA from `photonuc`, e± current from local reruns, `run_fluka_current.py`; `analyze_emshower.py`). EM matches; the photonuclear neutron source does not (W 0.80–0.84, from the 11.4.2 de-excitation).
 3. The nozzle hybrid against FLUKA.
 4. Celeritas timing on the nozzle.
 
