@@ -9,7 +9,7 @@ This answers the open item "W energy deposited, prompt-only, 0.94–0.98" from `
    - That class returns the *element* cross section for every isotope.
    - So Geant4 picks the capturing isotope by abundance, not by cross section × abundance.
    - Natural W then captures too little on ¹⁸³W (S_n 7.41 MeV) and too much on ¹⁸⁶W (S_n 5.47 MeV), and loses 0.18 MeV per capture.
-   - Adding the per-isotope `G4NeutronHPCaptureXS` dataset fixes it.
+   - Fix: `CaptureIsoSelectXS` keeps the stock capture rate and chooses the isotope by abundance × per-isotope cross section (see the update at the end; the first version, which added `G4NeutronHPCaptureXS` outright, broke thermal hydrogen capture).
 2. **Decay-off removes prompt energy (−0.009).**
    - Geant4's capture cascade leaves the ¹⁸³ᵐW (5.3 s) and ¹⁸⁵ᵐW (100 s) isomers and some sub-µs excited W states to RadioactiveDecay.
    - `/process/inactivate RadioactiveDecay` therefore also drops their de-excitation.
@@ -61,7 +61,7 @@ The cause, in the 11.4.2 source:
 - The older `G4ParticleHPCapture` model re-selected the isotope internally from per-isotope data, which hid the problem. `nRadCaptureHP` does not.
 - The element capture *rate* is correct: captures per primary are 0.339 in Geant4 and in FLUKA.
 
-**The fix (`G4FLUKA_CAPXS=hp`).** `g4fluka.cc` registers a `CaptureIsoXS` physics constructor last. It adds `G4NeutronHPCaptureXS` (`G4CrossSectionHP`: same G4NDL files, real per-isotope values) on top of the capture data store. The standalone test then gives cross-section-weighted shares, for example 0.299 / 0.289 / 0.234 / 0.176 at 30 keV. The element cross section is unchanged at keV energies; it is +3% at thermal, from Doppler broadening.
+**The first fix (`G4FLUKA_CAPXS=hp`, superseded; see the update at the end).** `g4fluka.cc` registered a `CaptureIsoXS` physics constructor last. It added `G4NeutronHPCaptureXS` (`G4CrossSectionHP`: same G4NDL files, real per-isotope values) on top of the capture data store. The standalone test then gives cross-section-weighted shares, for example 0.299 / 0.289 / 0.234 / 0.176 at 30 keV. The element cross section is unchanged at keV energies; it is +3% at thermal, from Doppler broadening. For hydrogen it is −60% at thermal, which the validation found (update at the end). The W numbers in Checks 1–3 come from this version and are unaffected, since W captures happen at keV energies.
 
 ### In the slab (W 0.1 MeV, `v114` seeds s01)
 
@@ -146,14 +146,67 @@ The arm `run_wdecay.sh fluka evrd` uses one cycle and the same seed as the `ref`
 - **The current row is a cancellation.** "W energy deposited 0.99–1.01; 11.4 capture model fixed 11.2's shortfall" combines a ~4% capture-isotope shortfall, partly cancelled by ~4% of decay energy FLUKA doesn't score, with decay-off also removing ~1% of real prompt energy.
   - The 11.4 capture model is right per isotope: each sits on its S_n, less any isomer energy.
   - The isotope *selection* that feeds it is wrong.
-- **The defect is in stock Geant4 11.4.2 FTFP_BERT_HP**, which the interface inherits below 20 MeV. Because it is outside the FLUKA swap, it belongs in the paper's "Geant4 defaults" list next to NRESP71 and RadioactiveDecay. The switch is the added `G4NeutronHPCaptureXS` dataset.
+- **The defect is in stock Geant4 11.4.2 FTFP_BERT_HP**, which the interface inherits below 20 MeV. Because it is outside the FLUKA swap, it belongs in the paper's "Geant4 defaults" list next to NRESP71 and RadioactiveDecay. The switch is `G4FLUKA_CAPXS=hp` (`CaptureIsoSelectXS`).
   - It affects any multi-isotope element whose isotopes' capture cross sections differ.
   - BPE (H, B, C) is barely affected: ¹⁰B is (n,α), and H and C are near-monoisotopic. This is not tested.
 - **`v114m`'s decay-off is not a clean prompt-only definition in W.** It is probably fine in BPE, where there are no relevant isomers, but that is not tested either.
 - **The 2026-10-15 lead is superseded.** It suspected FLUKA's W treatment. FLUKA is pointwise and selects isotopes by cross section; the FLUKA reference needs no rerun.
 
-**Rerun (needs a decision, not submitted).** A W grid with `G4FLUKA_CAPXS=hp` and decay **on** would give both prompt-only numbers (time cut) and decay-on totals from the same jobs, because `EdepTime_*.csv` is now always written. It needs OSPool (W ≥ 50 MeV, slowest jobs ≈ 4 h). The decay-on comparison also needs FLUKA RADDECAY reference runs at the same energies. The time cut is exact at low energy and ambiguous by up to ~0.7% at 200 MeV (1 s vs 1 h). The FLUKA decay-on comparison avoids that choice.
+**Rerun (superseded by the unified configuration below).** A W grid with `G4FLUKA_CAPXS=hp` and decay **on** would give both prompt-only numbers (time cut) and decay-on totals from the same jobs, because `EdepTime_*.csv` is now always written. It needs OSPool (W ≥ 50 MeV, slowest jobs ≈ 4 h). The decay-on comparison also needs FLUKA RADDECAY reference runs at the same energies. The time cut is exact at low energy and ambiguous by up to ~0.7% at 200 MeV (1 s vs 1 h). The FLUKA decay-on comparison avoids that choice.
 
 **Other notes.**
 - One `capxs` 200 MeV job (s04) aborted once at start-up with a glibc heap assertion. It reran cleanly with the same seeds; the crashed copy is kept in `results/wdecay/g4/crash_W_200MeV_capxs_s04_try1/`.
 - Interpretation: the brief's working hypothesis (prompt shortfall from the isotope mix plus unscored decay energy) holds in size. Its assumed mechanism (FLUKA's W treatment) and its assumption that decay-off is clean do not.
+
+## Update 2026-10-27: the unified configuration and its validation
+
+**Decision (with the user).** One Geant4 configuration for every material and energy, no per-material switches:
+- interface for all hadrons;
+- NRESP71;
+- the capture-isotope fix;
+- RadioactiveDecay **on**.
+
+"Prompt" is decided at scoring time by **decay type**, not by time or a physics switch:
+- **Delayed:** a track that descends from a RadioactiveDecay of a *ground-state* nucleus (β, EC, α), including the daughter's excited levels.
+- **Prompt:** everything else, including isomeric transitions (¹⁸³ᵐW, ¹⁸⁵ᵐW and the sub-µs levels).
+
+**Why not a time cut.** ¹¹C (20.4 min) and ¹⁰C (19 s) in BPE overlap with ¹⁸³ᵐW (5.3 s) and ¹⁸⁵ᵐW (100 s) in W. No single time cut removes the β⁺ line in BPE while keeping the W isomer energy.
+
+**Implementation** (commits `c824ae0`, `3837a0f`):
+- `TrackingAction` sets the tag.
+- Every FLUKA-matched scorer has a prompt-only copy: `Bdx<X>Prompt_*.csv`, `EdepPrompt_Zproj_*.csv`, `NeutFluxPrompt_Zproj_*.csv`. The usual files stay the totals.
+- Config `allhad_c0h0_v114u` (g4opts `g4v114,v114u,nresp71,capxs`), binary `build_g4v114u.sh`.
+- `run_g4_job.sh` fails a job unless the log shows the capture fix leading the nCapture cross-section list, NRESP71 on, and RadioactiveDecay registered.
+- Campaigns: `v114u_val` (local) and `v114u` (grid; `g4.sub` G4V114U branch not staged).
+
+**The validation caught a second Geant4 defect.**
+- The first capture fix added `G4NeutronHPCaptureXS` on top of the stock data set. That made it supply the element capture *rate* as well as the isotope weights.
+- Its thermal Doppler treatment underestimates capture on light nuclei. In G4_POLYETHYLENE, H capture is 0.134 b vs 0.332 b (stock, = evaluated) at 0.0253 eV, and 0.14 vs 1.67 b at 0.001 eV. Above ~1 eV the two agree.
+- In BPE that cut hydrogen captures by 17%, and so the 2.22 MeV line: prompt photons at 200 MeV came out 0.933 vs `v114m`'s 0.985. Only the 2–5 MeV bands were low; the 0.511 MeV band was fine.
+
+**The corrected fix: `CaptureIsoSelectXS`** (`include/CaptureIsoSelectXS.hh`).
+- The element capture rate is the stock `G4NeutronHPCaptureData` value.
+- The isotope is chosen by abundance × `G4NeutronHPCaptureXS` per-isotope cross section, evaluated at 0 K (Doppler off for the weights). With Doppler on, that bias overweights ²H about 400×.
+- Standalone check (`isosel`, G4_W and G4_POLYETHYLENE, 0.001 eV–10 keV):
+  - element rates equal stock;
+  - W shares follow cross section (thermal: ¹⁸⁶W 0.59, ¹⁸²W 0.29, ¹⁸³W 0.08, ¹⁸⁴W 0.03, as the JEFF values give);
+  - ²H takes essentially no captures.
+
+**Validation, `v114u_val`, rerun with the corrected fix** (local, through `run_g4_job.sh`; 5 seeds each, 100k events, W 200 MeV 20k; `analyze_v114u_val.py` → `results/v114u_val/analysis.txt`). The first attempt is kept in `results/v114u_val_try1/`.
+
+| Point | Criterion (fixed before the runs) | Result |
+|---|---|---|
+| BPE 10 MeV | Prompt photons = `v114m` (0.990 ± 0.006) | 0.985 ± 0.004 |
+| BPE 200 MeV | Prompt photons = `v114m` (0.985 ± 0.012) | 0.997 ± 0.039 |
+| W 0.1 MeV | Prompt energy deposited ≈ 0.998 | **1.000 ± 0.001** |
+| W 0.1 MeV | Total / FLUKA RADDECAY ≈ 1.003 | 1.006 |
+| W 200 MeV | Prompt energy deposited 0.98–0.99 | 0.986 ± 0.001 |
+| W 200 MeV | Total / FLUKA RADDECAY ≈ 0.989 | 0.989 |
+| all | Prompt neutrons and track length = totals | delayed share 0.0000 |
+
+- **Delayed shares of the totals.** BPE 200 MeV photons 0.22 (the ¹¹C/¹⁰C β⁺ line). W energy deposited 0.031 at 0.1 MeV and 0.026 at 200 MeV. BPE 10 MeV and neutrons everywhere ≈ 0.
+- **Residuals the unified configuration does not touch** (all were already in `v114m`):
+  - W photons at 200 MeV, prompt 0.92 ± 0.03 (20k events);
+  - W energy deposited at 200 MeV, about 1% low;
+  - W exiting neutrons 1.02;
+  - e± from the fluence weighting.
