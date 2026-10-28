@@ -14,7 +14,7 @@ Start a new chat from this file. It sets the framing, the fixed configuration, t
 - **One configuration.** The user wants a unified framework, not a different setting per case. Use the configuration below for everything. Add a variant only when a specific question needs it, and ask the user first.
 
 **Why this study.**
-- **What's covered so far.** The neutron-beam slab study is done. The unified-configuration grid (campaign `v114u`, OSPool cluster 42755568) is running; this study must not touch those jobs.
+- **What's covered so far.** The neutron-beam slab study is done, including the unified-configuration grid (campaign `v114u`, OSPool cluster 42755568, analysed 2026-10-28; `W_DECAY_EDEP.md`, `PAPER_FRAMING.md`). Its results are settled as attributions; don't reopen them.
 - **What's missing.** Neutron beams don't test EM showers or photonuclear physics. In the nozzle, TeV electrons from muon decays shower in W, and most BIB neutrons come from photonuclear reactions in those showers.
 - **The goal.** This contained study covers that physics on the same slabs, before the MDI work. With it, all the major processes involved will have been compared.
 - **The user's direction.** EM shower validation belongs either here (slab level) or in the MDI part of the paper (geometry-dependent). Do the slab-level part here.
@@ -26,7 +26,7 @@ Start a new chat from this file. It sets the framing, the fixed configuration, t
 | Geant4 | 11.4.2 (LCG_110a), FLUKA.CERN interface for all hadrons (`interface_allhad`, coalescence and heavy-fragment evaporation off) |
 | Config name | `allhad_c0h0_v114u` (`make_jobs.py`; g4opts `g4v114,v114u,nresp71,capxs`) |
 | What it sets | NRESP71 on; capture isotope chosen by cross section (`CaptureIsoSelectXS`, `G4FLUKA_CAPXS=hp`); RadioactiveDecay **on** |
-| Binary | `build_g4v114u/g4fluka`, md5 `d7132382e370…`, staged on OSDF as `g4fluka114u_d7132382e370` (`g4.sub` G4V114U branch). Use it as is; don't rebuild or restage. |
+| Binary | `build_g4v114u/g4fluka`, md5 `d7132382e370…`, staged on OSDF as `g4fluka114u_d7132382e370` (`g4.sub` G4V114U branch). Use it as is; don't rebuild or restage. It was built from the source at `d16d91b`. The only later source change (`97ad82f`) adds the diagnostic `LowENeutronBudget_*.csv` tally, so the physics is identical, but job provenance will show the newer commit with this binary's md5. |
 | Prompt vs total | Every FLUKA-matched scorer has a prompt-only copy (`Bdx<X>Prompt_*.csv`, `EdepPrompt_Zproj_*.csv`, `NeutFluxPrompt_Zproj_*.csv`). The usual files are totals. The FLUKA reference has no RADDECAY, so **compare prompt files to it**. "Delayed" = descended from a radioactive decay of a ground-state nucleus (`TrackingAction.hh`); isomeric transitions count as prompt. |
 | FLUKA | 4-5.2, plain `DEFAULTS PRECISIO` template (`fluka_reference/input/slab_neutron.inp.template`). For this study the photonuclear campaign's MAIA-form cards are already in its FLUKA runs: `PHOTONUC` (all materials), `ELECTNUC`, `MUMUPAIR`. |
 
@@ -43,6 +43,13 @@ From the photonuclear study (11.2.0 builds; memory: photonuclear study findings;
 5. **Electronuclear** (2026-10-27, W 5 GeV e⁻, 11.2): 0.64% of hadronic interactions and 0.72% of neutrons in Geant4; 0.77% and 0.67% in FLUKA. It is negligible beside photonuclear, as the equivalent-photon picture predicts.
 6. **The e± fluence tally is not usable for a comparison.** Geant4's 1/cosθ weight (floor `kMinCos` = 1e-3 in `SteppingAction.cc`) inflates grazing crossings. For BPE neutron beams the e± *current* agrees to 1.00–1.04 (`results/elec_current/`, `compare.py`, FLUKA rerun with current USRBDX). Compare e± **current**, or fluence restricted to cosθ > 0.1 in both codes. Photons are unaffected.
 7. **Celeritas** is paused and not part of this study (`CELERITAS.md`). Its missing photonuclear and electronuclear handling is why this Geant4-only baseline matters later.
+8. **Neutron-transport defects attributed in the neutron-beam study** (`W_DECAY_EDEP.md`). They also act on photonuclear neutrons once they slow down:
+   - the capture-isotope selection (fixed by the configuration);
+   - Geant4's NeutronHP inelastic final state on W, which drops the residual-level energy (46–123 keV W levels) in ~13% of interactions. At 1 MeV that is −2.7% of energy deposited, and no switch exists;
+   - n–p elastic angular distributions (CHIPS, not swapped).
+
+   If W energy deposited in the showers comes out ~1% low, check this before looking for EM causes. The `LowENeutronBudget_*.csv` tally exists in the source but not in the staged binary.
+9. **Statistics.** Photon exit tallies vary 2–3% seed to seed (heavy-tailed 1/cosθ weights). A 5-seed standard error underestimated this at BPE 1 GeV, where a ~3σ shift vanished with 10 more seeds. Use ≥10 seeds, or check by rerunning, before attributing a photon difference under ~5%.
 
 ## Goals
 
@@ -82,7 +89,7 @@ From the photonuclear study (11.2.0 builds; memory: photonuclear study findings;
 - `make_jobs.py` refuses to run with uncommitted tracked non-CSV changes. The user has an uncommitted `phase0/plot_wave2.py`. **Never commit it.** Set it aside with `git stash push phase0/plot_wave2.py`, run `make_jobs.py`, `git stash pop`, and check the md5 is unchanged.
 - `run_v114m_local.py` (local runs through the job wrapper) only handles neutron beams. Extend it if local photon/electron runs are wanted; small W γ points are cheap locally.
 - `run_g4_job.sh` already checks, from the log: the beam particle, the gamma-nuclear cross-section dataset (expects `GammaNuclearXS` unless `pnxs`), NRESP71, capxs, and RadioactiveDecay registered.
-- Analysis: `analyze_photonuc.py --campaign=<name>` groups one campaign's jobs with FLUKA as the reference. Its `groups_for()` reads a single campaign, so extend it to take the FLUKA jobs from `photonuc` (e.g. a `--ref=photonuc` option). Slab observables: `analyze_wave2.py`'s `g4_sample()` / `fluka_samples()` loaders, plus `*Prompt_*.csv` on the Geant4 side (see `analyze_v114u_val.py`).
+- Analysis: `analyze_photonuc.py --campaign=<name>` groups one campaign's jobs with FLUKA as the reference. Its `groups_for()` reads a single campaign, so extend it to take the FLUKA jobs from `photonuc` (e.g. a `--ref=photonuc` option). Slab observables: `analyze_wave2.py`'s `collect()`. For jobs with prompt-only scorers it keys the prompt sample as the config (`allhad_c0h0_v114u`) and the decay-included one as `allhad_c0h0_v114u_total`, so compare the plain key with FLUKA. `collect()` handles neutron-beam tags only, so particle-beam tags need the same extension as `analyze_photonuc.py`'s `TAG_RE`.
 
 **Cost:** for photon beams on W, e±/γ take 95–98% of Geant4 CPU time, so the e⁻ points dominate. The 11.2 campaign's job sizes ran fine on OSPool.
 
@@ -101,5 +108,5 @@ From the photonuclear study (11.2.0 builds; memory: photonuclear study findings;
   - Interface mode needs `FLUKA_PATH`, `FLUKADATA`, `PATH` (fluka4-5.2) and `G4FLUKA_PHYSLIST=interface_allhad G4FLUKA_COALESCE=0 G4FLUKA_HEAVYFRAG=0`, or it silently runs stock FTFP_BERT_HP. `run_g4_job.sh` sets them and checks.
   - FLUKA runs in a clean shell: the interface environment breaks `rfluka`.
 - **The OSPool project area** (`/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy/`) is kept clean on purpose. It holds only the FLUKA runtimes, `flukapn_3258e691ad9a` and `g4fluka114u_d7132382e370`. Don't stage new binaries without the user's agreement. Remove anything you stage once it's no longer needed (frozen copies go in `phase0/binaries/`). `flukapn` can be removed when this study is done, if no further FLUKA photonuclear runs are planned.
-- **Don't touch:** shared build directories (`build_fluka`, `FlukaInterface*`, `fluka4-5.2`), the staged binaries, or the running `v114u` grid.
+- **Don't touch:** shared build directories (`build_fluka`, `FlukaInterface*`, `fluka4-5.2`), the staged binaries, or the `v114u` results.
 - **Unrelated uncommitted files** (`plot_wave2.py`, CSVs under `interfacediag/` and `procdiag/`) belong to the user. Leave them alone.
