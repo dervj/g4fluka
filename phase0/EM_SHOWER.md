@@ -2,22 +2,39 @@
 
 This carries out `EM_SHOWER_HANDOFF.md`. The beams are photons at 15/50/200/1000 MeV and electrons at 2/5 GeV, on the W 50 cm and BPE 10.5 cm slabs. Geant4 is the unified configuration `allhad_c0h0_v114u`, compared against standalone FLUKA 4-5.2 with the MAIA photonuclear cards. The 11.2.0 interface numbers from the photonuclear campaign appear as context only. Date: 2026-10-28.
 
+**How to read the attributions.** Every attribution is tagged with its basis:
+
+| Tag | Meaning | How the paper should state it |
+|---|---|---|
+| **[M] measured** | A run or tally in this study shows the mechanism and accounts for the size of the difference. | As the attribution. |
+| **[I] inferred** | Code history, logs, analogy with an earlier study, or a sign/size estimate. No measurement in this study isolates it. | As "consistent with" / "likely", or not at all. |
+| **[O] open** | No mechanism accounts for it. | As open. |
+
+The paper attributes differences and does not say which code is right. Whether either code agrees with measured photonuclear or EM data was not examined here.
+
 ## Result in brief
 
-- **W photonuclear interactions now match FLUKA.** The ratio is 0.98–1.00 in showers, 0.89 at 15 MeV and 1.05 at 50 MeV. 11.2.0 gave 1.95–2.55. Since 11.3, Geant4 routes the W photonuclear cross section to CHIPS, so the factor-2 difference is gone, as expected.
-- **W photonuclear neutrons are 0.80–0.84 of FLUKA, with neutron track length 0.85–0.88.** This is new in 11.4.2 and comes from the de-excitation, not the cross section: the 11.4.2 de-excitation of photo-excited W emits fewer neutrons and more gammas. At 12 MeV, ~13% of interactions go entirely to gammas, against ~1% in 11.2.
-- **BPE photonuclear neutrons are 0.05–0.16 of FLUKA at 15/50 MeV, 0.80–0.91 for e⁻ beams and 1.11–1.21 for γ ≥200 MeV.** Two separate causes:
-  - the known boron/carbon cross sections;
-  - a new 11.4.2 channel: photo-excited ¹²C breaks up into 3α in 95% of interactions at 50 MeV. The cause is Fermi break-up's excitation limit, removed in V11-03-19.
-- **Electronuclear in W is 0.14–0.26% of interactions in Geant4 vs 0.74–0.77% in FLUKA.** The 11.4.2 cross section is zero for e± below 25 MeV and ~0.1× at 25–150 MeV. It is negligible for the neutron source. BPE agrees, because its rate comes from the >1 GeV primary.
-- **Energy deposited:**
-  - W: 0.998–1.000 at every point.
-  - BPE: 1.000 for e⁻ beams; 0.984–0.996 for γ beams, which follows a ±1.5% difference in total photon attenuation in BPE.
-  - The W shower shape differs by 1–7% depending on depth band. That pattern is the same on 11.2, so it is Geant4 EM physics; its mechanism is open.
+- **W photonuclear interactions match FLUKA** [M]. The ratio is 0.98–1.00 in showers, 0.89 at 15 MeV and 1.05 at 50 MeV; 11.2.0 gave 1.95–2.55. The effective cross section per photon-energy band shows it: the giant-resonance band is 0.88–0.95, from the CHIPS cross section that 11.3+ uses for Z = 74.
+- **W photonuclear neutrons are 0.80–0.84 of FLUKA** (neutron track length 0.85–0.88).
+  - [M] 85–100% of the deficit is fewer neutrons per interaction in the giant-resonance band (photons <25 MeV), and the missing neutrons are below 1 MeV.
+  - [M] At 12 MeV, 12.8% of 11.4.2's interactions emit no neutron (11.2: 0.9%), and at 15 MeV FLUKA has 9.4% (γ,2n) against Geant4's 0.8%.
+  - [M] 11.4.2 vs 11.2 final states show the change is in the de-excitation, at the same model and cross section.
+  - [I] Which 11.3/11.4 de-excitation change causes it is not identified.
+- **BPE photonuclear neutrons** are 0.05 (γ 15 MeV), 0.14 (γ 50 MeV), 0.80–0.91 (e⁻) and 1.11–1.21 (γ ≥200 MeV). Measured mechanisms [M]:
+  - the boron/carbon cross sections (known);
+  - photo-excited ¹²C ends in 3α in 95% of 50 MeV interactions (11.2: 10%);
+  - the Δ-region cross section, 1.23 at 200 MeV;
+  - Bertini's neutrons per interaction at 1 GeV.
+  - [I] That the 3α comes from the removed Fermi break-up excitation limit (V11-03-19) is code history plus log.
+- **Electronuclear in W** is 0.14–0.26% of interactions vs 0.74–0.77% in FLUKA [M]. The cross section per e± track length is zero below 25 MeV and 0.1× at 25–150 MeV. It is negligible for the neutron source.
+- **Energy deposited.**
+  - W: 0.998–1.000 [M, matched]. BPE e⁻: 1.000 [M, matched].
+  - BPE γ: 0.984–0.996. Measured attenuation accounts for about 60% at 15, 200 and 1000 MeV [M, partial]; the rest, and all of 50 MeV, is open.
+  - W shower shape: differs by 1–7% depending on depth band. Geant4's total photon attenuation in W is measured 0.7–2.2% lower at 15–200 MeV, which points the right way, but the size is not shown [I]. The pattern is the same on 11.2 [M].
 - **Exiting particles (BPE; nothing EM leaves 50 cm of W):**
-  - photons 0.99–1.01 (fluence and current);
-  - e± current 0.986–1.025.
-- **Transport thresholds differ, but only below the 100 keV scoring threshold and below the depth bins.** No matched-threshold run is needed.
+  - photons 0.99–1.01 [matched within 1%];
+  - e± current 0.986–1.025 (γ ≥200 MeV consistent with attenuation [I]; +2.5% open).
+- **Transport thresholds** differ, but only below the 100 keV scoring threshold and below the depth bins [M via the BPE e⁻-beam energy deposit]. No matched-threshold run is needed.
 
 ## Setup
 
@@ -26,8 +43,8 @@ This carries out `EM_SHOWER_HANDOFF.md`. The beams are photons at 15/50/200/1000
 | Geant4 | Campaign `photonuc_v114u` (`make_jobs.py`): photonuc's `PN_GRID` with the single config `allhad_c0h0_v114u`, binary `g4fluka114u_d7132382e370`. OSPool cluster 42804281, 120/120 jobs, 2026-10-28. photonuc's events per job, but 10 seeds per point (photonuc had 1–10), for seed-spread errors. |
 | FLUKA | photonuc's `flukapn` jobs (`results/photonuc/fluka_flukapn_*`, 5 cycles each), reused unchanged. |
 | FLUKA e± / photon current | `run_fluka_current.py`: 10 local runs per BPE point (4×10⁶ primaries for γ, 2×10⁶ for e⁻). Plain `fluka` runs photonuc's deck with USERDUMP removed (the tally lives in `flukapn`'s user routines; physics identical) and current USRBDX added (WHAT(1) = −1, units 36/37). The deck keeps its fluence USRBDX: rerun / photonuc fluence is 0.998–1.001 for e± and photons at every point. |
-| Analysis | `analyze_emshower.py` writes `results/photonuc_v114u/analysis/{pn_source,slab}.csv`; `--ctx` adds 11.2. Errors are the standard error over G4 seeds and FLUKA cycles (or reruns). G4 slab observables use the prompt scorers (`*Prompt_*.csv`). Tooling changes: `analyze_photonuc.py --ref=<campaign>` (FLUKA from another campaign); `analyze_wave2.collect()` reads particle-beam tags; `run_v114m_local.py` runs particle beams. |
-| Diagnostics | `pn_finalstate.py`: photonuclear final states from `/tracking/verbose 1` with the EM photon processes off. Logs and macros are in `results/photonuc_v114u/finalstate/`. `photon_attenuation.py`: narrow-beam transmission through a thin slab in both codes, giving μ_G4/μ_FLUKA; results in `results/photonuc_v114u/attenuation/`. |
+| Analysis | `analyze_emshower.py` writes `results/photonuc_v114u/analysis/{emshower.txt, pn_source.csv, slab.csv}`; `--ctx` adds 11.2. Tables [1]–[8]: source, n/int, cross sections, leakage, slab observables, primary attenuation, neutron budget, neutron spectrum. Errors are the standard error over G4 seeds and FLUKA cycles (or reruns). G4 slab observables use the prompt scorers (`*Prompt_*.csv`). Tooling: `analyze_photonuc.py --ref=<campaign>`; `analyze_wave2.collect()` reads particle-beam tags; `run_v114m_local.py` runs particle beams. |
+| Diagnostics (local, same configuration) | `pn_finalstate.py`: photonuclear final states from `/tracking/verbose 1` with the EM photon processes off, on 11.4.2 and 11.2.0. BPE 50 MeV; W 12, 50 and 500 MeV. Logs, macros and `summary.txt` are in `results/photonuc_v114u/finalstate/`. `photon_attenuation.py`: narrow-beam transmission through a slab in both codes, giving μ_G4/μ_FLUKA. W 1 cm at 1–200 MeV; BPE 50 cm at 15–450 MeV. Results in `results/photonuc_v114u/attenuation/*.txt`. |
 
 All ratios are G4 / FLUKA. Errors are 1σ.
 
@@ -54,11 +71,11 @@ All ratios are G4 / FLUKA. Errors are 1σ.
 
 Against the brief's expectation:
 - **W ≈ 1:** holds for the interaction rate, which matches the 11.2 `pnxs` variant (0.90 / 1.04 / 1.00 at 15 / 50 / 200 MeV). The neutrons do not follow.
-- **BPE unchanged from 11.2:** holds for the 15/50 MeV interaction rates, but not for the neutrons at 50 MeV or in the e⁻ showers (11.4.2 carbon break-up, §1.3). At ≥200 MeV, 11.4.2 has the photonuclear interactions that 11.2.0's general-process bug dropped.
+- **BPE unchanged from 11.2:** holds for the 15/50 MeV interaction rates, but not for the neutrons at 50 MeV or in the e⁻ showers (§1.3). At ≥200 MeV, 11.4.2 has the photonuclear interactions that 11.2.0's general-process bug dropped.
 
-### 1.1 Cross section per photon-energy band
+### 1.1 Cross section per photon-energy band [M]
 
-Effective cross section = photonuclear interactions / (atom density × photon track length), from the vertex tally. In W it is per atom; in BPE it is per cm (macroscopic). Photon track length agrees to 1–10% in every band (the largest differences are below 10 MeV).
+Effective cross section = photonuclear interactions / (atom density × photon track length), from the vertex tally. In W it is per atom; in BPE it is per cm (macroscopic). Photon track length agrees to 1–10% per band.
 
 | Photon energy [MeV] | <10 | 10–25 (GDR) | 25–150 | 150–500 | >500 |
 |---|---|---|---|---|---|
@@ -66,15 +83,29 @@ Effective cross section = photonuclear interactions / (atom density × photon tr
 | W, FLUKA (mb) | 0.6–1.5 | 243–407 | 17–22 | 28–43 | 32–34 |
 | BPE, ratio | — | 0.97–1.05 (≥50 MeV beams); 0.107 at the 15 MeV beam | 1.11–1.64 | 1.03–1.23 | 0.97–1.06 |
 
-- **W GDR.** At 0.88–0.95 this is the CHIPS cross section that 11.3+ uses for Z = 74. It is the same as the 11.2 `pnxs` variant; 11.2 default gave 2.0.
-- **W <10 MeV.** This band is sub-threshold absorption that Geant4 samples and FLUKA does not record (photonuclear study). It has n/int 0.17 and carries ~10% of the W γ 50 MeV interactions. It shifts n/int but not the neutrons.
-- **W 150–500 MeV** (Δ region, Bertini in Geant4) is 1.2–1.4 but carries only 0.5–2% of interactions.
-- **BPE 15 MeV.** Boron dominates, and FLUKA has ~9× the B cross section (known, unchanged).
-- **BPE 25–150 MeV.** The carbon 1.65× at the 50 MeV beam is also known and unchanged. The broader e⁻-shower spectra dilute it to 1.1.
+- **W GDR.** 0.88–0.95, the same as the 11.2 `pnxs` variant (CHIPS); 11.2 default gave 2.0.
+- **W <10 MeV.** Sub-threshold absorption that Geant4 samples and FLUKA does not record (photonuclear study). It has n/int 0.17 and carries ~10% of the W γ 50 MeV interactions. It shifts n/int but not the neutron count.
+- **W 150–500 MeV.** Δ region, Bertini in Geant4: 1.2–1.4, but only 0.5–2% of interactions.
+- **BPE.** At 15 MeV boron dominates, and FLUKA has ~9× the B cross section. At 50 MeV the carbon cross section is 1.65×. Both are known and unchanged from 11.2.
 
-### 1.2 Neutrons per interaction in W: the 11.4.2 de-excitation
+### 1.2 W neutrons: budget, spectrum and final states [M]
 
-By photon-energy band, all W points:
+**Budget.** Table [7] splits each point's vertex-neutron deficit by projectile class and photon-energy band, into a rate part and an n/int part:
+
+| W point | G4/FLUKA − 1 | <25 MeV γ: rate / n/int | 25–150 MeV γ: rate / n/int | ≥150 MeV γ: rate / n/int |
+|---|---|---|---|---|
+| γ 15 | −0.204 | −0.112 / −0.093 | — | — |
+| γ 50 | −0.178 | +0.041 / −0.185 | +0.024 / −0.055 | — |
+| γ 200 | −0.159 | −0.000 / −0.170 | +0.001 / −0.019 | +0.037 / −0.002 |
+| γ 1000 | −0.203 | −0.011 / −0.165 | −0.002 / −0.022 | +0.017 / −0.014 |
+| e⁻ 2000 | −0.193 | −0.006 / −0.166 | +0.005 / −0.025 | +0.013 / −0.009 |
+| e⁻ 5000 | −0.194 | −0.006 / −0.169 | +0.005 / −0.022 | +0.013 / −0.010 |
+
+Apart from the 15 MeV beam, which also has the 0.888 rate, the deficit is n/int in the giant-resonance band (−0.165 to −0.185). The 25–150 MeV band adds −0.02 to −0.055.
+
+**Spectrum.** Table [8] gives vertex neutrons by neutron energy. Below 1 MeV they are 0.67–0.72; at 1–3 MeV 0.96–1.01. The missing neutrons are low-energy evaporation neutrons. Leakage at 1 eV–100 keV is 0.56–0.71, and at 0.1–20 MeV 0.83–0.91.
+
+**Neutrons per interaction by band:**
 
 | | <25 MeV | 25–150 MeV | ≥150 MeV |
 |---|---|---|---|
@@ -82,64 +113,61 @@ By photon-energy band, all W points:
 | G4 11.4.2 | 0.87–0.91 | 2.79–3.16 | 6.9–8.4 |
 | G4 11.2 (context) | 1.04–1.08 | 4.1–4.5 | — |
 
-The neutron spectrum and leakage carry the same deficit:
-- Below 1 MeV, G4 has 0.67–0.75× FLUKA's vertex neutrons per interaction.
-- Leakage at 1 eV–100 keV is 0.56–0.71 and at 0.1–20 MeV 0.83–0.91.
+**Final states** (`pn_finalstate.py`; photons on 50 cm W, EM photon processes off; same model names and same CHIPS cross section in both versions; ~420–1190 interactions per entry):
 
-**Direct check** (`pn_finalstate.py`; 2000 photons at 12 MeV on W, EM photon processes off; ~1180 interactions per version):
+| E_γ | Version | n / int | p / int | γ / int | Secondary KE / int |
+|---|---|---|---|---|---|
+| 12 MeV | 11.4.2 | 0.872 | 0 | 4.25 | 5.4 MeV |
+| 12 MeV | 11.2.0 | 0.991 | 0 | 2.95 (+0.67 e⁻, ⟨KE⟩ 60 keV) | 4.4 MeV |
+| 50 MeV | 11.4.2 | 3.35 (⟨KE⟩ 2.9 MeV) | 0.26 (⟨KE⟩ 25 MeV) | 6.0 | 22.8 MeV |
+| 50 MeV | 11.2.0 | 4.72 (⟨KE⟩ 2.0 MeV) | 0 | 5.7 (+0.86 e⁻, ⟨KE⟩ 120 keV) | 14.4 MeV |
+| 500 MeV | 11.4.2 | 9.55 | 1.24 | 3.19 | 353 MeV |
+| 500 MeV | 11.2.0 | 9.11 | 1.19 | 3.13 | 368 MeV |
 
-| | n / int | γ / int | secondary KE / int | residual = target (no neutron) |
-|---|---|---|---|---|
-| 11.4.2 | 0.872 | 4.25 | 5.39 MeV | ¹⁸⁴W, ¹⁸⁶W appear (58 events) |
-| 11.2.0 | 0.991 | 2.95 | 4.44 MeV | none |
+- **At 12 MeV** (all S_n below 12 MeV, every (γ,2n) threshold above it), 12.8% of 11.4.2's interactions emit no neutron, and so de-excite by gammas: 1 − 0.872. In 11.2 it is 0.9%; FLUKA's GDR band has n/int 1.13–1.15. This accounts for the giant-resonance-band deficit:
+  - the 0n fraction (~−0.12);
+  - plus (γ,2n) at 15 MeV, 0.8% in Geant4 vs 9.4% in FLUKA (from the multiplicity tally; 11.2: 0.4%), together give n/int 0.98 vs 1.09 at the 15 MeV beam.
+- **At 50 MeV** 11.4.2 emits fast pre-equilibrium protons (Ta residuals appear) and fewer, harder neutrons than 11.2. FLUKA's n/int in this band (3.5–4.0) lies between the two Geant4 versions. So the 25–150 MeV deficit relative to FLUKA is the net of an 11.2 excess and a larger 11.4.2 reduction.
+- **At 500 MeV** (Bertini) the versions agree, matching the small ≥150 MeV term in the budget.
 
-At 12 MeV (above S_n, below the 2n threshold), about 13% of 11.4.2's interactions de-excite W entirely by gamma emission, carrying the full ~12 MeV in gammas. That costs a neutron and adds ~1 MeV of gamma energy per interaction on average.
-
-Three mechanisms make up the W n/int ratio of 0.80–0.90:
-1. this radiative de-excitation (new in 11.4.2);
-2. the (γ,2n) channel at 15 MeV, which is 0.8% in Geant4 vs 9.4% in FLUKA (11.2: 0.4%; already known);
-3. at 50 MeV, the sub-threshold bookkeeping above. G4's P(0n) is 18.5% at 50 MeV, of which ~10 points are sub-threshold.
-
-**Version change.** The 11.2 → 11.4.2 de-excitation History has many changes:
+**Code-level cause [I, not identified].** The 11.2 → 11.4.2 de-excitation History has many candidate changes:
 - emission-probability integration (V11-03-03/04/16);
 - the evaporation factory (V11-03-22);
 - the pre-compound upper limit (V11-03-24);
-- the defaults the log prints: the pre-compound inverse cross section went from 3 to 1, and the discrete residual excitation flag from 1 to 0.
+- defaults visible in the log: the pre-compound inverse cross section went from 3 to 1, and the discrete residual excitation flag from 1 to 0.
 
-None of these has a UI switch, and this study has not pinned the change to one of them (open item 4).
+None has a UI switch (open item 3).
 
-### 1.3 Neutrons per interaction in BPE: ¹²C → 3α
+### 1.3 BPE neutrons below 150 MeV: ¹²C → 3α [M], cause [I]
 
 At 25–150 MeV photon energy, 11.4.2 gives 0.053–0.058 neutrons and 0.007 protons per interaction. FLUKA gives 0.42–0.64 n and 0.69 p; 11.2 gave 0.66 n and 0.66 p.
 
-**Direct check** (30k photons at 50 MeV on BPE, EM photon processes off):
+**Final states** (30k photons at 50 MeV on BPE, EM photon processes off):
 
 | | Final states | n / int | Secondary KE |
 |---|---|---|---|
 | 11.4.2 (133 interactions) | 127 are exactly 3α | 0.04 | 42.5 MeV = 50 − 7.27 MeV (the 3α Q value) |
 | 11.2.0 (126 interactions) | n, p, d, ⁶Li, α mixtures; 3α in 10% | 0.64 | 23.1 MeV |
 
-**Cause.** The de-excitation History entry V11-03-19 (2025-08-31) reads: `G4FermiBreakUpVI` "removed the limit on excitation energy from the condition of the model applicability". The same entry raises the Fermi break-up range to Z ≤ 9, A ≤ 17.
+Boron (Z = 5) is reduced too: at 50 MeV, n/int on B is 0.68 vs 1.02 in 11.2. The <25 MeV band was already low in 11.2 (0.05–0.07 vs FLUKA 0.34–0.38).
 
-The 11.2 log prints "Limit excitation energy for Fermi BreakUp 20 MeV"; the 11.4.2 log has no such line and shows Fermi break-up `ModelVI`. So in 11.4.2, a ¹²C excited to ~40 MeV goes straight to Fermi break-up instead of pre-compound/evaporation. Fermi break-up of excited ¹²C favours 3α.
+**Likely cause [I].** The de-excitation History entry V11-03-19 (2025-08-31) reads: `G4FermiBreakUpVI` "removed the limit on excitation energy from the condition of the model applicability", with the Fermi break-up range raised to Z ≤ 9, A ≤ 17. The 11.2 log prints "Limit excitation energy for Fermi BreakUp 20 MeV"; the 11.4.2 log has no such line. That would send ¹²C excited to ~40 MeV straight to Fermi break-up instead of pre-compound/evaporation. It also fits the low <25 MeV band in both versions, since Fermi break-up applied there before as well. It has not been tested with a switch (open item 4).
 
-The <25 MeV band was already low in 11.2 (0.05–0.07 vs FLUKA 0.34–0.38) because Fermi break-up applied there in both versions. Boron (Z = 5) is affected too: at 50 MeV, n/int on B is 0.68 vs 1.02 in 11.2.
+### 1.4 BPE neutron budgets [M]
 
-Consequences for the energy deposit:
-- The alphas stop within a mm, while neutrons escape. This is the +10.6% energy deposited in the first BPE cm at γ 50 MeV, where the EM deposit is still small.
-- In BIB terms, BPE (and any light-nucleus material) photonuclear neutrons below the Δ region are nearly absent in 11.4.2.
+| BPE point | G4/FLUKA − 1 | Main terms (from table [7]) |
+|---|---|---|
+| γ 15 | −0.946 | rate −0.893 (B cross section), n/int −0.053 |
+| γ 50 | −0.861 | 25–150 MeV: rate +0.633 (C cross section 1.65×), n/int −1.485 (3α) |
+| γ 200 | +0.206 | ≥150 MeV: rate +0.227 (Δ-region cross section 1.23), n/int −0.007 |
+| γ 1000 | +0.112 | ≥150 MeV: rate −0.029, n/int +0.156 (Bertini n/int 1.18 vs 1.01) |
+| e⁻ 2000 | −0.205 | <25 n/int −0.090 · 25–150 n/int −0.180 · ≥150 rate +0.045 · e⁻-nuclear −0.015 |
+| e⁻ 5000 | −0.088 | <25 n/int −0.071 · 25–150 n/int −0.153 · ≥150 rate +0.065, n/int +0.046 |
 
-**Attribution: from the code history plus the log; not tested with a switch.** There is no UI command for the limit, and testing it needs a diagnostic build (open item 5).
+- **e⁻ beams.** The deficit is n/int below 150 MeV (§1.3). It is partly offset by the ≥150 MeV interaction rate (cross section 1.12–1.15 there). It is **not** Bertini neutron yield, which is +1.5% / +4.6% at these points.
+- **γ 200 MeV track length 1.43** (vs vertex neutrons 1.21) comes from a softer vertex spectrum: 1.85–1.93× FLUKA below 10 MeV, 0.83× at 20–100 MeV. γ 1 GeV is similar (1.37–1.64× below 10 MeV), which gives track length 1.15.
 
-**This study's view, not the paper's.** Measured ¹²C photodisintegration at 20–50 MeV is dominated by (γ,p) and (γ,n). The 3α channel is a small fraction. So 95% 3α looks like a model regression worth reporting upstream.
-
-### 1.4 Above 150 MeV in BPE
-
-At γ 200 MeV the interactions are 1.22 (cross section 1.23 in the 150–500 band) and n/int matches. Leaked neutrons at 1 eV–20 MeV are 1.5–2.3× FLUKA, giving track length 1.43.
-
-At 1 GeV: interactions 0.98, n/int 1.14×, leakage 1.07–1.17, track length 1.15. This is the same pattern as the 11.2 `nogp` variant: Bertini (199 MeV – 6 GeV) gives 1.5–1.8× more <10 MeV vertex neutrons than FLUKA.
-
-## 2. Electronuclear share (goal 2)
+## 2. Electronuclear share (goal 2) [M]
 
 | | G4 share of int (of n) | FLUKA share of int (of n) | e⁻-nuclear rate | e⁺-nuclear rate |
 |---|---|---|---|---|
@@ -152,9 +180,7 @@ At 1 GeV: interactions 0.98, n/int 1.14×, leakage 1.07–1.17, track length 1.1
 
 The rate columns are G4/FLUKA. 11.2 gave 0.56–1.07 in W (photonuclear study: 0.64% of interactions).
 
-**Cause.** It is in the cross section per e± track length (W e⁻ 5 GeV).
-- Above 25 MeV the e± track lengths agree to 2–7%.
-- Below 25 MeV the e⁻ track length (as tallied, ≥1 MeV) is 1.3× in Geant4 (90 vs 69 cm per primary), while e⁺ agrees. Energy deposited matches, so this is probably tally-side; it is not investigated here and doesn't change the conclusion.
+**Cross section per e± track length** (W e⁻ 5 GeV):
 
 | e± energy | FLUKA | G4 11.4.2 | G4 11.2 |
 |---|---|---|---|
@@ -163,13 +189,15 @@ The rate columns are G4/FLUKA. 11.2 gave 0.56–1.07 in W (photonuclear study: 0
 | 150 MeV–1 GeV | 8.0–8.6 mb | 8.0–8.9 mb | 7.7 mb |
 | >1 GeV | 7.7–14 mb | 11.5–14 mb | 8.9–12.6 mb |
 
-- Process, model and data-set names are the same in both versions (`electronNuclear`, `G4ElectroVDNuclearModel`, `ElectroNuclearXS`), so the change is inside the 11.4.2 electronuclear cross section at low energy. Which change it is is open (item 6).
-- BPE agrees because its electronuclear rate is carried by the primary above 1 GeV. BPE shows the same low-energy drop, on a handful of events: 25–150 MeV is 0.17–0.30×.
-- **Impact.** In W it removes ~0.5% of photonuclear-type interactions, so it is negligible for the neutron source, as the brief expected for the share.
+- Above 25 MeV the e± track lengths agree to 2–7%.
+- Below 25 MeV the tallied e⁻ track length (≥1 MeV) is 1.3× in Geant4 (90 vs 69 cm per primary), while e⁺ agrees. This is not investigated (open item 5) and doesn't affect the conclusion, since Geant4 has zero interactions there.
+- Process, model and data-set names are the same in both versions, so the change is inside the 11.4.2 electronuclear cross section at low e± energy. Which code change it is is open (item 6).
+- BPE's rate agrees because it is carried by the primary above 1 GeV. BPE shows the same low-energy drop on a handful of events.
+- **Impact.** In W it removes ~0.5% of photonuclear-type interactions: negligible for the neutron source.
 
 ## 3. Slab EM observables (goal 3)
 
-Prompt G4 scorers throughout. Decay products change the BPE e± and photon totals by <0.05%, and W energy deposited by <0.03% overall (2–3% only in the 14–50 cm band, which is neutron-dominated).
+Prompt G4 scorers throughout. Decay products change the BPE e± and photon totals by <0.05%, and W energy deposited by <0.03% overall (2–3% only in the neutron-dominated 14–50 cm band).
 
 ### 3.1 Energy deposited
 
@@ -188,31 +216,32 @@ Prompt G4 scorers throughout. Decay products change the BPE e± and photon total
 | BPE e⁻ 2000 | 1.000 ± 0.000 | 0.012 | 0.999–1.000 |
 | BPE e⁻ 5000 | 1.000 ± 0.000 | 0.005 | 1.000 |
 
-W depth bands (cm from the upstream face; X0 = 0.35 cm): 0–2, 2–5, 5–10, 10–20, 20–40 and 40–143 X0.
+W depth bands are cm from the upstream face (X0 = 0.35 cm): 0–2, 2–5, 5–10, 10–20, 20–40 and 40–143 X0.
 
-**W.** The totals match to ≤0.2%. The 0.5–3% of E0 that leaves the slab (upstream albedo and neutrons) or goes into nuclear binding is not scored separately.
+**Total photon attenuation, μ_G4/μ_FLUKA** (`photon_attenuation.py`, narrow beam, 2×10⁶ photons per code and energy, survivors in the exit-spectrum bin holding E0):
 
-The shape differs. Up to 200 MeV, Geant4 deposits 1–2% less in the first 5 X0 and 2–7% more at 5–40 X0. At 1–5 GeV the pattern moves to +1–4% at the face and +3–4% at 20–40 X0.
+| | 1 MeV | 2 | 3.5 | 6 | 10 | 15 | 50 | 200 | 450 |
+|---|---|---|---|---|---|---|---|---|---|
+| W 1 cm | 1.015 ± 0.002 | 1.002 ± 0.001 | 1.0007 ± 0.0008 | 1.008 ± 0.002 | 1.015 ± 0.001 | 0.993 ± 0.002 | 0.978 ± 0.002 | 0.990 ± 0.001 | — |
+| BPE 50 cm | — | — | — | — | — | 0.994 ± 0.001 | 1.002 ± 0.001 | 0.989 ± 0.002 | 0.989 ± 0.001 |
 
-The 40–143 X0 band (≤0.1% of the total) is neutron-driven and follows the photonuclear neutron deficit (0.83–0.96).
+- **W cross-check.** The production runs give an independent measurement: in the 50 cm W slab every primary is absorbed, so its track length in the vertex tally is 1/μ (table [6]). It gives 0.995 ± 0.002, 0.976 ± 0.002 and 0.992 ± 0.002 at 15, 50 and 200 MeV, in agreement. The W 1 GeV value is not usable, because the E0 bin there also collects bremsstrahlung photons.
+- **BPE method note.** In the 10.5 cm production slab (μx ≈ 0.15), survivors and track length disagree by ~1.2% in μ (survivors 0.986 / 1.011 / 0.984; track length 0.998 / 1.000 / 0.990 at 15 / 50 / 200 MeV). At that thickness, the photons scattered into the E0 bin matter at the 1% level. The 50 cm values above (μx = 0.66–0.87) supersede both.
 
-Mechanism:
-- **Not 11.4.2-specific.** The 11.2 `pnxs` run (same cross-section class, 11.2 EM and de-excitation) gives the same bands to ≤0.5% at γ 15 and 50 MeV: 0.991 · 0.994 · 1.014 · 1.043 and 0.980 · 0.980 · 1.026 · 1.072.
-- **Not total attenuation at the W minimum.** Narrow-beam μ_G4/μ_FLUKA through 1 cm W (`photon_attenuation.py`, 2×10⁶ photons per code and energy):
+**W.**
+- **Totals match** to ≤0.2% [M]. The 0.5–3% of E0 that leaves the slab (upstream albedo, neutrons) or goes into nuclear binding is not scored separately.
+- **Shape:**
+  - Up to 200 MeV, Geant4 deposits 1–2% less in the first 5 X0 and 2–7% more at 5–40 X0. At 1–5 GeV it is +1–4% at the face and +3–4% at 20–40 X0.
+  - [M] It is not 11.4.2-specific: the 11.2 `pnxs` run gives the same bands to ≤0.5% at γ 15 and 50 MeV (0.991 · 0.994 · 1.014 · 1.043 and 0.980 · 0.980 · 1.026 · 1.072).
+  - [I] Geant4's total μ in W is 0.7–2.2% lower at 15–200 MeV, which delays conversion and points the right way: the largest deficit, at 50 MeV, goes with the largest mid-depth excess (+6–7%). But μ is higher by 0.8–1.5% at 1 and 6–10 MeV, and the minimum agrees to 0.1%. No calculation here shows that the attenuation differences produce the measured band ratios (open item 1).
+- **Deepest band** (40–143 X0, ≤0.1% of the total) is 0.83–0.96. It is neutron-driven, and its direction follows the photonuclear neutron deficit [I, not budgeted].
 
-| Energy [MeV] | 1 | 2 | 3.5 | 6 | 10 | 15 |
-|---|---|---|---|---|---|---|
-| μ_G4/μ_FLUKA | 1.015 ± 0.002 | 1.002 ± 0.001 | 1.0007 ± 0.0008 | 1.008 ± 0.002 | 1.015 ± 0.001 | 0.993 ± 0.002 |
+**BPE γ beams.**
+- Energy deposited is dominated by the photons that interact, so δEdep/Edep ≈ 0.9 δμ/μ. With the 50 cm μ values that predicts −0.5% (15 MeV) and −1.0% (200 MeV, and 1 GeV using 450 MeV), against −1.0% / −1.6% / −1.6% observed. Attenuation accounts for about 60% [M, partial]; −0.4 to −0.6% is open (item 2).
+- At 50 MeV μ predicts +0.2%, and the locally stopped 3α add deposit [I], against −0.4% observed (open item 2).
+- The +10.6% in the first cm at γ 50 MeV goes with the 3α (§1.3) [I, not budgeted].
 
-  The minimum agrees to 0.1%, and the higher G4 μ at 6–10 MeV would make the shower shallower, not deeper. The extra depth must come from the photon spectrum the shower produces (bremsstrahlung, pair, e± transport), not from attenuation. Not pinned down (open item 1).
-
-**BPE γ beams.** The deficit follows the total photon attenuation in BPE. From the unscattered survivors in the slab exit spectrum, μ_G4/μ_FLUKA is 0.986 ± 0.001 at 15 MeV, 1.011 ± 0.001 at 50 MeV and 0.984 ± 0.001 at 200 MeV.
-- Here energy deposited ∝ conversions, with δEdep/Edep ≈ 0.9 δμ/μ. That gives −1.3% at 15 MeV and −1.5% at 200 MeV, against the observed −1.0% and −1.6%.
-- 1 GeV survivors are above the 0.5 GeV upper edge of the exit spectrum, so they can't be measured there; the −1.6% is consistent by analogy.
-- At 50 MeV the prediction (+1.0%), plus the extra deposit from 3α (~+1%), does not match the observed −0.4% (open item 2).
-- The process split behind the μ difference (pair on nuclei vs electrons, Compton) is not separated. The sign change between 15, 50 and 200 MeV points to different pair-production parametrisations in an H-rich material.
-
-**BPE e⁻ beams** agree to 0.02% in every band. These are the observables most sensitive to electron transport and thresholds.
+**BPE e⁻ beams** agree to 0.02% in every band [M].
 
 ### 3.2 Exiting photons and e± (downstream face, 0.1 MeV – 0.5 GeV)
 
@@ -228,11 +257,13 @@ In W, nothing EM exits 50 cm (143 X0): ≤10⁻¹⁰ photons/cm² per primary in
 | e⁻ 5000 | 0.998 | 0.998 | 1.023 ± 0.002 | 1.31 |
 
 Errors ≤0.001 where not given.
-- **Photons** agree to ≤1%.
-- **e± current.** At γ 200 and 1000 MeV (−1.0 to −1.4%) it follows the fewer conversions (μ −1.6%). The e⁻ beams and γ 15 MeV are +2.3–2.5%. That is the same size as the 1.00–1.04 of the neutron-beam study, and not a threshold effect (§4). Open item 3.
+- **Photons** agree to ≤1%. The +0.5–0.8% at γ 200/1000 MeV exceeds the ~+0.2% that lower μ adds to the survivors; not attributed.
+- **e± current.**
+  - At γ 200 and 1000 MeV (−1.0 to −1.4%) it goes the same way as the ~1.1% fewer conversions [I].
+  - The e⁻ beams and γ 15 MeV are +2.3–2.5%, the same size as the neutron-beam study's 1.00–1.04. Not a threshold effect (§4); open (item 2).
 - **e± fluence** is the known grazing-angle artifact (1/cosθ weight, `kMinCos`) and is not used.
 
-## 4. EM transport thresholds (goal 4)
+## 4. EM transport thresholds (goal 4) [M]
 
 | | FLUKA (DEFAULTS PRECISIO; EMFCUT cards commented out) | Geant4 (0.1 mm range cut) |
 |---|---|---|
@@ -251,50 +282,56 @@ Sources: FLUKA `.out` (EMF region table, "Quantities/Biasing associated with eac
 - the CSDA range of a 100 keV electron is ~0.15 mm in BPE and ~10 µm in W;
 - a 352 keV δ-ray in W travels ~0.1 mm;
 - the depth bins are 0.35 mm (BPE) and 1.67 mm (W);
-- both codes score exiting particles only above 100 keV;
-- the energy carried by <33 keV photons is negligible (one or two Compton scatters can't reach it from MeV energies).
+- both codes score exiting particles only above 100 keV.
 
 The BPE e⁻-beam energy deposit (1.000 ± 0.0002 in every band) is the direct check. No matched-threshold run is proposed.
 
 ## 5. Attribution summary
 
-| Difference | Size | Mechanism | Status |
+| Difference | Size | Mechanism | Basis |
 |---|---|---|---|
-| W photonuclear interactions | 0.98–1.05 (0.89 at 15 MeV) | 11.3+ CHIPS for Z = 74; GDR band 0.88–0.95 | matched; small CHIPS-vs-FLUKA GDR residual |
-| W photonuclear neutrons | 0.80–0.84 (TL 0.85–0.88) | 11.4.2 de-excitation: ~13% radiative GDR decays, fewer n at all energies; (γ,2n) 0.8% vs 9.4% | attributed by final states; code change not pinned |
-| BPE neutrons, γ 15 MeV | 0.054 | B cross section 9× lower (known) + B n/int 0.43 vs 0.85 | attributed |
-| BPE neutrons, γ 50 MeV | 0.14 | ¹²C cross section 1.6× (known) × 3α break-up (11.4.2 Fermi break-up, V11-03-19) | attributed (history + log) |
-| BPE neutrons, e⁻ beams | 0.80–0.91 | 3α in the GDR / quasi-deuteron range; Bertini excess above 200 MeV partly cancels | attributed |
-| BPE neutrons, γ ≥200 MeV | 1.11–1.21 (TL 1.15–1.43) | Bertini low-energy neutron excess; Δ-region cross section 1.03–1.23 | attributed (as 11.2 `nogp`) |
-| Electronuclear in W | rate 0.16–0.44 | 11.4.2 cross section 0 below 25 MeV, 0.1× at 25–150 MeV | attributed to the cross section; negligible |
+| W photonuclear interactions | 0.98–1.05 (0.89 at 15 MeV) | Cross section; GDR band 0.88–0.95 (CHIPS) | M |
+| W photonuclear neutrons | 0.80–0.84 (TL 0.85–0.88) | Fewer neutrons per GDR interaction: 12.8% no-neutron decays at 12 MeV (11.2: 0.9%), (γ,2n) 0.8% vs 9.4%; plus −0.02 to −0.055 from 25–150 MeV (pre-equilibrium protons, fewer neutrons) | M |
+| … which Geant4 code change | — | 11.3/11.4 de-excitation; candidates listed | O |
+| BPE neutrons, γ 15 MeV | 0.054 | B cross section (rate −0.89) | M (cross section from the photonuclear study) |
+| BPE neutrons, γ 50 MeV | 0.14 | C cross section 1.65×; ¹²C → 3α (n/int −1.49) | M |
+| … 3α from Fermi break-up limit removal | — | V11-03-19 + log | I |
+| BPE neutrons, e⁻ beams | 0.80–0.91 | n/int below 150 MeV (3α); offset by ≥150 MeV rate | M |
+| BPE neutrons, γ 200 MeV | 1.21 (TL 1.43) | Δ-region cross section 1.23; softer vertex spectrum → TL | M |
+| BPE neutrons, γ 1 GeV | 1.11 (TL 1.15) | Bertini n/int 1.18, softer spectrum | M |
+| Electronuclear in W | rate 0.16–0.44 | Cross section 0 below 25 MeV, 0.1× at 25–150 MeV | M (code change: O) |
 | W energy deposited | 0.998–1.000 | — | matched |
-| W shower shape | 1–7% by band | Geant4 EM, same in 11.2; not attenuation at the minimum | open (1) |
-| BPE γ energy deposited | 0.984–0.996 | total photon μ in BPE ±1.5% | 15/200 MeV attributed; 50 MeV open (2) |
+| W shower shape | 1–7% by band | Geant4 EM (same in 11.2); W μ 0.7–2.2% lower at 15–200 MeV points the right way | M that it's EM; I for μ; size O |
+| W deepest band | 0.83–0.96 | Photonuclear neutron deficit | I |
+| BPE γ energy deposited | 0.984–0.996 | Attenuation ~60% at 15/200/1000 MeV | M partial; rest and 50 MeV O |
+| BPE γ 50 MeV first cm | +10.6% | 3α stop locally | I |
 | BPE e⁻ energy deposited | 1.000 | — | matched |
-| BPE photons exiting | 0.99–1.01 | — | matched |
-| BPE e± current | 0.986–1.025 | γ ≥200 MeV: conversions; +2.5% for e⁻ / γ 15 MeV | partly open (3) |
+| BPE photons exiting | 0.99–1.01 | +0.5–0.8% at γ ≥200 MeV not attributed | matched within 1%; residual O |
+| BPE e± current, γ ≥200 MeV | 0.986–0.990 | Fewer conversions (μ −1.1%) | I |
+| BPE e± current, e⁻ beams and γ 15 MeV | 1.023–1.025 | — | O |
+| Thresholds | — | Below scoring threshold and bins | M |
 
 ## Open items
 
-1. **W shower depth shape.** Test with narrow-beam bremsstrahlung and pair spectra, or e± transport, in thin W: the same thin-slab method, with an e⁻ beam and the exit photon spectrum.
-2. **BPE γ 50 MeV energy deposited** (−0.4% vs the +1% that μ predicts).
-3. **BPE e± current +2.5%** for e⁻ beams and γ 15 MeV.
-4. **The W de-excitation change.**
-   - Which 11.3/11.4 change makes ~13% of W GDR decays radiative.
-   - A test needs a diagnostic build that sets `G4DeexPrecoParameters` (pre-compound inverse cross section 3, discrete residual excitation on, Fermi break-up limit 20 MeV) before initialisation. This would be a variant, so it is **proposed to the user, not run**.
-   - This study's view: the GDR (γ,γ) branch in W is ~1% in data, so 13% looks too high.
-5. **The Fermi break-up limit** (V11-03-19) as the cause of ¹²C → 3α: confirm with the same diagnostic build (limit 20 MeV). Proposed, not run.
+1. **W shower depth shape.** The size of the band ratios is not accounted for. Next steps:
+   - a narrow-beam e⁻ test in thin W (bremsstrahlung spectrum and e± transport);
+   - a calculation that propagates the measured μ(E) differences through the shower.
+2. **BPE residuals.**
+   - Energy deposited: −0.4 to −0.6% beyond attenuation at 15/200/1000 MeV, and the 50 MeV point.
+   - e± current +2.5% for e⁻ beams and γ 15 MeV.
+   - Photons +0.5–0.8% at γ ≥200 MeV.
+   - The process split of μ (pair on nuclei vs electrons, Compton) is not separated.
+3. **The W de-excitation code change.** Which 11.3/11.4 change makes 12.8% of W GDR decays neutron-less and moves energy to pre-equilibrium protons at 50 MeV. A test needs a diagnostic build that sets `G4DeexPrecoParameters` (pre-compound inverse cross section 3, discrete residual excitation on, Fermi break-up limit 20 MeV) before initialisation. This is a variant, so it is **proposed, not run**.
+4. **Fermi break-up limit (V11-03-19) as the cause of ¹²C → 3α.** Confirm with the same diagnostic build. Proposed, not run.
+5. **G4 e⁻ track length below 25 MeV**, 1.3× FLUKA's in the vertex tally (tally-side?).
 6. **11.4.2 electronuclear cross section below 150 MeV.** Read `G4ElectroNuclearCrossSection` in 11.4.2 and compare with 11.2.0.
 
 ## Consequences for the paper
 
 - **The W photonuclear neutron source is the BIB-relevant number.**
-  - In 11.4.2 + interface + unified configuration, it is 0.80–0.84 of FLUKA, with the interaction rate matched.
-  - The gap is now in Geant4's own de-excitation, with no UI switch. It is a new Part B knob gap ("photonuclear final state, 11.4.2 de-excitation").
+  - In 11.4.2 + interface + unified configuration, it is 0.80–0.84 of FLUKA with the interaction rate matched.
+  - The difference is measured to be fewer neutrons per interaction in Geant4's de-excitation, mostly in the giant resonance.
+  - There is no UI switch; it is a new Part B knob gap ("photonuclear final state, 11.4.2 de-excitation").
   - The interface does not help: photonuclear stays with Geant4 models.
-- **Light materials (BPE)** lose almost all photonuclear neutrons below the Δ region (3α). For the nozzle (W) this is minor; for BPE shielding or light detector materials it is not.
-- **The EM shower itself is not a gap:**
-  - W energy deposited is ≤0.2%, BPE ≤1.6%;
-  - photon exit agrees to ≤1%;
-  - the thresholds are immaterial;
-  - the W depth shape (1–7%) is a stated residual.
+- **Light materials (BPE):** below the Δ region, 11.4.2 photonuclear interactions on ¹²C produce almost no neutrons (3α). For the nozzle (W) this is minor; for BPE shielding or light detector materials it is not.
+- **The EM shower itself** matches to ≤0.2% (W energy deposited), ≤1.6% (BPE), and ≤1% (exiting photons); the thresholds are immaterial. The W depth shape (1–7%) and the BPE residuals of ≤0.6% are stated residuals whose sizes are not accounted for.

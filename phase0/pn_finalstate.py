@@ -57,7 +57,7 @@ def main():
         cnt, esum, resid, chan = Counter(), defaultdict(float), Counter(), Counter()
         for e in evs:
             for p, ke in e["sec"]:
-                key = p if p in LIGHT else "ion"
+                key = p if p in LIGHT else "pion" if p.startswith("pi") else "ion"
                 cnt[key] += 1
                 esum[key] += ke
                 if key == "ion":

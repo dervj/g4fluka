@@ -23,6 +23,12 @@ Tables (stdout, and results/photonuc_v114u/analysis/*.csv):
   4 leaking neutrons per primary by face and energy band
   5 slab EM observables: energy deposited (total, by depth band), exiting
     photons (fluence and current), exiting e± (current), exiting neutrons
+  6 (photon beams) total attenuation of the primary photons, mu_G4/mu_FLUKA,
+    two ways: unscattered survivors in the exit spectrum (E0 < 0.5 GeV), and
+    the photon track length in the vertex tally's E0 bin, L = (1-exp(-mu x))/mu
+  7 vertex-neutron budget: each (projectile class, KE band)'s contribution to
+    G4/FLUKA - 1, split into interaction rate and neutrons per interaction
+  8 vertex neutrons per primary by neutron KE
 """
 import math
 import sys
@@ -101,12 +107,32 @@ def pn_quantities(s, mat):
         rows = [v for k, v in vtx.items() if k[0] == 0 and lo <= k[1] < hi]
         q[f"gi_{bn}"] = sum(r[0] for r in rows) / nev
         q[f"gL_{bn}"] = sum(r[5] for r in rows) / nev
+    # photon track length in the vertex-tally bin(s) holding the beam energy
+    # (both neighbours when E0 sits within 1% of an edge): primaries, for mu
+    e0 = E0_GEV
+    q["L0"] = sum(v[5] for k, v in vtx.items() if k[0] == 0 and (
+        k[1] <= e0 < k[2] or abs(e0 / k[1] - 1) < 0.01 or abs(e0 / k[2] - 1) < 0.01)) / nev
+    nsp, _ = s["nspec"]
+    for lo, hi, bn in ap.NSPEC_BANDS:
+        q[f"nke_{bn}"] = sum(v[0] for k, v in nsp.items() if lo <= k[2] < hi) / nev
     leak, lnev = s["leak"]
     for f, fn in enumerate(ap.FACES):
         q[f"leak_{fn}"] = sum(v[0] for k, v in leak.items() if k[0] == f) / lnev
         for lo, hi, bn in LEAK_BANDS:
             q[f"leak_{fn}_{bn}"] = sum(v[0] for k, v in leak.items() if k[0] == f and lo <= k[1] < hi) / lnev
     return q
+
+
+E0_GEV = 0.   # beam energy of the point being summarised (set in main)
+
+
+def mu_from_L(L, x):
+    """Solve L = (1 - exp(-mu x)) / mu for mu (narrow beam, primaries only)."""
+    lo, hi = 1e-9, 1e3
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        lo, hi = (mid, hi) if (1 - math.exp(-mid * x)) / mid > L else (lo, mid)
+    return math.sqrt(lo * hi)
 
 
 def pn_stats(dirs, mat):
@@ -159,6 +185,10 @@ def slab_samples(campaign, mat, e, cfg):
         b = DEPTH[mat]
         for i in range(len(b) - 1):
             s[f"Edep_{b[i]:g}-{b[i + 1]:g}"] = float(ed[(depth >= b[i]) & (depth < b[i + 1])].sum())
+        # photons per primary in the exit-spectrum bin holding E0 (survivors)
+        lo, hi, v = prof["spec:BdxPhot"]
+        i = int(np.searchsorted(hi, E0_GEV, side="left"))
+        s["surv"] = float(v[i] * (hi[i] - lo[i]) * AREA) if i < len(hi) and lo[i] <= E0_GEV else math.nan
         out.append(s)
     return out
 
@@ -182,6 +212,8 @@ def main():
         if "FLUKA" not in labs or G4CFG not in labs:
             print(f"\n#### {mat} {part} {e:g} MeV: missing {'FLUKA' if 'FLUKA' not in labs else G4CFG}")
             continue
+        global E0_GEV
+        E0_GEV = e / 1000
         S = {"FLUKA": pn_stats(labs["FLUKA"], mat), "G4 11.4.2": pn_stats(labs[G4CFG], mat)}
         if ctx and "allhad_c0h0" in ctxg.get((mat, part, e), {}):
             S["G4 11.2 ctx"] = pn_stats(ctxg[(mat, part, e)]["allhad_c0h0"], mat)
@@ -301,6 +333,51 @@ def main():
                 a, b = mean_err([s[k] for s in fc]), mean_err([s[k] for s in f])
                 r, re_ = ratio(a, b)
                 print(f"      check: FLUKA rerun / photonuc {k} fluence {fr(r, re_)}")
+
+        # -- table 6: primary-photon attenuation
+        if part == "gamma":
+            x = THICK[mat]
+            print(f"  [6] primary-photon attenuation mu_G4/mu_FLUKA ({x:g} cm)")
+            G = S["G4 11.4.2"][0]
+            gL, fL = G["L0"], F["L0"]
+            gmu, fmu = mu_from_L(gL[0], x), mu_from_L(fL[0], x)
+            dLdmu = lambda mu: (x * mu * math.exp(-mu * x) - (1 - math.exp(-mu * x))) / mu ** 2
+            gmu_e, fmu_e = gL[1] / abs(dLdmu(gmu)), fL[1] / abs(dLdmu(fmu))
+            r = gmu / fmu
+            print(f"      track length in E0 bin: L G4 {gL[0]:.5g} FLUKA {fL[0]:.5g} cm -> mu FLUKA {fmu:.5g}/cm, "
+                  f"ratio {fr(r, r * math.hypot(gmu_e / gmu, fmu_e / fmu))}")
+            slab_rows.append([mat, part, e, "mu_tracklength", gmu, gmu_e, fmu, fmu_e, r,
+                              r * math.hypot(gmu_e / gmu, fmu_e / fmu)])
+            if g and f and not math.isnan(g[0]["surv"]):
+                (gm, ge), (fm, fe) = mean_err([s["surv"] for s in g]), mean_err([s["surv"] for s in f])
+                if gm > 0 and fm > 0:
+                    mux = -math.log(fm)
+                    rt, rte = gm / fm, gm / fm * math.hypot(ge / gm, fe / fm)
+                    r = 1 - math.log(rt) / mux
+                    print(f"      survivors in E0 bin: G4 {gm:.5f} FLUKA {fm:.5f} -> ratio {fr(r, rte / rt / mux)}")
+                    slab_rows.append([mat, part, e, "mu_survivors", gm, ge, fm, fe, r, rte / rt / mux])
+
+        # -- table 7: vertex-neutron budget
+        G = S["G4 11.4.2"][0]
+        tot = F["vn"][0]
+        print(f"  [7] vertex-neutron budget: G4/FLUKA - 1 = {G['vn'][0] / tot - 1:+.3f}, by class and KE band "
+              "(contribution = rate part + n/int part)")
+        for c in ap.CLASSES:
+            for b in ap.BANDS:
+                fi, fn = F[f"mi_{c}_{b}"][0], F[f"mn_{c}_{b}"][0]
+                gi, gn = G[f"mi_{c}_{b}"][0], G[f"mn_{c}_{b}"][0]
+                if not fn and not gn:
+                    continue
+                rate = (gi - fi) * (fn / fi if fi else 0) / tot
+                yld = gn / tot - fn / tot - rate
+                print(f"      {c:5s} {b:10s} FLUKA share {fn / tot:6.3f}   contribution {(gn - fn) / tot:+.3f}"
+                      f" = rate {rate:+.3f} + n/int {yld:+.3f}")
+                pn_rows.append([mat, part, e, "G4 11.4.2", f"budget_{c}_{b}", (gn - fn) / tot, rate, yld, math.nan])
+
+        # -- table 8: vertex neutrons by KE
+        print("  [8] vertex neutrons per primary by neutron KE [MeV] (G4/FLUKA)")
+        print("      " + "  ".join(f"{bn}: {F[f'nke_{bn}'][0]:.2e} {fr(*ratio(G[f'nke_{bn}'], F[f'nke_{bn}']))}"
+                                   for *_, bn in ap.NSPEC_BANDS if F[f"nke_{bn}"][0]))
 
     with open(OUT / "pn_source.csv", "w") as fh:
         fh.write("material,particle,E_MeV,sample,quantity,mean,err,ratio_to_FLUKA,ratio_err\n")
