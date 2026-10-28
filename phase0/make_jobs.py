@@ -71,6 +71,9 @@ G4_CONFIGS = {
     # RadioactiveDecay ON; prompt-only observables from the *Prompt_*.csv
     # scorers (decay-type tagging), totals from the usual ones.
     "allhad_c0h0_v114u": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs"),
+    # Stock FTFP_BERT_HP run on the unified binary, for its prompt scorers:
+    # the paper's G4-default arm, scored like FLUKA and the unified config
+    "native_v114u":      ("native", 0, 0, 0, "g4v114,v114u"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -224,7 +227,15 @@ CAMPAIGNS["v114u"] = [
     ("g4", "allhad_c0h0_v114u", mat, e, *((10, 50000) if (mat, e) == ("W", 1000) else (5, 100000)), 1)
     for mat in ("W", "BPE") for e in WAVE2_ENERGIES
 ]
-CAMPAIGNS["smoke_v114"] = [("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
+# Paper statistics (PAPER_SPLIT_ROADMAP.md): 10 seeds per point. v114u_ext
+# adds 5 seeds to v114u (seeds hash the campaign name, so they are new);
+# analyses pool the two. v114n is the prompt-scored G4-default arm, 10 seeds.
+CAMPAIGNS["v114u_ext"] = CAMPAIGNS["v114u"]
+CAMPAIGNS["v114n"] = [
+    ("g4", "native_v114u", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
+CAMPAIGNS["smoke_v114"] =[("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
     job for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
