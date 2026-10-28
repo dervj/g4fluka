@@ -5,11 +5,11 @@ This carries out `EM_SHOWER_HANDOFF.md`. The beams are photons at 15/50/200/1000
 ## Result in brief
 
 - **W photonuclear interactions now match FLUKA.** The ratio is 0.98–1.00 in showers, 0.89 at 15 MeV and 1.05 at 50 MeV. 11.2.0 gave 1.95–2.55. Since 11.3, Geant4 routes the W photonuclear cross section to CHIPS, so the factor-2 difference is gone, as expected.
-- **W photonuclear neutrons are 0.80–0.84 of FLUKA, with neutron track length 0.86–0.88.** This is new in 11.4.2 and comes from the de-excitation, not the cross section: the 11.4.2 de-excitation of photo-excited W emits fewer neutrons and more gammas. At 12 MeV, ~13% of interactions go entirely to gammas, against ~1% in 11.2.
+- **W photonuclear neutrons are 0.80–0.84 of FLUKA, with neutron track length 0.85–0.88.** This is new in 11.4.2 and comes from the de-excitation, not the cross section: the 11.4.2 de-excitation of photo-excited W emits fewer neutrons and more gammas. At 12 MeV, ~13% of interactions go entirely to gammas, against ~1% in 11.2.
 - **BPE photonuclear neutrons are 0.05–0.16 of FLUKA at 15/50 MeV, 0.80–0.91 for e⁻ beams and 1.11–1.21 for γ ≥200 MeV.** Two separate causes:
   - the known boron/carbon cross sections;
   - a new 11.4.2 channel: photo-excited ¹²C breaks up into 3α in 95% of interactions at 50 MeV. The cause is Fermi break-up's excitation limit, removed in V11-03-19.
-- **Electronuclear in W is 0.24–0.27% of interactions in Geant4 vs 0.74–0.77% in FLUKA.** The 11.4.2 cross section is zero for e± below 25 MeV and ~0.1× at 25–150 MeV. It is negligible for the neutron source. BPE agrees, because its rate comes from the >1 GeV primary.
+- **Electronuclear in W is 0.14–0.26% of interactions in Geant4 vs 0.74–0.77% in FLUKA.** The 11.4.2 cross section is zero for e± below 25 MeV and ~0.1× at 25–150 MeV. It is negligible for the neutron source. BPE agrees, because its rate comes from the >1 GeV primary.
 - **Energy deposited:**
   - W: 0.998–1.000 at every point.
   - BPE: 1.000 for e⁻ beams; 0.984–0.996 for γ beams, which follows a ±1.5% difference in total photon attenuation in BPE.
@@ -42,9 +42,9 @@ All ratios are G4 / FLUKA. Errors are 1σ.
 | W γ 15 | 0.888 ± 0.007 | 0.796 ± 0.007 | 0.980 / 1.094 | 0.800 ± 0.009 | 0.63 ± 0.12 | 0.798 ± 0.008 | 1.95 |
 | W γ 50 | 1.052 ± 0.015 | 0.822 ± 0.014 | 1.059 / 1.356 | 0.827 ± 0.015 | 0.50 ± 0.20 | 0.836 ± 0.015 | 2.55 |
 | W γ 200 | 1.001 ± 0.005 | 0.841 ± 0.010 | 1.115 / 1.327 | 0.886 ± 0.012 | 0.92 ± 0.23 | 0.878 ± 0.013 | 2.18 |
-| W γ 1000 | 0.984 ± 0.005 | 0.797 ± 0.005 | 1.086 / 1.341 | 0.823 ± 0.007 | 1.20 ± 0.20 | 0.868 ± 0.010 | 2.22 |
-| W e⁻ 2000 | 0.992 ± 0.005 | 0.809 ± 0.005 | 1.090 / 1.337 | 0.835 ± 0.009 | 1.12 ± 0.14 | 0.856 ± 0.010 | 2.23 |
-| W e⁻ 5000 | 0.993 ± 0.004 | 0.806 ± 0.004 | 1.091 / 1.343 | 0.843 ± 0.006 | 1.00 ± 0.13 | 0.856 ± 0.007 | 2.22 |
+| W γ 1000 | 0.984 ± 0.005 | 0.797 ± 0.005 | 1.087 / 1.341 | 0.823 ± 0.007 | 1.16 ± 0.19 | 0.868 ± 0.010 | 2.22 |
+| W e⁻ 2000 | 0.992 ± 0.004 | 0.807 ± 0.005 | 1.087 / 1.337 | 0.832 ± 0.009 | 1.11 ± 0.13 | 0.851 ± 0.011 | 2.23 |
+| W e⁻ 5000 | 0.992 ± 0.004 | 0.806 ± 0.004 | 1.091 / 1.343 | 0.842 ± 0.006 | 1.04 ± 0.13 | 0.856 ± 0.007 | 2.22 |
 | BPE γ 15 | 0.107 ± 0.005 | 0.054 ± 0.002 | 0.426 / 0.846 | 0.067 ± 0.011 | 0.053 ± 0.006 | 0.052 ± 0.002 | 0.114 |
 | BPE γ 50 | 1.627 ± 0.018 | 0.139 ± 0.003 | 0.054 / 0.631 | 0.198 ± 0.009 | 0.159 ± 0.007 | 0.164 ± 0.006 | 1.618 |
 | BPE γ 200 | 1.219 ± 0.013 | 1.206 ± 0.016 | 0.996 / 1.006 | 1.292 ± 0.026 | 1.157 ± 0.017 | 1.428 ± 0.020 | 0.041 |
@@ -144,9 +144,9 @@ At 1 GeV: interactions 0.98, n/int 1.14×, leakage 1.07–1.17, track length 1.1
 | | G4 share of int (of n) | FLUKA share of int (of n) | e⁻-nuclear rate | e⁺-nuclear rate |
 |---|---|---|---|---|
 | W γ 200 | 0.14% (0.09%) | 0.76% (0.66%) | 0.23 ± 0.03 | 0.16 ± 0.03 |
-| W γ 1000 | 0.26% (0.26%) | 0.75% (0.72%) | 0.35 ± 0.05 | 0.34 ± 0.05 |
-| W e⁻ 2000 | 0.27% (0.28%) | 0.77% (0.78%) | 0.45 ± 0.03 | 0.24 ± 0.03 |
-| W e⁻ 5000 | 0.24% (0.35%) | 0.74% (0.83%) | 0.37 ± 0.05 | 0.27 ± 0.03 |
+| W γ 1000 | 0.25% (0.25%) | 0.75% (0.72%) | 0.34 ± 0.04 | 0.32 ± 0.05 |
+| W e⁻ 2000 | 0.26% (0.26%) | 0.77% (0.78%) | 0.44 ± 0.03 | 0.23 ± 0.03 |
+| W e⁻ 5000 | 0.25% (0.36%) | 0.74% (0.83%) | 0.40 ± 0.04 | 0.27 ± 0.03 |
 | BPE e⁻ 2000 | 20.2% (23.2%) | 21.2% (20.1%) | 1.010 ± 0.027 | 0.90 ± 0.22 |
 | BPE e⁻ 5000 | 22.1% (24.8%) | 22.8% (22.2%) | 1.062 ± 0.025 | 0.66 ± 0.16 |
 
@@ -178,9 +178,9 @@ Prompt G4 scorers throughout. Decay products change the BPE e± and photon total
 | W γ 15 | 1.000 ± 0.000 | 0.969 | 0–0.7 cm 0.988 · 0.7–1.75 0.996 · 1.75–3.5 1.019 · 3.5–7 1.043 · 7–14 0.99 · 14–50 0.83 |
 | W γ 50 | 0.998 | 0.986 | 0.981 · 0.982 · 1.026 · 1.068 · 1.062 · 0.90 |
 | W γ 200 | 0.999 | 0.992 | 0.997 · 0.986 · 1.002 · 1.036 · 1.055 · 0.93 |
-| W γ 1000 | 0.999 | 0.994 | 1.020 · 0.997 · 0.993 · 1.012 · 1.035 · 1.02 |
-| W e⁻ 2000 | 0.999 | 0.994 | 1.011 · 0.993 · 0.993 · 1.020 · 1.043 · 0.96 |
-| W e⁻ 5000 | 1.000 | 0.995 | 1.036 · 1.006 · 0.992 · 1.003 · 1.030 · 0.93 |
+| W γ 1000 | 1.000 | 0.994 | 1.020 · 0.997 · 0.993 · 1.013 · 1.035 · 1.02 |
+| W e⁻ 2000 | 0.999 | 0.994 | 1.011 · 0.994 · 0.993 · 1.020 · 1.042 · 0.95 |
+| W e⁻ 5000 | 1.000 | 0.995 | 1.034 · 1.005 · 0.992 · 1.004 · 1.032 · 0.94 |
 | BPE γ 15 | 0.990 ± 0.001 | 0.103 | 0.987–0.993, flat |
 | BPE γ 50 | 0.996 ± 0.001 | 0.044 | 0–1 cm 1.106 · 1–2.5 1.023 · then 1.002 → 0.989 |
 | BPE γ 200 | 0.984 ± 0.001 | 0.014 | 0.982–0.992 |
@@ -261,12 +261,12 @@ The BPE e⁻-beam energy deposit (1.000 ± 0.0002 in every band) is the direct c
 | Difference | Size | Mechanism | Status |
 |---|---|---|---|
 | W photonuclear interactions | 0.98–1.05 (0.89 at 15 MeV) | 11.3+ CHIPS for Z = 74; GDR band 0.88–0.95 | matched; small CHIPS-vs-FLUKA GDR residual |
-| W photonuclear neutrons | 0.80–0.84 (TL 0.86–0.88) | 11.4.2 de-excitation: ~13% radiative GDR decays, fewer n at all energies; (γ,2n) 0.8% vs 9.4% | attributed by final states; code change not pinned |
+| W photonuclear neutrons | 0.80–0.84 (TL 0.85–0.88) | 11.4.2 de-excitation: ~13% radiative GDR decays, fewer n at all energies; (γ,2n) 0.8% vs 9.4% | attributed by final states; code change not pinned |
 | BPE neutrons, γ 15 MeV | 0.054 | B cross section 9× lower (known) + B n/int 0.43 vs 0.85 | attributed |
 | BPE neutrons, γ 50 MeV | 0.14 | ¹²C cross section 1.6× (known) × 3α break-up (11.4.2 Fermi break-up, V11-03-19) | attributed (history + log) |
 | BPE neutrons, e⁻ beams | 0.80–0.91 | 3α in the GDR / quasi-deuteron range; Bertini excess above 200 MeV partly cancels | attributed |
 | BPE neutrons, γ ≥200 MeV | 1.11–1.21 (TL 1.15–1.43) | Bertini low-energy neutron excess; Δ-region cross section 1.03–1.23 | attributed (as 11.2 `nogp`) |
-| Electronuclear in W | rate 0.16–0.45 | 11.4.2 cross section 0 below 25 MeV, 0.1× at 25–150 MeV | attributed to the cross section; negligible |
+| Electronuclear in W | rate 0.16–0.44 | 11.4.2 cross section 0 below 25 MeV, 0.1× at 25–150 MeV | attributed to the cross section; negligible |
 | W energy deposited | 0.998–1.000 | — | matched |
 | W shower shape | 1–7% by band | Geant4 EM, same in 11.2; not attenuation at the minimum | open (1) |
 | BPE γ energy deposited | 0.984–0.996 | total photon μ in BPE ±1.5% | 15/200 MeV attributed; 50 MeV open (2) |
