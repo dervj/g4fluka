@@ -210,3 +210,34 @@ The arm `run_wdecay.sh fluka evrd` uses one cycle and the same seed as the `ref`
   - W energy deposited at 200 MeV, about 1% low;
   - W exiting neutrons 1.02;
   - e± from the fluence weighting.
+
+## Update 2026-10-28: the unified grid (`v114u`)
+
+**The run.** OSPool cluster 42755568: 85/85 jobs, exit 0, binary `g4fluka114u_d7132382e370`, commit `d16d91b`. Every output was checked for the prompt-only files, the unified option set and the binary md5.
+
+**Analysis.**
+- `analyze_v114.py` reads `v114u`. `analyze_wave2.collect` keys the prompt sample as `allhad_c0h0_v114u` and the decay-included one as `allhad_c0h0_v114u_total`.
+- Outputs: `results/v114/analysis/{summary,ratios}.csv`, `matched_{W,BPE}.png` (default / `v114m` / unified) and the per-point figures.
+- `fold_bib.py --g4v114` folds it with the BIB spectrum.
+
+**Prompt-only interface / FLUKA** (errors include FLUKA's):
+
+| W, MeV | 0.1 | 1 | 10 | 50 | 100 | 200 | 500 | 1000 |
+|---|---|---|---|---|---|---|---|---|
+| Energy deposited | 0.998 | 0.973 | 1.007 | 0.983 | 0.982 | 0.986 | 0.990 | 0.992 |
+| `v114m` (decay off) | 0.963 | 0.940 | 0.983 | 0.959 | 0.962 | 0.966 | 0.974 | 0.979 |
+| Neutron track length | 1.003 | 0.997 | 1.004 | 1.009 | 1.005 | 1.005 | 1.002 | 1.003 |
+| Neutrons exiting | noisy | 1.00 | 0.98 | 1.034 | 1.040 | 1.025 | 1.016 | 1.014 |
+| Photons exiting | noisy | noisy | noisy | 0.91 | 1.02 | 0.965 | 0.967 | 0.970 |
+
+- **BPE.** The unified prompt values agree with `v114m` within 2σ (Geant4-only errors) everywhere except photons at 1 GeV (+5%, 3σ).
+  - That point was a fluctuation. Photons above 20 MeV (π⁰, which no setting here affects) were 0.462 in both `v114` and `v114u` but 0.446 in `v114m`.
+  - 10 fresh local seeds each give unified 1.011 ± 0.005 and the `v114m` setup 1.000 ± 0.010, a ratio of 1.010 ± 0.011. Photon seed-to-seed spread is 2–3%, which 5 seeds estimate poorly.
+- **W photons at ≥200 MeV** are up 3–4% from `v114m`, spread over 0.3–2 MeV. That is consistent with the excited-level and isomer gammas that decay-off dropped, though not decomposed further.
+- **BIB energy-weighted:**
+  - W: neutrons 1.021, track length 1.005, energy deposited 0.986 (`v114m` 0.964), photons 1.03 ± 0.07.
+  - BPE: neutrons 0.998, energy deposited 0.990, photons 1.003.
+
+**Open.**
+- **W 1 MeV energy deposited, 0.973.** It isn't capture. FLUKA's capture tally at 1 MeV (`results/wdecay/fluka/captally_W_1MeV/`) gives 0.3715 captures per primary at 6.46 MeV each, against Geant4's 0.3705 at 6.38. The ratio of capture-gamma energy is 0.985, the same as at 0.1 MeV, where energy deposited closes to 0.998 once the isomer energy is counted. The likely source is W inelastic scattering (n,n′γ), which opens up near 1 MeV. Not tested.
+- **W energy deposited at ≥50 MeV,** 1–2% low.

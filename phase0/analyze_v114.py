@@ -12,10 +12,16 @@ Also tracks the interface from 11.2.0 to 11.4.2 (version_<mat>.png):
 The direction fix moves the W exit neutrons; the 11.4 default HP capture
 model (nRadCaptureHP) moves the W deposited energy and photons.
 
-And the interface with the FLUKA-matched settings outside the hadronic swap
-(campaign v114m, allhad_c0h0_v114m: NRESP71 carbon break-up, radioactive
-decay off for prompt-only scoring; BPE_SHARED_EXCESS.md), matched_<mat>.png,
-plotted wherever its points exist.
+And the interface with the FLUKA-matched settings outside the hadronic swap:
+  v114m  allhad_c0h0_v114m: NRESP71 carbon break-up, radioactive decay off
+         for prompt-only scoring (BPE_SHARED_EXCESS.md)
+  v114u  allhad_c0h0_v114u, the unified configuration that supersedes it:
+         NRESP71, capture isotope by cross section (CaptureIsoSelectXS),
+         radioactive decay on, prompt-only scorers by decay type
+         (W_DECAY_EDEP.md). Compared with FLUKA as prompt; the decay-
+         included totals are in summary.csv as allhad_c0h0_v114u_total.
+matched_<mat>.png shows default / v114m / v114u; the per-point figures draw
+v114u as the matched curve.
 
 Observables and errors as analyze_wave2.py. Outputs in results/v114/analysis/:
   summary.csv, ratios.csv   as analyze_wave2.py, plus the version arms
@@ -44,9 +50,10 @@ REF = "fluka_none"
 NATIVE, IFACE = "native_v114", "allhad_c0h0_v114"
 OLD, DIRFIX = "allhad_c0h0", "allhad_c0h0_dirfix"
 MATCHED = "allhad_c0h0_v114m"
+UNIFIED = "allhad_c0h0_v114u"
 PAIRS = [("native/FLUKA", NATIVE), ("interface/FLUKA", IFACE),
          ("interface 11.2.0/FLUKA", OLD), ("interface 11.2.0 dirfix/FLUKA", DIRFIX),
-         ("interface matched/FLUKA", MATCHED)]
+         ("interface matched/FLUKA", MATCHED), ("interface unified/FLUKA", UNIFIED)]
 TITLES = {"BdxNeut": "Neutrons exiting", "BdxProt": "Protons exiting", "BdxPhot": "Photons exiting",
           "BdxElec": "e± exiting", "Edep_total": "Energy deposited", "NeutTL_total": "Neutron track length"}
 MAT_LABEL = {"W": "Tungsten, 50 cm", "BPE": "Borated polyethylene, 10.5 cm"}
@@ -54,9 +61,9 @@ CONFIGS = [  # per-point figures: (config key, legend label, colour, line style)
     ("fluka_none", "FLUKA standalone (PRECISIO)", "#000000", "--"),
     (NATIVE, "G4 11.4.2 native (FTFP_BERT_HP)", "#eb6834", "-"),
     (IFACE, "G4 11.4.2 + FLUKA.CERN interface", "#2a78d6", "-"),
-    (MATCHED, "G4 11.4.2 + interface, FLUKA-matched", "#1baf7a", "-"),   # categorical slot 3
+    (UNIFIED, "G4 11.4.2 + interface, unified matched (prompt)", "#1baf7a", "-"),   # categorical slot 3
 ]
-OPTIONAL = {MATCHED}   # drawn where its points exist (W comes from OSPool later)
+OPTIONAL = {UNIFIED}   # drawn where its points exist
 
 
 def load():
@@ -64,12 +71,14 @@ def load():
     w2, m2 = aw.collect("wave2")
     fix, m3 = aw.collect("dirfix")
     matched, m4 = aw.collect("v114m")
+    unified, m5 = aw.collect("v114u")
     for k, v in w2.items():
         if k[2] in (REF, OLD):
             data[k] = v
     data.update(fix)
     data.update(matched)
-    missing += m4 + [m for m in m2 + m3 if "fluka_none" in m or "allhad_c0h0_" in m]
+    data.update(unified)
+    missing += m4 + m5 + [m for m in m2 + m3 if "fluka_none" in m or "allhad_c0h0_" in m]
     if missing:
         print(f"{len(missing)} job(s) without usable output (skipped): {', '.join(missing[:8])}")
     return data
@@ -96,7 +105,7 @@ def tables(data):
                 continue
             for o in aw.OBSERVABLES:
                 rows.append([mat, f"{e:g}", label, o, *aw.ratio(stats[(mat, e, num, o)], stats[(mat, e, REF, o)])])
-            if num not in (NATIVE, IFACE, MATCHED):
+            if num not in (NATIVE, IFACE, MATCHED, UNIFIED):
                 continue
             for key in aw.PROFILES:
                 zlo, zhi, mn, en = aw.profile_stats(data[(mat, e, num)], key)
@@ -207,8 +216,10 @@ def main():
     # matched settings; distinct markers again.
     small_multiples(rows, {
         "interface/FLUKA": dict(color="#2a78d6", marker="o", label="default settings"),
-        "interface matched/FLUKA": dict(color="#1baf7a", marker="^",
-                                        label="FLUKA-matched (NRESP71, prompt-only scoring)")},
+        "interface matched/FLUKA": dict(color="#86b6ef", marker="v",
+                                        label="v114m: NRESP71, decay off"),
+        "interface unified/FLUKA": dict(color="#1baf7a", marker="^",
+                                        label="unified: NRESP71, capture fix, decay on, prompt scored")},
         "G4 11.4.2 + FLUKA.CERN interface vs FLUKA, default vs matched settings", "matched")
     if "--no-figures" not in sys.argv:
         point_figures(data)

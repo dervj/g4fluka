@@ -86,7 +86,7 @@ def main():
         prompt = [prompt_sample(ex) for d in dirs if (ex := aw.extract(d)) is not None]
         rows = [("v114 default (decay on, total)", [s for s, _ in v114.get((mat, e, "allhad_c0h0_v114"), [])]),
                 ("v114m (decay off)", [s for s, _ in v114m.get((mat, e, "allhad_c0h0_v114m"), [])]),
-                ("v114u total (decay on)", [s for s, _ in val.get((mat, e, "allhad_c0h0_v114u"), [])]),
+                ("v114u total (decay on)", [s for s, _ in val.get((mat, e, "allhad_c0h0_v114u_total"), [])]),
                 ("v114u PROMPT", prompt)]
         L.append("")
         L.append(f"=== {mat} {e:g} MeV")
@@ -96,7 +96,7 @@ def main():
                 continue
             L.append(f"{lab:34}" + "".join(
                 f"{fmt(*aw.mean_err([s[o] / f[o] for s in ss])):>18}" for o in OBS) + f"   {len(ss)}")
-        tot = [s for s, _ in val.get((mat, e, "allhad_c0h0_v114u"), [])]
+        tot = [s for s, _ in val.get((mat, e, "allhad_c0h0_v114u_total"), [])]
         if tot and prompt:
             L.append("  delayed share of v114u total: " + "  ".join(
                 f"{o} {1 - np.mean([p[o] for p in prompt]) / np.mean([t[o] for t in tot]):.4f}" for o in OBS))

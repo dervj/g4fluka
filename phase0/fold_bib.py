@@ -19,7 +19,7 @@ in for the spectrum below it.
 
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 fold_bib.py [--g4v114] [spectrum.csv]
 
---g4v114 folds the Geant4 11.4.2 grid (campaigns v114 and v114m) instead of
+--g4v114 folds the Geant4 11.4.2 grid (campaigns v114, v114m, v114u) instead of
 11.2.0 (wave2, wave3); outputs get the suffix _g4v114. A configuration
 missing any grid point for a material is skipped for that material.
 """
@@ -51,7 +51,9 @@ CONFIGS_V114 = [
     ("v114", "native_v114", "G4 11.4.2 native", "#eb6834", "s"),
     ("v114", "allhad_c0h0_v114", "G4 11.4.2 + interface", "#2a78d6", "o"),
     # FLUKA-matched settings (NRESP71, prompt-only scoring; BPE_SHARED_EXCESS.md)
-    ("v114m", "allhad_c0h0_v114m", "G4 11.4.2 + interface, FLUKA-matched", "#1baf7a", "^"),
+    ("v114m", "allhad_c0h0_v114m", "G4 11.4.2 + interface, v114m (decay off)", "#86b6ef", "v"),
+    # unified matched configuration, prompt-only scorers (W_DECAY_EDEP.md)
+    ("v114u", "allhad_c0h0_v114u", "G4 11.4.2 + interface, unified matched", "#1baf7a", "^"),
 ]
 
 

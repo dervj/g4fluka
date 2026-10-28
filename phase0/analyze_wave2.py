@@ -77,16 +77,19 @@ def one(ex, pattern):
     return hits[0]
 
 
-def g4_sample(ex):
-    """Scalars, depth profiles and exit spectra from one G4 seed."""
+def g4_sample(ex, prompt=False):
+    """Scalars, depth profiles and exit spectra from one G4 seed. prompt=True
+    reads the prompt-only copies (*Prompt_*.csv: no ground-state radioactive-
+    decay descendants; TrackingAction.hh), the ones to compare with FLUKA."""
+    P = "Prompt" if prompt else ""
     s, prof = {}, {}
     for o in SPECTRA:
-        a = np.loadtxt(one(ex, f"{o}_*.csv"), delimiter=",", comments="#")
+        a = np.loadtxt(one(ex, f"{o}{P}_*.csv"), delimiter=",", comments="#")
         prof[f"spec:{o}"] = (a[:, 0], a[:, 1], a[:, 2])
         if o in BDX:
             s[o] = float(np.sum(a[:, 2] * (a[:, 1] - a[:, 0])))
-    e = np.loadtxt(one(ex, "Edep_Zproj_*.csv"), delimiter=",", comments="#")
-    n = np.loadtxt(one(ex, "NeutFlux_Zproj_*.csv"), delimiter=",", comments="#")
+    e = np.loadtxt(one(ex, f"Edep{P}_Zproj_*.csv"), delimiter=",", comments="#")
+    n = np.loadtxt(one(ex, f"NeutFlux{P}_Zproj_*.csv"), delimiter=",", comments="#")
     nf = n[:, 2] * G4_NEUT_VOXEL_AREA
     s["Edep_total"] = float(e[:, 2].sum())
     s["NeutTL_total"] = float(np.sum(nf * (n[:, 1] - n[:, 0])))
@@ -122,7 +125,10 @@ def fluka_samples(ex):
 
 
 def collect(campaign):
-    """(material, energy, config) -> list of (scalars, profiles) samples."""
+    """(material, energy, config) -> list of (scalars, profiles) samples.
+    G4 jobs with prompt-only scorers (unified configuration, v114u): config
+    holds the prompt sample, which is what the FLUKA reference (no RADDECAY)
+    scores, and config + "_total" the decay-included one."""
     data = defaultdict(list)
     missing = []
     for jobdir in sorted((RESULTS / campaign).glob("*_s[0-9][0-9]")):
@@ -133,6 +139,10 @@ def collect(campaign):
         ex = extract(jobdir)
         if ex is None:
             missing.append(jobdir.name)
+            continue
+        if code == "g4" and list(ex.rglob("EdepPrompt_Zproj_*.csv")):
+            data[(mat, float(e), cfg)].extend(g4_sample(ex, prompt=True))
+            data[(mat, float(e), cfg + "_total")].extend(g4_sample(ex))
             continue
         samples = g4_sample(ex) if code == "g4" else fluka_samples(ex)
         data[(mat, float(e), cfg)].extend(samples)
