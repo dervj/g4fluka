@@ -66,6 +66,41 @@ public:
     }
 };
 
+#ifdef G4_USE_FLUKA
+#include "FLUKAInelasticScatteringXS.hh"
+#include "FLUKANuclearInelasticModel.hh"
+#include "G4Gamma.hh"
+#include "G4HadronInelasticProcess.hh"
+#include "G4PhysicsListHelper.hh"
+#include "G4ProcessManager.hh"
+
+// G4FLUKA_PHOTONUC=fluka (diagnostic, interface modes only): gamma's
+// photonNuclear rebuilt with the FLUKA interface's cross section and final
+// state, which the backend supports for photons (kproj 7: PPHCHO cross
+// section, EVENTV final state) but the shipped constructor never registers.
+// Needs /process/em/UseGeneralProcess false, since with the general process
+// photonNuclear lives inside it rather than in gamma's process list.
+class FlukaPhotoNuclear : public G4VPhysicsConstructor
+{
+public:
+    FlukaPhotoNuclear() : G4VPhysicsConstructor("FlukaPhotoNuclear") {}
+    void ConstructParticle() override {}
+    void ConstructProcess() override
+    {
+        G4ProcessManager* pm = G4Gamma::Gamma()->GetProcessManager();
+        G4VProcess* stock = pm->GetProcess("photonNuclear");
+        if (!stock)
+            G4Exception("FlukaPhotoNuclear", "pn001", FatalException,
+                        "gamma has no photonNuclear process (UseGeneralProcess must be false)");
+        pm->RemoveProcess(stock);
+        auto* proc = new G4HadronInelasticProcess("photonNuclear", G4Gamma::Gamma());
+        proc->AddDataSet(new FLUKAInelasticScatteringXS());
+        proc->RegisterMe(new FLUKANuclearInelasticModel());
+        G4PhysicsListHelper::GetPhysicsListHelper()->RegisterProcess(proc, G4Gamma::Gamma());
+    }
+};
+#endif
+
 #ifdef G4FLUKA_CELERITAS
 // Celeritas (GPU EM offload): e-/e+/gamma handed to Celeritas through the
 // Geant4 tracking manager. CELER_DISABLE=1 at run time gives plain Geant4
@@ -157,6 +192,14 @@ int main(int argc, char** argv)
         G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- capture isotope by cross section (CaptureIsoSelectXS) ***\n" << G4endl;
         physicsList->RegisterPhysics(new CaptureIsoXS);
     }
+#ifdef G4_USE_FLUKA
+    if (const char* env = std::getenv("G4FLUKA_PHOTONUC"); env && G4String(env) == "fluka") {
+        if (!usingFlukaInterface)
+            G4Exception("g4fluka", "pn002", FatalException, "G4FLUKA_PHOTONUC=fluka needs an interface mode");
+        G4cout << "\n*** g4fluka: G4FLUKA_PHOTONUC=fluka -- photonNuclear from the FLUKA interface ***\n" << G4endl;
+        physicsList->RegisterPhysics(new FlukaPhotoNuclear);
+    }
+#endif
 #ifdef G4FLUKA_CELERITAS
     auto& celerTmi = celeritas::TrackingManagerIntegration::Instance();
     physicsList->RegisterPhysics(new celeritas::TrackingManagerConstructor(&celerTmi));
