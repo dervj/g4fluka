@@ -39,17 +39,14 @@
 #include "G4VPhysicsConstructor.hh"
 #include "G4PhysListUtil.hh"
 #include "G4HadronicProcess.hh"
-#include "G4NeutronHPCaptureXS.hh"
+#include "G4CrossSectionDataStore.hh"
+#include "CaptureIsoSelectXS.hh"
 #include "G4Neutron.hh"
 
-// Stock FTFP_BERT_HP pairs nRadCaptureHP (G4NeutronRadCaptureHP), which
-// captures on whatever isotope G4CrossSectionDataStore::SampleZandA picked,
-// with G4NeutronHPCaptureData, whose GetIsoCrossSection ignores Z/A and
-// returns the element cross section -- so the capturing isotope is sampled
-// by abundance alone (natural W: 183W 14% of captures vs ~24% weighted by
-// cross section, as FLUKA does; phase0/W_DECAY_EDEP.md). Registered last,
-// this adds G4NeutronHPCaptureXS (same G4NDL data, per isotope) on top of
-// the capture data store; the element capture rate is unchanged.
+// G4FLUKA_CAPXS=hp: capture isotope chosen by cross section, not abundance
+// (CaptureIsoSelectXS.hh; phase0/W_DECAY_EDEP.md). Registered last, so it
+// runs after the hadron physics has built nCapture; the element capture
+// rate stays the stock G4NeutronHPCaptureData one.
 class CaptureIsoXS : public G4VPhysicsConstructor
 {
 public:
@@ -57,8 +54,15 @@ public:
     void ConstructParticle() override {}
     void ConstructProcess() override
     {
-        if (G4HadronicProcess* cap = G4PhysListUtil::FindCaptureProcess(G4Neutron::Neutron()))
-            cap->AddDataSet(new G4NeutronHPCaptureXS);
+        G4HadronicProcess* cap = G4PhysListUtil::FindCaptureProcess(G4Neutron::Neutron());
+        G4VCrossSectionDataSet* stock = nullptr;
+        if (cap)
+            for (auto* ds : cap->GetCrossSectionDataStore()->GetDataSetList())
+                if (ds->GetName() == "NeutronHPCaptureXS") stock = ds;
+        if (!stock)
+            G4Exception("CaptureIsoXS", "capxs001", FatalException,
+                        "nCapture has no NeutronHPCaptureXS (G4NeutronHPCaptureData) data set");
+        cap->AddDataSet(new CaptureIsoSelectXS(stock));
     }
 };
 
@@ -150,7 +154,7 @@ int main(int argc, char** argv)
     physicsList->SetDefaultCutValue(0.1*mm);
     // G4FLUKA_CAPXS=hp: per-isotope capture XS (see CaptureIsoXS above).
     if (const char* env = std::getenv("G4FLUKA_CAPXS"); env && G4String(env) == "hp") {
-        G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- G4NeutronHPCaptureXS added to nCapture ***\n" << G4endl;
+        G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- capture isotope by cross section (CaptureIsoSelectXS) ***\n" << G4endl;
         physicsList->RegisterPhysics(new CaptureIsoXS);
     }
 #ifdef G4FLUKA_CELERITAS

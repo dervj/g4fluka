@@ -27,10 +27,10 @@
 #           the FLUKA reference (no RADDECAY); BdxPhot has no time cut.
 #           Superseded by the *Prompt_*.csv scorers (TrackingAction.hh): in W
 #           it also drops isomer energy FLUKA emits promptly (W_DECAY_EDEP.md)
-#     capxs  G4FLUKA_CAPXS=hp: nCapture also gets G4NeutronHPCaptureXS, so the
+#     capxs  G4FLUKA_CAPXS=hp: nCapture gets CaptureIsoSelectXS on top, so the
 #           capturing isotope is weighted by its cross section (stock
-#           G4NeutronHPCaptureData gives every isotope the element value;
-#           W_DECAY_EDEP.md)
+#           G4NeutronHPCaptureData gives every isotope the element value);
+#           the element capture rate stays stock (W_DECAY_EDEP.md)
 #     v114u  not a switch: run build_g4v114u.sh's binary (11.4.2 + prompt
 #           tagging + CAPXS), chosen by g4.sub G4V114U=1; with g4v114
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
@@ -168,10 +168,10 @@ fi
 # capture cross section: with capxs the per-isotope set leads the nCapture list
 first_cap=$(grep -A6 "Process: nCapture" g4.log | grep -m1 "Cr_sctns:" | awk '{print $2}')
 if [[ "$CAPXS" == 1 ]]; then
-  grep -q "G4FLUKA_CAPXS=hp -- G4NeutronHPCaptureXS added" g4.log && [[ "$first_cap" == neutronCaptureHP: ]] \
+  grep -q "G4FLUKA_CAPXS=hp -- capture isotope by cross section" g4.log && [[ "$first_cap" == CaptureIsoSelectXS: ]] \
     || fail "capxs check failed (first nCapture XS: $first_cap)" 4
 else
-  [[ "$first_cap" != neutronCaptureHP: ]] || fail "capxs unexpectedly active" 4
+  [[ "$first_cap" != CaptureIsoSelectXS: ]] || fail "capxs unexpectedly active" 4
 fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
