@@ -9,7 +9,9 @@
 #            largest homogeneous block of muoncollider-CVMFS EL9 slots
 #   zen2     AMD family 23 model 49 (EPYC Rome), several sites -- cross-check
 # LEANBIN is build_lean/g4fluka (-DG4FLUKA_LEAN=ON, Release), staged under
-# its md5 name like the production binary (make_jobs.py checks it).
+# its md5 name like the production binary (make_jobs.py checks it). It was
+# removed from OSDF on 2026-10-27 (CPU-timing campaign done); restage
+# phase0/binaries/g4fluka_lean under this name to rerun.
 OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
 LEANBIN = $(OSDF)/g4fluka_lean_3aaae855f7b7
 RUNTIME = $(OSDF)/fluka_runtime_4-5.2_full.tar.gz

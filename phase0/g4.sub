@@ -10,6 +10,9 @@
 # The FLUKA core runtime tarball (171 MB) is only needed by interface jobs.
 # make_jobs.py writes native jobs to a separate list, submitted with
 # NATIVE=1 so they don't receive it.
+# Binaries of finished campaigns (all G4BIN names below except G4V114U's)
+# were removed from OSDF on 2026-10-27; to rerun one, restage its frozen copy
+# from phase0/binaries/ under the same name (make_jobs.py checks this).
 # Inputs come from OSDF (cached near the workers; staged by stage_runtime.sh
 # into the futurecolliders project area). The binary's name carries its md5
 # prefix because OSDF caches by name -- make_jobs.py refuses to write jobs
@@ -41,10 +44,9 @@ else
   SITE_REQ = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9)
 endif
 # Unified matched configuration (G4V114U=1, together with G4V114=1):
-# build_g4v114u.sh binary. Not staged yet -- make_jobs.py refuses to write
-# jobs until this names the staged file.
+# build_g4v114u.sh binary (campaign v114u).
 if defined G4V114U
-  G4BIN = $(OSDF)/g4fluka114u_NOT_STAGED
+  G4BIN = $(OSDF)/g4fluka114u_d7132382e370
 endif
 
 universe   = vanilla
