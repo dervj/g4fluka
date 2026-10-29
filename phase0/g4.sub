@@ -44,9 +44,11 @@ else
   SITE_REQ = (HAS_CVMFS_muoncollider_cern_ch =?= true) && (OpSysMajorVer >= 9)
 endif
 # Unified matched configuration (G4V114U=1, together with G4V114=1):
-# build_g4v114u.sh binary (campaign v114u).
+# build_g4v114u.sh binary. Campaigns v114u, v114u_ext, v114n, photonuc_v114u
+# ran g4fluka114u_d7132382e370 (frozen as binaries/g4fluka114u_d7132382e370);
+# v114p and photonuc_v114p (adds the PR #119 capture fix) run:
 if defined G4V114U
-  G4BIN = $(OSDF)/g4fluka114u_d7132382e370
+  G4BIN = $(OSDF)/g4fluka114u_14f3acd99cf4
 endif
 
 universe   = vanilla

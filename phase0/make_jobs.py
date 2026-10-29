@@ -71,6 +71,9 @@ G4_CONFIGS = {
     # RadioactiveDecay ON; prompt-only observables from the *Prompt_*.csv
     # scorers (decay-type tagging), totals from the usual ones.
     "allhad_c0h0_v114u": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs"),
+    # the unified configuration with the upstream capture fix (Geant4 PR #119)
+    # in place of CaptureIsoSelectXS; same binary family (build_g4v114u.sh)
+    "allhad_c0h0_v114p": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119"),
     # Stock FTFP_BERT_HP run on the unified binary, for its prompt scorers:
     # the paper's G4-default arm, scored like FLUKA and the unified config
     "native_v114u":      ("native", 0, 0, 0, "g4v114,v114u"),
@@ -235,6 +238,13 @@ CAMPAIGNS["v114n"] = [
     ("g4", "native_v114u", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
     for mat in ("W", "BPE") for e in WAVE2_ENERGIES
 ]
+# The paper's unified arm with the PR #119 capture fix: the v114u + v114u_ext
+# grid (10 seeds per point in one campaign) and photonuc_v114u's grid.
+CAMPAIGNS["v114p"] = [
+    ("g4", "allhad_c0h0_v114p", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
+CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
 CAMPAIGNS["smoke_v114"] =[("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
@@ -248,6 +258,10 @@ CAMPAIGNS["photonuc"] = [
 # flukapn jobs are the reference (analyze_photonuc.py --ref=photonuc).
 CAMPAIGNS["photonuc_v114u"] = [
     ("g4", "allhad_c0h0_v114u", mat, e, max(ng, 10), nevg, 1, part)
+    for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
+]
+CAMPAIGNS["photonuc_v114p"] = [
+    ("g4", "allhad_c0h0_v114p", mat, e, max(ng, 10), nevg, 1, part)
     for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
 ]
 

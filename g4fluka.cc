@@ -46,20 +46,29 @@
 #include "G4HadronicProcess.hh"
 #include "G4CrossSectionDataStore.hh"
 #include "CaptureIsoSelectXS.hh"
+#include "NeutronHPCaptureDataPR119.hh"
 #include "G4Neutron.hh"
 
 // G4FLUKA_CAPXS=hp: capture isotope chosen by cross section, not abundance
 // (CaptureIsoSelectXS.hh; phase0/W_DECAY_EDEP.md). Registered last, so it
 // runs after the hadron physics has built nCapture; the element capture
 // rate stays the stock G4NeutronHPCaptureData one.
+// G4FLUKA_CAPXS=pr119: instead, the upstream fix (Geant4 PR #119, Bugzilla
+// #2782) as a renamed copy of the patched G4NeutronHPCaptureData. The store
+// uses only its last data set, so on top it replaces the stock one at every
+// energy, as the patched class would.
 class CaptureIsoXS : public G4VPhysicsConstructor
 {
 public:
-    CaptureIsoXS() : G4VPhysicsConstructor("CaptureIsoXS") {}
+    explicit CaptureIsoXS(G4bool pr119) : G4VPhysicsConstructor("CaptureIsoXS"), fPR119(pr119) {}
     void ConstructParticle() override {}
     void ConstructProcess() override
     {
         G4HadronicProcess* cap = G4PhysListUtil::FindCaptureProcess(G4Neutron::Neutron());
+        if (cap && fPR119) {
+            cap->AddDataSet(new NeutronHPCaptureDataPR119);
+            return;
+        }
         G4VCrossSectionDataSet* stock = nullptr;
         if (cap)
             for (auto* ds : cap->GetCrossSectionDataStore()->GetDataSetList())
@@ -69,6 +78,9 @@ public:
                         "nCapture has no NeutronHPCaptureXS (G4NeutronHPCaptureData) data set");
         cap->AddDataSet(new CaptureIsoSelectXS(stock));
     }
+
+private:
+    G4bool fPR119;
 };
 
 #ifdef G4_USE_FLUKA
@@ -199,10 +211,15 @@ int main(int argc, char** argv)
         physicsList = new FTFP_BERT_HP();
     }
     if (!flukaShipped) physicsList->SetDefaultCutValue(0.1*mm);   // the shipped list keeps its own cuts
-    // G4FLUKA_CAPXS=hp: per-isotope capture XS (see CaptureIsoXS above).
+    // G4FLUKA_CAPXS=hp|pr119: per-isotope capture XS (see CaptureIsoXS above).
     if (const char* env = std::getenv("G4FLUKA_CAPXS"); env && G4String(env) == "hp") {
         G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- capture isotope by cross section (CaptureIsoSelectXS) ***\n" << G4endl;
-        physicsList->RegisterPhysics(new CaptureIsoXS);
+        physicsList->RegisterPhysics(new CaptureIsoXS(false));
+    } else if (env && G4String(env) == "pr119") {
+        G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=pr119 -- capture isotope by cross section (Geant4 PR #119) ***\n" << G4endl;
+        physicsList->RegisterPhysics(new CaptureIsoXS(true));
+    } else if (env) {
+        G4Exception("g4fluka", "capxs002", FatalException, "G4FLUKA_CAPXS must be hp or pr119");
     }
 #ifdef G4_USE_FLUKA
     if (const char* env = std::getenv("G4FLUKA_PHOTONUC"); env && G4String(env) == "fluka") {

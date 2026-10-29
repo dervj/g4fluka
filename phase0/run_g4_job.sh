@@ -31,6 +31,8 @@
 #           capturing isotope is weighted by its cross section (stock
 #           G4NeutronHPCaptureData gives every isotope the element value);
 #           the element capture rate stays stock (W_DECAY_EDEP.md)
+#     capxs119  G4FLUKA_CAPXS=pr119: instead, the upstream fix (Geant4 PR #119,
+#           Bugzilla #2782; src/NeutronHPCaptureDataPR119.cc) on top of nCapture
 #     v114u  not a switch: run build_g4v114u.sh's binary (11.4.2 + prompt
 #           tagging + CAPXS), chosen by g4.sub G4V114U=1; with g4v114
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
@@ -66,6 +68,7 @@ for o in ${G4OPTS//,/ }; do
     nordm) NORDM=1 ;;
     g4v114) G4V114=1 ;;
     capxs) CAPXS=1 ;;
+    capxs119) CAPXS=2 ;;
     v114u) ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
@@ -106,7 +109,11 @@ else
   export G4FLUKA_PHYSLIST=$MODE G4FLUKA_COALESCE=$COAL G4FLUKA_HEAVYFRAG=$HEAVY
 fi
 
-if [[ "$CAPXS" == 1 ]]; then export G4FLUKA_CAPXS=hp; else unset G4FLUKA_CAPXS; fi
+case "$CAPXS" in
+  1) export G4FLUKA_CAPXS=hp ;;
+  2) export G4FLUKA_CAPXS=pr119 ;;
+  *) unset G4FLUKA_CAPXS ;;
+esac
 
 mkdir -p work && cd work
 PE_CMD=""
@@ -170,8 +177,11 @@ first_cap=$(grep -A6 "Process: nCapture" g4.log | grep -m1 "Cr_sctns:" | awk '{p
 if [[ "$CAPXS" == 1 ]]; then
   grep -q "G4FLUKA_CAPXS=hp -- capture isotope by cross section" g4.log && [[ "$first_cap" == CaptureIsoSelectXS: ]] \
     || fail "capxs check failed (first nCapture XS: $first_cap)" 4
+elif [[ "$CAPXS" == 2 ]]; then
+  grep -q "G4FLUKA_CAPXS=pr119 -- capture isotope by cross section" g4.log && [[ "$first_cap" == NeutronHPCaptureXS_PR119: ]] \
+    || fail "capxs119 check failed (first nCapture XS: $first_cap)" 4
 else
-  [[ "$first_cap" != CaptureIsoSelectXS: ]] || fail "capxs unexpectedly active" 4
+  [[ "$first_cap" != CaptureIsoSelectXS: && "$first_cap" != NeutronHPCaptureXS_PR119: ]] || fail "capxs unexpectedly active" 4
 fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
