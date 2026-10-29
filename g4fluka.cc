@@ -24,6 +24,11 @@
 // stock FTFP_BERT_HP.
 #include "PhysicsListFluka.hh"
 #include "FLUKAParticleTable.hh"
+#ifdef G4FLUKA_SHIPPED
+// build_shipped.sh only: the interface's own example list, generated from the
+// shipped source with the class renamed and the two flags set off
+#include "ShippedFlukaList.hh"
+#endif
 #endif
 
 #include "G4RunManagerFactory.hh"
@@ -162,13 +167,15 @@ int main(int argc, char** argv)
     G4bool usingFlukaInterface = false;
     G4bool flukaXSOnly = false;   // native models + FLUKA XS only (diagnostic)
     G4bool flukaAllHadrons = false;   // interface_allhad: production config (all hadrons swapped)
+    G4bool flukaShipped = false;   // interface_shipped: the interface's example list (build_shipped.sh)
 #ifdef G4_USE_FLUKA
     if (const char* env = std::getenv("G4FLUKA_PHYSLIST")) {
         const G4String val(env);
         usingFlukaInterface = (val == "interface" || val == "fluka" || val == "nativemodel_flukaxs"
-                               || val == "interface_allhad");
+                               || val == "interface_allhad" || val == "interface_shipped");
         flukaXSOnly = (val == "nativemodel_flukaxs");
         flukaAllHadrons = (val == "interface_allhad");
+        flukaShipped = (val == "interface_shipped");
     }
 #endif
     if (!usingFlukaInterface) {
@@ -181,12 +188,17 @@ int main(int argc, char** argv)
     }
     if (usingFlukaInterface) {
 #ifdef G4_USE_FLUKA
-        physicsList = new PhysicsListFluka(1, true, flukaXSOnly, flukaAllHadrons);
+#  ifdef G4FLUKA_SHIPPED
+        if (flukaShipped) physicsList = new ShippedFlukaList(1);
+#  endif
+        if (flukaShipped && !physicsList)
+            G4Exception("g4fluka", "shipped001", FatalException, "interface_shipped needs build_shipped.sh");
+        if (!physicsList) physicsList = new PhysicsListFluka(1, true, flukaXSOnly, flukaAllHadrons);
 #endif
     } else {
         physicsList = new FTFP_BERT_HP();
     }
-    physicsList->SetDefaultCutValue(0.1*mm);
+    if (!flukaShipped) physicsList->SetDefaultCutValue(0.1*mm);   // the shipped list keeps its own cuts
     // G4FLUKA_CAPXS=hp: per-isotope capture XS (see CaptureIsoXS above).
     if (const char* env = std::getenv("G4FLUKA_CAPXS"); env && G4String(env) == "hp") {
         G4cout << "\n*** g4fluka: G4FLUKA_CAPXS=hp -- capture isotope by cross section (CaptureIsoSelectXS) ***\n" << G4endl;

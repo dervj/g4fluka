@@ -6,6 +6,8 @@ Draft for independent cross-checking **before** anything is reported upstream. W
 
 In stock `FTFP_BERT_HP` (Geant4 11.4.2), below 20 MeV the nCapture process chooses which isotope of a multi-isotope element captures the neutron. It weights each isotope by natural abundance only, not by abundance × that isotope's capture cross section. The element capture *rate* is correct. The capture final state is then built on the wrongly chosen isotope.
 
+**It appears with 11.4's capture model, not with the data.** The data sets' isotope cross sections were always abundance-only. The older capture model ignored them and chose the isotope itself. `G4NeutronRadCaptureHP`, which `FTFP_BERT_HP` uses from 11.4, trusts them.
+
 ## Code path (tag `v11.4.2`, github.com/Geant4/geant4)
 
 1. `source/physics_lists/builders/src/G4NeutronPHPBuilder.cc:79–84`: the capture process gets `G4NeutronRadCaptureHP` (model) and `G4NeutronHPCaptureData` (data set).
@@ -16,13 +18,21 @@ In stock `FTFP_BERT_HP` (Geant4 11.4.2), below 20 MeV the nCapture process choos
 4. `source/processes/hadronic/management/src/G4HadronicProcess.cc:341`: the sampled isotope goes into `targetNucleus`.
 5. `source/processes/hadronic/models/particle_hp/src/G4NeutronRadCaptureHP.cc:115–116, 137`: the model takes A and Z from that nucleus and de-excites the compound nucleus (A+1, Z).
 
+**Why the older model was not affected.** `G4ParticleHPCapture` is an alias of `G4NeutronHPCapture` (`G4ParticleHPCapture.hh:30`). It was `FTFP_BERT_HP`'s capture model before 11.4, and it is still the one in the FLUKA interface's example physics list.
+- `G4NeutronHPCapture.cc:65–100` (`ApplyYourself`): it re-samples the element itself from per-element cross sections, then calls `G4ParticleHPChannel::ApplyYourself(aTrack)` with the default `isoNumber = -1` (`G4ParticleHPChannel.hh:103–105`).
+- `G4ParticleHPChannel.cc:244–289`: with `isoNumber == -1`, the channel samples the isotope from its own per-isotope cross sections (`theIsotopeWiseData`).
+- `G4NeutronHPCapture.cc:105–117`: it then overwrites the target nucleus with that isotope.
+
+So the store's isotope choice was discarded before 11.4.
+
 ## Minimal reproducer (no project code)
 
 `phase0/capsel/capsel.cc`. It builds stock `FTFP_BERT_HP` on a NIST material and, at 0.0253 eV / 10 eV / 1 keV / 30 keV / 100 keV, prints for each isotope:
 - `store iso XS`: what the last nCapture data set returns from `GetIsoCrossSection`;
 - `HPCaptureXS iso`: the per-isotope value from the stock `G4NeutronHPCaptureXS` (same G4NDL files), as a reference;
 - `sampled`: the share of 200k `SampleZandA` calls that select this isotope;
-- `abund x sigma`: the share expected if selection were cross-section-weighted.
+- `abund x sigma`: the share expected if selection were cross-section-weighted;
+- `ParticleHPCaptureData`: `GetIsoCrossSection` of `G4ParticleHPCaptureData`, the data set `FTFP_BERT_HP` used before 11.4. It is also the element value for every isotope (W thermal 18.34 b, Gd 48 710 b), so the data-set side was always abundance-only.
 
 ```
 cd phase0/capsel && ./build.sh            # Geant4 11.4.2, LCG_110a, OSPool EL9 image
@@ -51,6 +61,9 @@ Project code (`W_DECAY_EDEP.md`); the cross-check doesn't need it.
 - Mean energy released per capture: 6.03 MeV in Geant4 vs 6.28 MeV in FLUKA.
 - Energy deposited is about 3% low at 0.1 MeV.
 - Per isotope, Geant4's capture energies sit on S_n, so the model itself is fine; only the selection is wrong.
+- Consistent with the model explanation:
+  - Geant4 11.2.0 `FTFP_BERT_HP` (old model) gave capture shares that agreed with FLUKA in the same tally (¹⁸³W 0.28, ¹⁸⁴W 0.24, ¹⁸⁵W 0.27, ¹⁸⁷W 0.20, by compound nucleus).
+  - The FLUKA interface's example list on 11.4.2 (old model) with `/process/had/particle_hp/use_photo_evaporation true` gives W energy deposited 0.999 ± 0.003 of FLUKA at 0.1 MeV with no fix, against 0.97 for stock 11.4.2 `FTFP_BERT_HP` (`results/shipped_test/analysis.txt`).
 
 ## What to cross-check
 
@@ -62,9 +75,10 @@ Project code (`W_DECAY_EDEP.md`); the cross-check doesn't need it.
    - the `particle_hp` History file;
    - `G4NeutronHPCaptureData.cc` on the master branch.
 5. Do other `_HP` lists (QGSP_BIC_HP, Shielding) use the same builder and data set?
+6. Confirm the model explanation in the 11.2/11.3 sources: which capture model did `G4NeutronPHPBuilder` use there, and in which release did it switch? (Our notes say 11.4, Geant4 problem report #2660; not re-checked here.)
 
 ## Not claimed
 
 - That anything is wrong with the element capture rate, the G4NDL data, or `G4NeutronRadCaptureHP`'s per-isotope physics.
 - That `G4NeutronHPCaptureXS` is the intended replacement. Using it as the capture rate changed thermal hydrogen capture in polyethylene from 0.332 b to 0.134 b in our tests (Doppler treatment). That may be a separate issue; it is not tested by `capsel`.
-- Anything about Geant4 versions other than 11.4.2.
+- Anything about Geant4 versions other than 11.4.2, beyond the 11.2.0 tally above.

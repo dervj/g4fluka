@@ -6,6 +6,8 @@
 //   1. prints, per isotope, the capture cross section the nCapture data
 //      store's data sets return (GetIsoCrossSection), next to the per-isotope
 //      value of G4NeutronHPCaptureXS (same G4NDL files);
+//      and of G4ParticleHPCaptureData (the data set FTFP_BERT_HP used before
+//      11.4, and the FLUKA interface's example list still uses);
 //   2. samples the store's isotope choice (SampleZandA) N times and prints
 //      the shares, next to abundance and abundance x per-isotope sigma.
 //
@@ -21,6 +23,7 @@
 #include "G4Material.hh"
 #include "G4NistManager.hh"
 #include "G4NeutronHPCaptureXS.hh"
+#include "G4ParticleHPCaptureData.hh"
 #include "G4Neutron.hh"
 #include "G4Nucleus.hh"
 #include "G4PVPlacement.hh"
@@ -72,6 +75,8 @@ int main(int argc, char** argv)
 
     auto* isoXS = new G4NeutronHPCaptureXS;   // per-isotope reference, same G4NDL files
     isoXS->BuildPhysicsTable(*G4Neutron::Neutron());
+    auto* oldData = new G4ParticleHPCaptureData;   // pre-11.4 data set
+    oldData->BuildPhysicsTable(*G4Neutron::Neutron());
     G4VCrossSectionDataSet* used = store->GetDataSetList().back();
 
     for (G4double e : {0.0253*eV, 10*eV, 1*keV, 30*keV, 100*keV}) {
@@ -80,8 +85,8 @@ int main(int argc, char** argv)
             const std::size_t n = elm->GetNumberOfIsotopes();
             if (n < 2) continue;
             std::printf("\nE = %g eV, element %s\n", e / eV, elm->GetName().c_str());
-            std::printf("  %-6s %9s %16s %18s %9s %13s\n", "iso", "abund", "store iso XS [b]",
-                        "HPCaptureXS iso [b]", "sampled", "abund x sigma");
+            std::printf("  %-6s %9s %16s %18s %9s %13s %22s\n", "iso", "abund", "store iso XS [b]",
+                        "HPCaptureXS iso [b]", "sampled", "abund x sigma", "ParticleHPCaptureData [b]");
             const G4double* ab = elm->GetRelativeAbundanceVector();
             G4double norm = 0.;
             std::map<int, G4double> ref;
@@ -103,9 +108,10 @@ int main(int argc, char** argv)
             for (std::size_t j = 0; j < n; ++j) {
                 const G4Isotope* iso = elm->GetIsotope((G4int)j);
                 const G4double sx = used->GetIsoCrossSection(&dp, elm->GetZasInt(), iso->GetN(), iso, elm, mat);
-                std::printf("  %-6s %9.4f %16.4g %18.4g %9.4f %13.4f\n", iso->GetName().c_str(), ab[j],
+                const G4double ox = oldData->GetIsoCrossSection(&dp, elm->GetZasInt(), iso->GetN(), iso, elm, mat);
+                std::printf("  %-6s %9.4f %16.4g %18.4g %9.4f %13.4f %22.4g\n", iso->GetName().c_str(), ab[j],
                             sx / barn, ref[iso->GetN()] / barn,
-                            tot ? double(count[iso->GetN()]) / tot : 0., ab[j] * ref[iso->GetN()] / norm);
+                            tot ? double(count[iso->GetN()]) / tot : 0., ab[j] * ref[iso->GetN()] / norm, ox / barn);
             }
         }
     }

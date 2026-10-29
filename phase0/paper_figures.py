@@ -2,8 +2,9 @@
 """
 paper_figures.py -- publication figures for the slab comparison: standalone
 FLUKA vs Geant4 11.4.2 + FLUKA.CERN interface in the unified configuration
-(allhad_c0h0_v114u, prompt scorers), optionally with stock Geant4 11.4.2
-(FTFP_BERT_HP, campaign v114) as a third arm (--native).
+(allhad_c0h0_v114u, prompt scorers; campaigns v114u + v114u_ext, 10 seeds),
+optionally with stock Geant4 11.4.2 (FTFP_BERT_HP; campaign v114n, run on the
+unified binary for its prompt scorers, 10 seeds) as a third arm (--native).
 
 Replaces the study figures (analyze_v114.py ratios/matched/version,
 plot_wave2.py per-point spectra, fold_bib.py) for the paper. Those carry the
@@ -22,12 +23,12 @@ Outputs in results/paper/ (PDF + PNG; suffix _native with --native):
   ratios_vs_energy        ratio to FLUKA vs beam energy, W | BPE columns
   spectra_<particle>      exit spectra E dPhi/dE at three beam energies,
                           W and BPE rows, ratio panels below each
-  bib_folded              ratios folded with the BIB_v9 in-time neutron
-                          spectrum (count- and energy-weighted)
+  bib_folded.csv          ratios folded with the BIB_v9 in-time neutron
+                          spectrum, energy-weighted (a table for the text;
+                          the folded figure was dropped as too dense)
 
-Caveat for --native: v114 native has no prompt scorers, so its photons and
-energy deposited include radioactive decay, which the FLUKA reference
-doesn't score (BPE_SHARED_EXCESS.md, W_DECAY_EDEP.md).
+All Geant4 arms are prompt-scored, like the FLUKA reference (no RADDECAY).
+An arm may pool campaigns: "v114u+v114u_ext".
 
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 paper_figures.py [--native]
 """
@@ -47,8 +48,8 @@ import plot_wave2 as pw  # noqa: E402
 
 OUT = aw.RESULTS / "paper"
 REF = ("wave2", "fluka_none")
-UNIFIED = ("v114u", "allhad_c0h0_v114u")
-NATIVE = ("v114", "native_v114")
+UNIFIED = ("v114u+v114u_ext", "allhad_c0h0_v114u")
+NATIVE = ("v114n", "native_v114u")
 STYLE = {  # (campaign, config) -> label, colour, marker, step line style
     REF: dict(label="FLUKA 4-5.2", color="#000000", marker="D", ls="--", mfc="white"),
     UNIFIED: dict(label="Geant4 11.4.2 + FLUKA.CERN interface", color="#2a78d6", marker="o", ls="-", mfc=None),
@@ -61,7 +62,7 @@ OBS = [("BdxNeut", "Neutrons exiting"), ("NeutTL_total", "Neutron track length")
 SPECTRUM_ENERGIES = (10.0, 100.0, 500.0)   # MeV; per-particle overrides below
 SPECTRA = {  # key -> (file stem, axis particle name, beam energies, rebin, lowest GeV shown)
     "BdxNeut": ("neutron", "Neutron", SPECTRUM_ENERGIES, 2, 1e-9),
-    "BdxPhot": ("photon", "Photon", SPECTRUM_ENERGIES, 2, None),
+    "BdxPhot": ("photon", "Photon", (50.0, 200.0, 1000.0), 2, None),   # W photons <=10 MeV are noise
     "BdxProt": ("proton", "Proton", (50.0, 200.0, 500.0), 2, None),
 }
 RATIO_LIM = (0.5, 1.5)      # spectrum ratio panels
@@ -89,18 +90,19 @@ def save(fig, name):
 
 
 class Data:
-    """Samples per campaign; get() keys by (campaign, config) arm."""
+    """Samples per campaign; get() keys by (campaigns, config) arm, pooling
+    the samples of "+"-joined campaigns."""
 
     def __init__(self, arms):
         self.camps = {}
-        for camp in {a[0] for a in arms}:
+        for camp in {c for a in arms for c in a[0].split("+")}:
             d, missing = aw.collect(camp)
             if missing:
                 print(f"{camp}: {len(missing)} job(s) without usable output skipped")
             self.camps[camp] = d
 
     def get(self, arm, mat, e):
-        return self.camps[arm[0]].get((mat, e, arm[1]))
+        return sum((self.camps[c].get((mat, e, arm[1]), []) for c in arm[0].split("+")), [])
 
     def grid(self, mat):
         return sorted({k[1] for k in self.camps[REF[0]] if k[0] == mat and k[2] == REF[1]})
@@ -245,52 +247,29 @@ def spectra(data, arms, suffix):
 
 
 def bib_folded(data, arms, suffix):
+    """Energy-weighted BIB folding as a table (CSV + stdout), one row per
+    material and observable, one column pair per Geant4 arm."""
     spec = fb.load_spectrum(fb.DEFAULT_SPECTRUM)
     g4 = [a for a in arms if a != REF]
-    obs = [o for o in OBS if o[0] != "BdxProt"]
-    xlim = (0.85, 1.15)
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.4), sharey=True)
-    rows = [(mat, o, name) for mat in ("W", "BPE") for o, name in obs]
-    y = np.arange(len(rows))[::-1].astype(float)
-    y[len(obs):] -= 0.6   # gap between the materials
-    for ax, wname in zip(axes, ("count", "energy")):
-        for k, arm in enumerate(g4):
-            vals = []
-            for mat, o, _ in rows:
-                g = data.grid(mat)
-                pts = dict((p[0], p[1:]) for p in ratio_points(data, arm, mat, o))
+    lines = ["material,observable," + ",".join(f"{a[1]},{a[1]}_err" for a in g4)]
+    for mat in ("W", "BPE"):
+        g = data.grid(mat)
+        w = fb.weights(g, spec, True)
+        w = w / w.sum()
+        for o, name in OBS:
+            cells = []
+            for arm in g4:
+                pts = {p[0]: p[1:] for p in ratio_points(data, arm, mat, o)}
                 if len(pts) < len(g):
-                    vals.append((np.nan, 0.0))
+                    cells += ["", ""]
                     continue
                 r = np.array([pts[e][0] for e in g])
                 err = np.array([pts[e][1] for e in g])
-                w = fb.weights(g, spec, wname == "energy")
-                w = w / w.sum()
-                vals.append((float(np.sum(w * r)), float(math.sqrt(np.sum((w * err) ** 2)))))
-            v, e = map(np.array, zip(*vals))
-            off = (k - (len(g4) - 1) / 2) * 0.22
-            st = STYLE[arm]
-            ok = np.isfinite(v)
-            inside = ok & (v >= xlim[0]) & (v <= xlim[1])
-            ax.errorbar(v[inside], (y - off)[inside], xerr=e[inside], fmt=st["marker"], color=st["color"],
-                        mfc=st["mfc"] or st["color"], markersize=4.5, elinewidth=0.9, capsize=1.5,
-                        linestyle="none", label=st["label"])
-            for vv, yy in zip(v[ok & ~inside], (y - off)[ok & ~inside]):
-                edge = xlim[1] if vv > xlim[1] else xlim[0]
-                ax.annotate(f"{vv:.2f}", xy=(edge, yy), xytext=(edge - math.copysign(0.05, vv - 1), yy),
-                            color=st["color"], fontsize=6.5, va="center", ha="center",
-                            arrowprops=dict(arrowstyle="->", color=st["color"], linewidth=0.8))
-        ax.axvline(1.0, color="#555555", linewidth=0.8, linestyle="--", zorder=0)
-        ax.axhline(y[len(obs) - 1] - 0.8, color="#bbbbbb", linewidth=0.6)
-        ax.set_xlim(*xlim)
-        ax.set_xlabel(f"BIB {wname}-weighted ratio to FLUKA")
-        ax.grid(True, axis="x", color="#e8e8e8", linewidth=0.5)
-        ax.tick_params(axis="y", length=0, right=False)
-    axes[0].set_yticks(y, [f"{mat}: {name.lower()}" for mat, _, name in rows])
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=len(g4), frameon=False, bbox_to_anchor=(0.5, 1.04))
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
-    save(fig, f"bib_folded{suffix}")
+                cells += [f"{np.sum(w * r):.3f}", f"{math.sqrt(np.sum((w * err) ** 2)):.3f}"]
+            lines.append(f"{mat},{o}," + ",".join(cells))
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"bib_folded{suffix}.csv").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
 
 
 def main():
