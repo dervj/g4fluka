@@ -30,7 +30,8 @@ import postprocess as pp
 OUT = aw.RESULTS / "wdecay"
 ENERGIES = [0.1, 200.0]
 G4_ARMS = [("G4 stock (=v114)", "std"), ("G4 stock -RadDecay (=v114m)", "nordm"),
-           ("G4 capXS", "capxs"), ("G4 capXS -RadDecay", "capxsnordm")]
+           ("G4 capXS", "capxs"), ("G4 capXS -RadDecay", "capxsnordm"),
+           ("G4 PR #119", "pr119")]
 FLUKA_ARMS = [("FLUKA local ref", "ref"), ("FLUKA +RADDECAY", "evrd")]
 TBINS = ["lt1us", "1us-1s", "1s-1h", "gt1h"]
 # capture compound nucleus A -> target isotope (natural W)

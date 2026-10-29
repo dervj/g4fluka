@@ -12,6 +12,7 @@
 #       nordm:      + /process/inactivate RadioactiveDecay = v114m in W
 #       capxs:      G4FLUKA_CAPXS=hp (per-isotope capture XS), decay on
 #       capxsnordm: G4FLUKA_CAPXS=hp, decay off
+#       pr119:      G4FLUKA_CAPXS=pr119 (upstream fix, Geant4 PR #119), decay on
 #   run_wdecay.sh fluka <arm ref|evrd> <E_MeV> <primaries> <seed>
 #       wave2 fluka_none W input, one cycle.
 #       evrd: + PHYSICS EVAPORAT + RADDECAY 2 (semi-analogue) + DCYSCORE -1
@@ -32,6 +33,7 @@ if [[ "$CODE" == g4 ]]; then
     nordm)      EXTRA="/process/inactivate RadioactiveDecay"; unset G4FLUKA_CAPXS ;;
     capxs)      EXTRA="";                                     export G4FLUKA_CAPXS=hp ;;
     capxsnordm) EXTRA="/process/inactivate RadioactiveDecay"; export G4FLUKA_CAPXS=hp ;;
+    pr119)      EXTRA="";                                     export G4FLUKA_CAPXS=pr119 ;;
     *) echo "unknown g4 arm $ARM" >&2; exit 2 ;;
   esac
   set +u; source /cvmfs/sft.cern.ch/lcg/views/LCG_110a/x86_64-el9-gcc13-opt/setup.sh > /dev/null 2>&1; set -u
@@ -61,6 +63,8 @@ EOF
     grep -q "FLUKA.CERN" "$L" || { echo "s0$s: interface not active" >&2; exit 4; }
     if [[ $ARM == capxs* ]]; then
       grep -q "G4FLUKA_CAPXS=hp" "$L" || { echo "s0$s: CAPXS not active" >&2; exit 4; }
+    elif [[ $ARM == pr119 ]]; then
+      grep -q "G4FLUKA_CAPXS=pr119" "$L" || { echo "s0$s: CAPXS=pr119 not active" >&2; exit 4; }
     fi
   done
 elif [[ "$CODE" == fluka ]]; then
