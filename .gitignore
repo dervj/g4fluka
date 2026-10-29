@@ -40,3 +40,5 @@ __pycache__/
 # Phase 0: frozen binary copy and job outputs (regenerate via phase0/make_jobs.py + condor)
 phase0/binaries/
 phase0/results/
+phase0/capsel/capsel
+phase0/capsel/*.err
