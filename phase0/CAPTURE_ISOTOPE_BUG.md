@@ -1,6 +1,8 @@
 # Geant4 11.4.2: neutron capture picks the target isotope by abundance alone
 
-Draft for independent cross-checking **before** anything is reported upstream. Written 2026-10-29.
+Written 2026-10-29 for independent cross-checking.
+
+**Status (2026-10-29, after the cross-check):** confirmed, and **already reported**: Geant4 Bugzilla #2782 (filed 2026-10-11 by another user, RESOLVED FIXED 2026-10-27 in the internal master, for the next release). Public PR Geant4/geant4#119 (open) carries the same fix: per-isotope Doppler-broadened capture σ in `G4NeutronHPCaptureData::GetIsoCrossSection`, with the isotope added to the cache key. Not fixed in any released 11.4.x. **Do not file a new report; cite #2782.** The paper uses our workaround `CaptureIsoSelectXS` (same method; 0 K isotope weights) and discloses it (`PAPER_SPLIT_ROADMAP.md` B5, §3e).
 
 ## Claim
 

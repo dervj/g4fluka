@@ -39,7 +39,7 @@ All numbers below are unified configuration / FLUKA, Geant4 11.4.2, unless state
 **The settings that close the gaps (the "recipe")**, each one measured:
 - the interface, all hadrons, with coalescence and heavy-fragment flags off;
 - NRESP71 [`BPE_SHARED_EXCESS.md`];
-- capture isotope selected by cross section (`CaptureIsoSelectXS`, custom code) [`W_DECAY_EDEP.md`];
+- capture isotope selected by cross section (`CaptureIsoSelectXS`, custom code; works around Geant4 Bugzilla #2782, unfixed in released 11.4.x) [`W_DECAY_EDEP.md`, `CAPTURE_ISOTOPE_BUG.md`];
 - prompt scoring by decay type.
 
 **Interface direction bug:** sized by A/B (+2–3.5% W exiting n on 11.2) and avoided by using 11.4.2 [`analyze_dirfix.py`].
@@ -74,7 +74,7 @@ Scope rule as before: only interface-relevant gaps. "Native" appears only where 
 | B2 | **e± observable.** The grid has only the fluence (artefact). The e± current exists only for FLUKA reruns at 5 BPE points. | The paper either quotes a number we know is an artefact or quotes nothing. | Recommend dropping exiting e± from the neutron-beam figures: nothing EM exits 50 cm of W, and BPE e± is minor. Quote the current agreement in one sentence, citing the 5 points. | Zero |
 | B3 | **Statistics.** | — | **Done 2026-10-29.** `v114u_ext` (5 more seeds, OSPool 42829326, 85/85) is pooled with `v114u`: 10 seeds per point. FLUKA's 5 cycles are unchanged (open: whether to double them). W photons ≤10 MeV and W 0.1/1 MeV exiting neutrons stay noise-dominated. | — |
 | B4 | CPU numbers | — | **Moved to paper 2** (user, 2026-10-28): timing informs the Celeritas study. | — |
-| B5 | **Own code in the recipe.** | The user prefers no dedicated code. | See §3e. A zero-code path exists: the interface's shipped example list + macro commands. The capture-isotope defect is written up for cross-checking (`CAPTURE_ISOTOPE_BUG.md`) before any report. | — |
+| B5 | **Own code in the recipe.** | The user prefers no dedicated code. | **Decided 2026-10-29: keep `CaptureIsoSelectXS` in the unified recipe and disclose it** (§3e). The defect is upstream Bugzilla #2782 (fixed in Geant4's internal master for the next release, not in any 11.4.x; public PR Geant4/geant4#119 open). Our workaround is the same method as that fix; the only difference is 0 K vs Doppler-broadened isotope weights. The shipped-list + photon-evaporation path (no code) is kept as an independent cross-check of W E_dep, not as the recipe, because photon evaporation distorts the capture photon spectrum. | Writing only |
 | B6 | **Provenance table.** | Referees will ask for it. | Fill one table: Geant4 11.4.2 (LCG_110a), interface FlukaCern-V11-03-04, FLUKA 4-5.2, data libraries (G4NDL 4.7.1, PhotonEvaporation 6.1.2, PARTICLEXS 4.2, EMLOW 8.8; FLUKA pointwise JEFF-3.3), frozen binaries in `phase0/binaries/`. | Writing only |
 
 ### 3e. The zero-code path: the interface's shipped example list (measured 2026-10-29)
@@ -104,7 +104,17 @@ Scope rule as before: only interface-relevant gaps. "Native" appears only where 
   - the EM study was not repeated with Livermore;
   - one init-time heap-corruption crash in 20 runs, which did not reproduce with the same seed.
 
-**Implication.** The paper can use the interface exactly as distributed, plus documented macro commands, with no physics code of ours. For photons, the photonuclear swap (R1′) remains our ~35 lines unless the interface authors add γ upstream.
+**Implication.** A zero-physics-code configuration exists (shipped list + macro commands) and reproduces W energy deposited. For photons, the photonuclear swap (R1′) remains our ~35 lines unless the interface authors add γ upstream.
+
+**Decision (user, 2026-10-29): the paper's recipe stays the unified configuration, with the capture-isotope fix.**
+- Why not the shipped list: it gets W capture energy right only through photon evaporation, which gives 2.75 vs FLUKA's 5.90 γ per capture (the 11.2 trade-off, `photevap-tradeoff`). `G4NeutronRadCaptureHP` (the 11.4 default) gives the right cascade, but only on the right isotope, so it needs the fix.
+- How the paper accounts for it:
+  - Methods: state the defect, cite Bugzilla #2782, and say the workaround becomes unnecessary once the upstream fix is released.
+  - Describe the workaround in one paragraph: the element capture rate is the stock one, and the isotope is chosen by abundance × per-isotope σ (`G4NeutronHPCaptureXS`, 0 K). It is the same method as upstream PR #119, which Doppler-broadens the isotope σ.
+  - Size it: W 0.1 MeV E_dep 0.97 → 1.00; ¹⁸³W share of captures 0.14 → 0.24 (FLUKA ≈0.24).
+  - Cross-check: the shipped list + photon evaporation, with no fix, also gives W E_dep 0.999 / 1.007. Two independent routes to the same energy.
+  - Code: put `CaptureIsoSelectXS` (~150 lines) in the code appendix / repository alongside the hadron swap.
+- Optional check: apply the PR #119 patch to a private 11.4.2 build and confirm it reproduces our W tallies. That is the cleanest way to say "equivalent to the upstream fix", but it needs a Geant4 rebuild (not started).
 
 ### 3b. Residuals worth one more look (each makes the paper stronger; none blocks)
 

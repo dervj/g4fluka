@@ -11,6 +11,8 @@ class G4NeutronHPCaptureXS;
 // SampleZandA picked, with G4NeutronHPCaptureData, whose GetIsoCrossSection
 // returns the element value for every isotope -- so the capturing isotope
 // follows abundance alone (natural W: 183W 14% of captures vs ~24%).
+// Geant4 Bugzilla #2782, fixed after 11.4.x (PR Geant4/geant4#119, which
+// Doppler-broadens the isotope cross sections); drop this class once it ships.
 //
 // This data set, put on top of the nCapture store, keeps the stock element
 // cross section (and so the capture rate, including its thermal treatment)
