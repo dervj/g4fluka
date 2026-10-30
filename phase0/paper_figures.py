@@ -2,7 +2,9 @@
 """
 paper_figures.py -- publication figures for the slab comparison: standalone
 FLUKA vs Geant4 11.4.2 + FLUKA.CERN interface in the unified configuration
-(allhad_c0h0_v114u, prompt scorers; campaigns v114u + v114u_ext, 10 seeds),
+(allhad_c0h0_v114p: capture isotope by the upstream fix, Geant4 PR #119;
+prompt scorers; campaign v114p, 10 seeds. It supersedes v114u + v114u_ext,
+our CaptureIsoSelectXS, with no difference beyond 2 sigma: compare_capfix.py),
 optionally with stock Geant4 11.4.2 (FTFP_BERT_HP; campaign v114n, run on the
 unified binary for its prompt scorers, 10 seeds) as a third arm (--native).
 
@@ -48,7 +50,7 @@ import plot_wave2 as pw  # noqa: E402
 
 OUT = aw.RESULTS / "paper"
 REF = ("wave2", "fluka_none")
-UNIFIED = ("v114u+v114u_ext", "allhad_c0h0_v114u")
+UNIFIED = ("v114p", "allhad_c0h0_v114p")
 NATIVE = ("v114n", "native_v114u")
 STYLE = {  # (campaign, config) -> label, colour, marker, step line style
     REF: dict(label="FLUKA 4-5.2", color="#000000", marker="D", ls="--", mfc="white"),

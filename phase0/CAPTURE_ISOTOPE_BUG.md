@@ -2,7 +2,7 @@
 
 Written 2026-10-29 for independent cross-checking.
 
-**Status (2026-10-29, after the cross-check):** confirmed, and **already reported**: Geant4 Bugzilla #2782 (filed 2026-10-11 by another user, RESOLVED FIXED 2026-10-27 in the internal master, for the next release). Public PR Geant4/geant4#119 (open) carries the same fix: per-isotope Doppler-broadened capture σ in `G4NeutronHPCaptureData::GetIsoCrossSection`, with the isotope added to the cache key. Not fixed in any released 11.4.x. **Do not file a new report; cite #2782.** The paper uses our workaround `CaptureIsoSelectXS` (same method; 0 K isotope weights) and discloses it (`PAPER_SPLIT_ROADMAP.md` B5, §3e).
+**Status (2026-10-29, after the cross-check):** confirmed, and **already reported**: Geant4 Bugzilla #2782 (filed 2026-10-11 by another user, RESOLVED FIXED 2026-10-27 in the internal master, for the next release). Public PR Geant4/geant4#119 (open) carries the same fix: per-isotope Doppler-broadened capture σ in `G4NeutronHPCaptureData::GetIsoCrossSection`, with the isotope added to the cache key. Not fixed in any released 11.4.x. **Do not file a new report; cite #2782.** Since 2026-10-30 the paper uses the PR #119 code itself, as a renamed copy (`src/NeutronHPCaptureDataPR119.cc`, `G4FLUKA_CAPXS=pr119`; `capsel ... pr119` checks it). It replaces our earlier `CaptureIsoSelectXS` (same method, 0 K isotope weights), with no grid observable changed beyond 2σ (`PAPER_SPLIT_ROADMAP.md` B5, §3e).
 
 ## Claim
 
