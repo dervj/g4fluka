@@ -45,8 +45,11 @@ RES = HERE / "results"
 CAMP = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--campaign=")), "photonuc_v114u")
 OUT = RES / CAMP / "analysis"
 CUR = RES / "photonuc_v114u" / "fluka_current"
-# the unified configuration each campaign ran (photonuc_v114p: PR #119 capture fix)
-G4CFG = {"photonuc_v114u": "allhad_c0h0_v114u", "photonuc_v114p": "allhad_c0h0_v114p"}[CAMP]
+# the unified configuration each campaign ran (photonuc_v114p: PR #119 capture fix;
+# pnfluka_test: local runs, v114u config + G4FLUKA_PHOTONUC=fluka, run_pnfluka_local.sh;
+# pnfluka_v114p: the same swap on the paper binary binaries/g4fluka114u with CAPXS=pr119)
+G4CFG = {"photonuc_v114u": "allhad_c0h0_v114u", "photonuc_v114p": "allhad_c0h0_v114p",
+         "pnfluka_test": "allhad_c0h0_v114u", "pnfluka_v114p": "allhad_c0h0_v114p"}[CAMP]
 AREA = 40000.                       # cm^2, USRBDX / G4 crossing area
 ATOMS = {"W": 6.322e22}             # atoms / cm^3
 THICK = {"W": 50.0, "BPE": 10.5}    # cm
