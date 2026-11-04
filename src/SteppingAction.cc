@@ -132,6 +132,7 @@ void SteppingAction::Reset()
     fPhotByKEandZW2.clear();
     fPhotOriginByEnergyW2.clear();
     fGammaProdFine.clear();
+    fPhotVertexByEnergy.clear();
     fLowEBudget.clear();
     fLowEMissing.clear();
     fProdGammaSpec.clear();
@@ -311,6 +312,32 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
                     }
                 }
             }
+        }
+    }
+
+    // ── Gamma production by source for the FLUKA captally3 comparison (same 0.05 MeV
+    // bins, keys "src_*"): nCapture, neutronInelastic split at pre-step KE 20 MeV
+    // (NeutronHP vs interface), and any other hadronic *Inelastic (FLUKA ICODE=101).
+    {
+        const G4VProcess* stepProc = step->GetPostStepPoint()->GetProcessDefinedStep();
+        const G4ParticleDefinition* pd = step->GetTrack()->GetParticleDefinition();
+        if (stepProc && pd != G4Gamma::Definition() && pd != G4Electron::Definition() && pd != G4Positron::Definition()) {
+            const G4String& pn = stepProc->GetProcessName();
+            std::string key;
+            if (pn == "nCapture") key = "src_nCapture";
+            else if (pn == "neutronInelastic")
+                key = step->GetPreStepPoint()->GetKineticEnergy() < 20.*MeV ? "src_neutronInelastic_lt20" : "src_neutronInelastic_ge20";
+            else if (pn.size() > 9 && pn.compare(pn.size() - 9, 9, "Inelastic") == 0) key = "src_otherInelastic";
+            if (!key.empty())
+                if (const auto* secs = step->GetSecondaryInCurrentStep())
+                    for (const G4Track* sec : *secs) {
+                        if (sec->GetParticleDefinition() != G4Gamma::Definition()) continue;
+                        int jf = (int)(sec->GetKineticEnergy()/MeV/0.05);
+                        if (jf < 0 || jf >= 400) continue;
+                        auto& fv = fGammaProdFine[key];
+                        if (fv.empty()) fv.assign(400, 0.);
+                        fv[jf] += 1.;
+                    }
         }
     }
 
@@ -672,6 +699,22 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             entry.second += w;
             { auto& ov = fPhotOriginByEnergy[procName]; if (ov.empty()) ov.assign(100, 0.); ov[ib] += w;
               auto& o2 = fPhotOriginByEnergyW2[procName]; if (o2.empty()) o2.assign(100, 0.); o2[ib] += w*w; }
+
+            // Boundary photons by source x production (vertex) energy, 0.05 MeV
+            // bins, for folding the captally3 per-source production ratios.
+            {
+                std::string src = "em";
+                if (procName == "nCapture") src = "cap";
+                else if (procName == "RadioactiveDecay") src = "rdm";
+                else if (procName == "neutronInelastic") {
+                    auto* info = dynamic_cast<NeutronKEInfo*>(track->GetUserInformation());
+                    src = (info && info->GetNeutronKE() < 20.*MeV) ? "inel<20" : "had>=20";
+                } else if (procName.size() > 9 && procName.compare(procName.size() - 9, 9, "Inelastic") == 0) src = "had>=20";
+                int iv = std::min(399, (int)(track->GetVertexKineticEnergy()/MeV/0.05));
+                auto& m = fPhotVertexByEnergy[src];
+                if (m.empty()) m.assign(400*100, 0.);
+                m[iv*100 + ib] += w;
+            }
 
             // Tail-only creator-process breakdown (Handoff 2): same photon,
             // same weight, restricted to the top-decade-vs-beam-energy tail
@@ -1212,6 +1255,18 @@ void SteppingAction::WriteStatCSVs(const std::string& tag) const
                 if (kv.second[i] > 0)
                     f << kv.first << "," << std::fixed << std::setprecision(2) << i*0.05 << "," << (i+1)*0.05 << ","
                       << std::scientific << std::setprecision(6) << kv.second[i]/N << "\n";
+    }
+    {
+        std::ofstream f("PhotVertexByEnergy_" + tag + ".csv");
+        f << "# src,Evtx_low_MeV,Elow_GeV,Ehigh_GeV,dPhi_dE (BdxPhot normalization): boundary photons by source and\n"
+             "# production (vertex) kinetic energy, 0.05 MeV vertex bins (last bin = >=19.95 MeV)\n";
+        for (const auto& kv : fPhotVertexByEnergy)
+            for (int iv = 0; iv < 400; ++iv)
+                for (int ib = 0; ib < 100; ++ib)
+                    if (kv.second[iv*100 + ib] > 0)
+                        f << kv.first << "," << std::fixed << std::setprecision(2) << iv*0.05 << ","
+                          << std::scientific << std::setprecision(6) << fCharBins[ib] << "," << fCharBins[ib+1] << ","
+                          << kv.second[iv*100 + ib]/(N*40000.*(fCharBins[ib+1]-fCharBins[ib])) << "\n";
     }
 }
 

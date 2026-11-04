@@ -108,7 +108,7 @@ Scope rule as before: only interface-relevant gaps. "Native" appears only where 
 **Implication.** A zero-physics-code configuration exists (shipped list + macro commands) and reproduces W energy deposited. For photons, the photonuclear swap (R1′) remains our ~35 lines unless the interface authors add γ upstream.
 
 **Decision (user, 2026-10-29): the paper's recipe stays the unified configuration, with the capture-isotope fix. Updated 2026-10-30: the fix is the upstream one.**
-- Why not the shipped list: it gets W capture energy right only through photon evaporation, which gives 2.75 vs FLUKA's 5.90 γ per capture (the 11.2 trade-off, `photevap-tradeoff`). `G4NeutronRadCaptureHP` (the 11.4 default) gives the right cascade, but only on the right isotope, so it needs the fix.
+- Why not the shipped list: it gets W capture energy right only through photon evaporation, which gives 2.75 vs FLUKA's 5.90 γ per capture (the 11.2 trade-off, `photevap-tradeoff`). `G4NeutronRadCaptureHP` (the 11.4 default) gives the right energy per capture, but only on the right isotope, so it needs the fix. (Its cascade is not FLUKA's: 4.43 vs 5.95 γ per capture, harder spectrum; this is the W photon-spectrum shape, R6 and `W_PHOTON_SPECTRUM.md`.)
 - **The fix used (user, 2026-10-30): match upstream, so the paper stays valid for later releases.**
   - `src/NeutronHPCaptureDataPR119.cc`: the PR #119 version of `G4NeutronHPCaptureData` (PR applied to the master file; master and 11.4.2 differ only in formatting), renamed. One functional edit: `MakePhysicsVector` gets the stock class's pointer type as its type tag.
   - Registered last on nCapture, it replaces the stock data set at every energy, since the store uses only its last data set.
@@ -133,6 +133,7 @@ Scope rule as before: only interface-relevant gaps. "Native" appears only where 
 | R3 | W energy deposited −1 to −2% at ≥50 MeV; W photons 0.91 at 50 MeV | Plausibly the same NeutronHP inelastic level-energy loss as at 1 MeV, through cascade neutrons below 20 MeV | Run the `LowENeutronBudget` tally at W 200 MeV (`run_wdecay.sh g4 capxs 200`); compare the missing energy with the gap |
 | R4 | W exiting neutrons +3–4% at 50–100 MeV | Untested whether this is CHIPS elastic on W, like BPE's n-p | Thin-W elastic test, analogous to `htest` |
 | R5 | CHIPS n-p elastic: which code is right? | Deferred | Compare both with published n-p dσ/dΩ at 50/100/200 MeV. This would be the paper's only contact with measured data, and it is cheap. |
+| R6 | **W exiting-photon spectrum shape:** 0.72–0.86 at 1–2 MeV, 1.17–1.30 at 2–4 MeV, at every W beam energy ≥50 MeV (`spectra_photon`) | **Accounted, 2026-11-03** (`W_PHOTON_SPECTRUM.md`, local runs). Geant4's capture cascade (`nRadCaptureHP`): 4.43 vs FLUKA 5.95 γ per capture at the same energy, so harder (production 0.52 at 1–2 MeV, 1.27 at 2–4 MeV). Folded through the exiting photons by production energy, it reproduces the band ratios within ≈1–2σ. The interface's ≥20 MeV γ are 1.00 of FLUKA's. Geant4 problem, below the interface; no switch. Open: the integrated 0.1–20 MeV count is predicted 2–4% lower than measured (0.93 vs 0.97); inelastic <20 MeV γ energy is 0.80× FLUKA's | One paragraph and a band table in the residuals section; cite with the capture-isotope item |
 
 ### 3c. Data we already have but haven't analysed (optional, MDI-relevant)
 
