@@ -1,0 +1,86 @@
+# Paper workspace: standing instructions
+
+These instructions apply to any session working on the paper: gathering findings, synthesising them, or drafting. Paths are relative to the `g4fluka/` repository root (`/scratch/jdervan/flukastudy/g4fluka`) unless written absolute.
+
+## Phase and ground rules
+
+- **Current phase (2026-11-05): gathering findings.** No paper prose yet. Findings arrive as one file per source session in `paper/notes/` (see `paper/notes/_manifest.md`, `HANDOFF_REQUEST.md`, `HANDOFF_REQUEST_RECONSTRUCT.md`).
+- **Paper sessions don't run, rerun or edit analysis code, job tooling or results.** That covers `phase0/*.py`, `*.sh`, `*.sub`, `src/`, `g4fluka.cc` and `phase0/results/`. If a claim needs a new number, log it as an open question for the user instead of computing it.
+- Don't edit the study write-ups in `phase0/*.md` from a paper session. They are evidence. Disagreements with them go in the conflict log (below).
+
+## Scope and framing (as of 2026-11-05)
+
+**Framing status: not final.**
+- The working document is `phase0/PAPER_SPLIT_ROADMAP.md`. It proposes splitting the work into two papers at the slab → MDI-simulation boundary.
+- `phase0/PAPER_FRAMING.md` still describes ONE paper. It has Part A (defaults comparison) and Part B (matched Geant4, nozzle handoff, Celeritas). The user stated on 2026-10-27 that it is one paper; on 2026-10-28 they began exploring the split.
+- Recent work (2026-11-04, the EM section) was planned against the split roadmap, but the split has not been formally confirmed. Treat this as **open item U1** and don't resolve it in writing.
+
+**Paper 1, as currently framed (the paper being gathered for):**
+- **Question:** can a documented Geant4 11.4.2 + FLUKA.CERN interface configuration reproduce standalone FLUKA 4-5.2 for the particles and materials of the muon-collider nozzle (MDI shielding)? Where it can't, why not?
+- **Geometry:** slabs, tungsten 50 cm and borated polyethylene (BPE) 10.5 cm.
+- **Neutron beams:** 0.1, 1, 10, 50, 100, 200, 500, 1000 MeV.
+- **Photon beams:** 15, 50, 200, 1000 MeV, with FLUKA photonuclear through the interface. Electron beams appear only as supporting material.
+- **Figure of merit:** slab ratios folded with the shape of the MAIA BIB_v9 neutron spectrum.
+- **Arms compared:**
+  - FLUKA;
+  - the **unified** Geant4 + interface configuration;
+  - Geant4 default (FTFP_BERT_HP), optionally, as context only.
+- **Not claimed:**
+  - agreement in the real MDI geometry;
+  - validation against measured data;
+  - which code is physically right.
+- **Paper 2 (separate, not started):** the nozzle hybrid (FLUKA boundary source, nozzle in both codes), Celeritas, and CPU timing. CPU timing was moved there on 2026-10-28.
+  - Paper-2 findings are **collected** (`paper/notes/`, marked paper 2 in the manifest) but **kept out of paper-1 synthesis and drafting**. Don't fold their claims into paper-1 sections.
+  - Paper 1 may be framed with paper 2 in mind (for example the outlook, or choices that set it up), without stating paper-2 results.
+- **Interface-only scope:** native Geant4 vs FLUKA differences are not investigated or explained. Native appears only as a figure arm.
+
+**Paper-1 section skeleton (headings and one-liners only; no prose yet):**
+1. **Introduction**: the muon-collider BIB, FLUKA's role in MAIA, why move that work into Geant4 (Celeritas), and what the FLUKA.CERN interface is.
+2. **Codes and configurations**: versions and data libraries; the unified configuration, one setting at a time; the default arm; the provenance table.
+3. **Geometry, sources and scoring**: slabs, beams, scorers, the "prompt" definition, fluence vs current, spectrum limits, statistics.
+4. **Neutron beams: results**: ratios to FLUKA vs beam energy, exit spectra, depth profiles.
+5. **Settings that close the gaps**: step table (default interface → +NRESP71 → +capture-isotope fix → prompt scoring); the capture-isotope defect (Bugzilla #2782 / PR #119).
+6. **Photon beams: EM showers and photonuclear**: EM agreement; Geant4 photonuclear shortfall (mechanism); FLUKA photonuclear through the interface.
+7. **BIB-weighted summary**: the folded table, with its caveats.
+8. **Residuals and attributions**: each remaining difference, with its measured or inferred cause.
+9. **Limitations**: code-to-code only, slabs not MDI, scoring conventions.
+10. **Conclusions and outlook**: what the configuration supports; the hand-off to paper 2.
+- **Appendices:**
+  - Geant4 issues found (capture-isotope selection, NeutronHP inelastic W level energy, 11.4.2 photonuclear de-excitation, electronuclear cross section);
+  - supplementary per-point figures;
+  - 11.2 version sensitivity (in or out: open, user's call).
+
+## Rules for findings
+
+1. **Every claim needs an evidence pointer:** a plot path, run ID (campaign name or OSPool cluster), script, config name, or commit (a commit message that states the result counts). A remembered result is not evidence.
+   - A claim that only memory supports (a memory note, or a session's recollection) is marked `open` and labelled "from memory, no file found".
+   - **Resolving a memory-only claim needs no new runs.** In order:
+     1. Search the saved outputs (`results/**/*.csv`, `analysis.txt`); the number is often there unrounded.
+     2. Search commit messages (`git log --grep`).
+     3. Search the session transcripts under `~/.claude/projects/-scratch-jdervan-flukastudy/*.jsonl`. They identify the command and data that printed it, but a transcript isn't a durable pointer, so cite the data file or command instead.
+     4. Only then ask the user whether to recompute it read-only from existing data, or drop it.
+2. **Every claim has a status:**
+   - `settled`: backed by the cited evidence and not overturned;
+   - `superseded`: replaced by a later result; name what replaced it and when;
+   - `open`: unverified, contested, or not yet measured.
+3. **Conflicts are logged, never silently merged.** When two notes disagree, the later-dated claim wins *provisionally*. Record the conflict in `paper/notes/_conflicts.md`: both claims, both sources, both dates, and which one is provisionally used. The user resolves it. Don't rewrite either source note to make them agree.
+4. **Numbers are copied exactly as they appear in their source, with that source cited.** No rounding, re-averaging or re-deriving. If a source gives a range, quote the range. If two sources give different numbers for the same quantity, that is a conflict (rule 3).
+5. **Superseded conclusions stay in the record**, because they may matter for the narrative (for example the 11.2 capture model, `CaptureIsoSelectXS`, the old interface direction bug). They never appear in the draft as live findings. When drafting, cite only `settled` claims as results, and present `open` ones as open.
+6. **Measured vs inferred.** Several write-ups (notably `phase0/EM_SHOWER.md`) tag attributions [M] measured, [I] inferred, [O] open. Keep the tag. Only [M] attributions are stated as causes in the draft.
+7. **Dates are absolute** (YYYY-MM-DD), never "last week".
+
+## Where things are
+
+- **Findings notes:** `paper/notes/YYYY-MM-DD_<topic>.md`, one per source session. Index: `paper/notes/_manifest.md`.
+- **Conflict log:** `paper/notes/_conflicts.md`, created by the first session that finds a conflict.
+- **Main study write-ups:** `phase0/PAPER_SPLIT_ROADMAP.md`, `phase0/PAPER_FRAMING.md`, `phase0/W_DECAY_EDEP.md`, `phase0/BPE_SHARED_EXCESS.md`, `phase0/EM_SHOWER.md`, `phase0/W_PHOTON_SPECTRUM.md`, `phase0/CAPTURE_ISOTOPE_BUG.md`, `phase0/CELERITAS.md`.
+- **Paper figure drafts:** `phase0/results/paper/`, made by `phase0/paper_figures.py` and `phase0/paper_figures_em.py`. These are drafts and not all are current: `bib_folded.{pdf,png}` predate the switch of the BIB summary to a table (`bib_folded.csv`).
+- **Figure convention:** FLUKA black, open diamond, dashed; unified blue `#2a78d6`, circle, solid; Geant4 default orange `#eb6834`, square, dotted. No titles in figures. Campaign codes never appear in labels.
+- **The paper's arms and campaigns:**
+  - FLUKA neutron reference: campaign `wave2`, config `fluka_none`;
+  - FLUKA photon reference: campaign `photonuc`, config `flukapn`;
+  - unified, neutron beams: `v114p` / `allhad_c0h0_v114p`;
+  - unified, photon beams with FLUKA photonuclear: `pnfluka_v114p`;
+  - unified, photon beams with Geant4 photonuclear (the mechanism arm): `photonuc_v114p`;
+  - Geant4 default: `v114n` / `native_v114u`.
+- **Frozen paper binary:** `phase0/binaries/g4fluka114u` (md5 14f3acd99cf4…).
