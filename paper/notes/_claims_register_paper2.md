@@ -1,0 +1,21 @@
+# Claim register: paper 2 (kept out of paper-1 synthesis)
+
+Built 2026-11-06 from `2026-10-23_cpu-timing-celeritas.md`, with one related item from `2026-10-28_w-prompt-edep.md`. Collected now while the source sessions can still be resumed; per `paper/CLAUDE.md`, nothing here is drafted into paper 1. Paper 1 may *frame* the outlook with it in mind. All CPU numbers are from **Geant4 11.2.0** tooling. Paths are relative to `g4fluka/`.
+
+| ID | Claim | Evidence | Status |
+|---|---|---|---|
+| C2-1 | G4/FLUKA event-loop CPU per primary (same slot, median over jobs):<br>• W: 2.091194455521881–3.4988230404942295 (Haswell), 2.0812892140279247–3.3572184855326395 (Zen 2), native and interface, 0.1–1000 MeV;<br>• BPE ≥50 MeV native: 0.7443864087188201–0.9588586764769158 (Haswell), i.e. faster than FLUKA | `phase0/results/cputime/analysis/ratios.csv`; OSPool 42508733 (64 jobs) + 42508784 (retry); `phase0/analyze_cputime.py cputime` | settled |
+| C2-2 | Interface/native per-event CPU: W 0.9122785038512341–1.0443601707062353 (max 1.0674054707451988, Zen 2 W 1000 MeV); BPE 100–200 MeV 1.214370255379584–1.2533074732701135 (Haswell) | `ratios.csv` | settled |
+| C2-3 | e±/γ share of Geant4 event-loop time (f_EM) and Amdahl bound:<br>• W: 0.1958439060666989–0.33312873165985074, bound ≤1.4995397874750434;<br>• BPE: 0.016135113152797274–0.11895781255855947 | `phase0/results/cputime/analysis/breakdown.csv` | settled |
+| C2-4 | Neutrons below 20 MeV (NeutronHP) take most of the time and are not offloadable: W 0.5727715657574063–0.736237966532185, BPE 0.32662342702836744–0.916932242129001 | `breakdown.csv` | settled |
+| C2-5 | BIB-weighted f_EM, W: native 0.24275641865789221 / interface 0.24070636706399975 (Haswell); G4/FLUKA per BIB neutron in W: native 2.823844220901658, interface 2.765881462688191 (Haswell) | `phase0/results/cputime/analysis/bib_fold.csv` | settled |
+| C2-6 | Photon-beam Celeritas cap on W: ×21.58–55.03 offloading all e±/γ; ×18.23–41.75 with the energy-split workaround | transcript `200dc18e` (raw output deleted) | open. The paper-1 claim list merged these into "×18–55" (`_conflicts.md` K11) |
+| C2-7 | Celeritas 0.7.0 silently drops photonuclear for offloaded photons: its accel layer imports only `optical \| em_basic` process types, and Geant4's `photonNuclear` is `fHadronic`. Electro- and positron-nuclear are dropped by the same filter. Empirically, 15 MeV γ on W: neutron track length 0.817 vs exactly 0 with offload | `accel/SetupOptions.cc` `to_inp`; `celeritas/ext/GeantImporter.cc` `ProcessFilter` | settled (mechanism); empirical numbers open (raw output deleted) |
+| C2-8 | 0.7.0's gamma-nuclear "onload" (hand-back to Geant4) is a placeholder. The first reading, that a local patch could preserve Geant4 photonuclear, was superseded the same day | Celeritas source reading (cpu-timing-celeritas note) | settled; the earlier reading is superseded |
+| C2-9 | Celeritas v0.7.0 does not compile against Geant4 11.2.0 as shipped (`G4LogicalSkinSurfaceTable` map vs vector); 410 of 412 CPU tests pass after a local fix; with `CELER_DISABLE=1` the Celeritas build's CSVs are bit-identical to the lean build | cpu-timing-celeritas note; `build_celer/` | settled |
+| C2-10 | In CPU mode Celeritas run time scales with track slots, not work (the early "26× slowdown" was a slot-sizing artefact) | cpu-timing-celeritas note (raw output deleted) | open (numbers); the superseded 26× reading is recorded there |
+| C2-11 | Energy-split offload (photons below ~1.8 MeV to Celeritas) would keep photonuclear exact. Designed, not built; descoped by the user on 2026-10-23 pending a conversation with a Celeritas developer | `phase0/CELERITAS.md`; cpu-timing-celeritas note | open |
+| C2-12 | Instrumentation overhead: the per-step breakdown changes per-event CPU by 0.9323951435056566–1.1552812488419932 (median 1.0222177185116494, n=64) | `breakdown.csv` | settled |
+| C2-13 | Machine consistency: Haswell runs are one CPU model; Zen 2 runs are not. Repetition and two-machine checks are in the note | cpu-timing-celeritas note | settled |
+
+**Caveat for paper 2:** every CPU number is 11.2.0. The paper's physics is 11.4.2, so the timing would need re-measuring on the paper binary (11.4.2 + unified configuration) before publication. That is roadmap B4, moved to paper 2 on 2026-10-28.

@@ -10,6 +10,8 @@ Session IDs are the first 8 characters of the transcript file name. Dates are ea
 
 Built 2026-11-05 from the project write-ups, memory notes, git history (`git log` in `g4fluka/`) and the 12 transcripts present. Transcripts start on 2026-10-08. Earlier work is known only from memory notes and committed write-ups.
 
+**Synthesis (2026-11-06):** all required rows received or reconstructed; row 13 (optional) skipped. Output: `_claims_register.md`, `_claims_register_paper2.md`, `_conflicts.md`.
+
 ## Paper 1: resumable sessions
 
 | # | Topic | Source session | What it should cover | Expected file | Route | Status |

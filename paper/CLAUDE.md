@@ -4,7 +4,7 @@ These instructions apply to any session working on the paper: gathering findings
 
 ## Phase and ground rules
 
-- **Current phase (2026-11-05): gathering findings.** No paper prose yet. Findings arrive as one file per source session in `paper/notes/` (see `paper/notes/_manifest.md`, `HANDOFF_REQUEST.md`, `HANDOFF_REQUEST_RECONSTRUCT.md`).
+- **Current phase (2026-11-06): findings gathered and synthesised** (`_claims_register.md`, `_conflicts.md`). No paper prose yet. Findings arrive as one file per source session in `paper/notes/` (see `paper/notes/_manifest.md`, `HANDOFF_REQUEST.md`, `HANDOFF_REQUEST_RECONSTRUCT.md`).
 - **Paper sessions don't run, rerun or edit analysis code, job tooling or results.** That covers `phase0/*.py`, `*.sh`, `*.sub`, `src/`, `g4fluka.cc` and `phase0/results/`. If a claim needs a new number, log it as an open question for the user instead of computing it.
 - Don't edit the study write-ups in `phase0/*.md` from a paper session. They are evidence. Disagreements with them go in the conflict log (below).
 
@@ -72,7 +72,8 @@ These instructions apply to any session working on the paper: gathering findings
 ## Where things are
 
 - **Findings notes:** `paper/notes/YYYY-MM-DD_<topic>.md`, one per source session. Index: `paper/notes/_manifest.md`.
-- **Conflict log:** `paper/notes/_conflicts.md`, created by the first session that finds a conflict.
+- **Conflict log:** `paper/notes/_conflicts.md` (synthesis pass 2026-11-06). Section A needs user decisions.
+- **Claim register:** `paper/notes/_claims_register.md` (paper 1, ordered by the skeleton; superseded items in its section H). Paper 2: `paper/notes/_claims_register_paper2.md`. A drafting session cites register IDs and takes numbers from there or from the cited files.
 - **Main study write-ups:** `phase0/PAPER_SPLIT_ROADMAP.md`, `phase0/PAPER_FRAMING.md`, `phase0/W_DECAY_EDEP.md`, `phase0/BPE_SHARED_EXCESS.md`, `phase0/EM_SHOWER.md`, `phase0/W_PHOTON_SPECTRUM.md`, `phase0/CAPTURE_ISOTOPE_BUG.md`, `phase0/CELERITAS.md`.
 - **Paper figure drafts:** `phase0/results/paper/`, made by `phase0/paper_figures.py` and `phase0/paper_figures_em.py`. These are drafts and not all are current: `bib_folded.{pdf,png}` predate the switch of the BIB summary to a table (`bib_folded.csv`).
 - **Figure convention:** FLUKA black, open diamond, dashed; unified blue `#2a78d6`, circle, solid; Geant4 default orange `#eb6834`, square, dotted. No titles in figures. Campaign codes never appear in labels.
