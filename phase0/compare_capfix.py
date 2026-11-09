@@ -3,7 +3,7 @@
 compare_capfix.py -- the unified neutron grid with the upstream capture fix
 (v114p, allhad_c0h0_v114p: Geant4 PR #119) against the same configuration
 with our CaptureIsoSelectXS (v114u + v114u_ext, allhad_c0h0_v114u): ratio to
-FLUKA (wave2) per point and paper observable for both, and the pull of the
+FLUKA (paper_figures.REF) per point and paper observable for both, and the pull of the
 difference. Also the BIB energy-weighted ratios of both arms.
 
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 compare_capfix.py

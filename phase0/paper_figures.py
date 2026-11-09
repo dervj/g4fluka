@@ -49,7 +49,9 @@ import fold_bib as fb  # noqa: E402
 import plot_wave2 as pw  # noqa: E402
 
 OUT = aw.RESULTS / "paper"
-REF = ("wave2", "fluka_none")
+# wave2: 5 cycles per point (W 1000 MeV: 10); wave2_ext (2026-11-09): same deck,
+# new seeds, 15 more BPE cycles and 5 more W (W 1000 MeV: 10), pooled per cycle.
+REF = ("wave2+wave2_ext", "fluka_none")
 UNIFIED = ("v114p", "allhad_c0h0_v114p")
 NATIVE = ("v114n", "native_v114u")
 STYLE = {  # (campaign, config) -> label, colour, marker, step line style
@@ -107,7 +109,8 @@ class Data:
         return sum((self.camps[c].get((mat, e, arm[1]), []) for c in arm[0].split("+")), [])
 
     def grid(self, mat):
-        return sorted({k[1] for k in self.camps[REF[0]] if k[0] == mat and k[2] == REF[1]})
+        return sorted({k[1] for c in REF[0].split("+") for k in self.camps[c]
+                       if k[0] == mat and k[2] == REF[1]})
 
 
 def ratio_points(data, arm, mat, obs):

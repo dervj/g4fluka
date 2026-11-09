@@ -36,6 +36,7 @@ All numbers below are unified configuration / FLUKA, Geant4 11.4.2, unless state
   - W: neutrons 1.049 ± 0.013, energy deposited 0.986, photons 1.04 ± 0.05;
   - BPE: 1.001 / 0.992 / 1.004.
   - The W neutron and photon numbers lean on the noisy W 1 MeV point (exiting n 1.18 ± 0.10, γ 1.5 ± 0.4); with `v114u` they were 1.035 / 1.016. Same physics within errors (`compare_capfix.py`), so quote them with their errors or flag the 1 MeV point.
+  - **2026-11-09, FLUKA reference pooled with `wave2_ext`** (BPE 20 cycles per point, W 10, W 1000 MeV 20): W neutrons 1.054 ± 0.012, energy deposited 0.986, photons 1.030 ± 0.045; BPE 1.002 / 0.992 / 1.000. W 1 MeV: n 1.15 ± 0.10, γ 1.5 ± 0.4. Per point, BPE photons are now 0.9845–1.0287 (100 MeV 1.0287 ± 0.0166, 200 MeV 0.9900 ± 0.0133). Current numbers: `paper/notes/_claims_register.md`.
 
 **The settings that close the gaps (the "recipe")**, each one measured:
 - the interface, all hadrons, with coalescence and heavy-fragment flags off;
