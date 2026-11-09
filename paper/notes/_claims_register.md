@@ -149,7 +149,7 @@ How to read it:
 | L5 | Photon exit statistics: seed spread 2–3%; FLUKA BPE 200 MeV photon reference per-sample range 0.948–1.076 (a local rerun gave 0.925 of `wave2`) | `results/bpe_shared/analysis.txt`; `W_DECAY_EDEP.md` | settled | bpe-photon-excess, w-prompt-edep |
 | L6 | W photon-beam FLUKA statistics are thin (5 cycles at 15/50 MeV); W downstream photon-beam leakage is unusable | `pnfluka_v114p/analysis.txt` "samples" lines | settled | em-photonuclear-swap |
 | L7 | The photonuclear swap depends on an interface path that the shipped constructor doesn't register (O1) | `FLUKAHadronInelasticPhysicsConstructor.cc` | open until the authors answer | em-photonuclear-swap |
-| L8 | Non-reproducible init-time heap aborts (3 occurrences, all clean on rerun with the same seed) | see `_conflicts.md` section C | settled (observation) | paper-split-recipe, w-prompt-edep, em-photonuclear-swap |
+| L8 | Non-reproducible init-time heap aborts (3 occurrences, all clean on rerun with the same seed). Not reproducible in 460 heap-checked startups; valgrind clean. Crashed runs leave no output, so no result is affected. Probably not worth a sentence in the paper | see `_conflicts.md` section C | settled | paper-split-recipe, w-prompt-edep, em-photonuclear-swap |
 
 ## 10. Conclusions and outlook
 

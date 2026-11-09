@@ -73,6 +73,7 @@ These instructions apply to any session working on the paper: gathering findings
 
 - **Findings notes:** `paper/notes/YYYY-MM-DD_<topic>.md`, one per source session. Index: `paper/notes/_manifest.md`.
 - **Conflict log:** `paper/notes/_conflicts.md` (synthesis pass 2026-11-06). Section A needs user decisions.
+- **Open decisions:** `paper/DECISIONS.md` (brief, recommendations, and the record of the user's answers).
 - **Claim register:** `paper/notes/_claims_register.md` (paper 1, ordered by the skeleton; superseded items in its section H). Paper 2: `paper/notes/_claims_register_paper2.md`. A drafting session cites register IDs and takes numbers from there or from the cited files.
 - **Main study write-ups:** `phase0/PAPER_SPLIT_ROADMAP.md`, `phase0/PAPER_FRAMING.md`, `phase0/W_DECAY_EDEP.md`, `phase0/BPE_SHARED_EXCESS.md`, `phase0/EM_SHOWER.md`, `phase0/W_PHOTON_SPECTRUM.md`, `phase0/CAPTURE_ISOTOPE_BUG.md`, `phase0/CELERITAS.md`.
 - **Paper figure drafts:** `phase0/results/paper/`, made by `phase0/paper_figures.py` and `phase0/paper_figures_em.py`. These are drafts and not all are current: `bib_folded.{pdf,png}` predate the switch of the BIB summary to a table (`bib_folded.csv`).

@@ -46,7 +46,12 @@ Entry types:
 
 ## C. Data-quality flags raised in notes (not conflicts between notes)
 
-- **Possible π⁺/π⁻ label swap** in `fluka_prodtally/analysis_500MeV.txt` (FLUKA π⁻ 0.009 / π⁺ 0.087 vs interface π⁻ 0.087 / π⁺ 0.010). It doesn't affect γ results; check before citing pion numbers from that tally (bpe105-photon-diagnostics).
+- **π⁺/π⁻ label swap: fixed 2026-11-09.** `fluka_prodtally/analyze_prodtally.py` mapped FLUKA codes 13/14 to π⁻/π⁺; FLUKA's numbering is 13 = PION+, 14 = PION− (FLUKA manual, particle codes). The FLUKA column was relabelled and `analysis_{50,200,500}MeV.txt` regenerated (only the pion rows changed, plus the order of two tied rows). FLUKA and the interface now agree: 500 MeV π⁻ 0.087 / 0.087, π⁺ 0.009 / 0.010. The Geant4 side matched by name and was correct. Commit `d79299d`.
 - **FLUKA BPE 200 MeV photon reference scatter:** per-sample 0.948–1.076; a local rerun gave 0.925 of `wave2` (bpe-photon-excess). Matched-G4 BPE 200 MeV photon ratios carry this.
-- **Non-reproducible init-time heap aborts** in three places: a shipped-list run, a `capxs` W 200 MeV local run, and `pnfluka_v114p` W 200 s01. All reran cleanly with the same seed (paper-split-recipe, w-prompt-edep, em-photonuclear-swap).
-- **Fluorescence test bit-identical** (w-prompt-edep): it is unclear whether the option took effect.
+- **Init-time heap aborts: investigated 2026-11-09, not reproducible; results unaffected.** Three local runs aborted during physics-table building with glibc heap assertions, and each reran cleanly with the same seed: a shipped-list run, a `capxs` W 200 MeV run, and `pnfluka_v114p` W 200 s01.
+  - Valgrind memcheck on one unified-configuration startup + 1 event (W 200 MeV, `build_wdecay/g4fluka`, md5 = paper binary): 0 errors, no invalid reads or writes, no uninitialised use.
+  - 460 consecutive startups with `MALLOC_CHECK_=3 MALLOC_PERTURB_=165` (4 in parallel, distinct seeds): 460/460 clean.
+  - So there is no deterministic heap bug on the startup path. All three aborts were local runs launched alongside many others, so an environmental cause (for example a transient data read) is plausible but untested.
+  - A crashed run writes no output; grid and local runners check logs and the runs were redone, so no published number is affected.
+  - Scratch evidence (not durable): `/tmp/claude-14557/-scratch-jdervan-flukastudy/05d10f7e-5cc8-4970-92b1-aad5821bfb70/scratchpad/{vg,stress}/`.
+- **Fluorescence test bit-identical: resolved 2026-11-09.** Fluorescence, Auger and "de-excitation ignores cuts" are already on in the baseline 11.4.2 runs (`results/wdecay/g4/W_1MeV_capxs_s01/g4.log` lines 385–389, 535–537). The test toggled nothing. Atomic relaxation was active in every run, which strengthens the X1 conclusion that missing binding energy is not the W 1 MeV loss. Correction line added to `phase0/W_DECAY_EDEP.md`.
