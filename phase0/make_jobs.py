@@ -129,6 +129,16 @@ CAMPAIGNS = {
         *[("fluka", "fluka_none", mat, e, *((2, 50000) if (mat, e) == ("W", 1000) else (1, 100000)), 5)
           for mat in ("W", "BPE") for e in WAVE2_ENERGIES],
     ],
+    # More FLUKA reference cycles (2026-11-09): the 1/cosθ-weighted photon
+    # fluence is heavy-tailed, so 5 cycles estimate its error poorly (BPE
+    # 500 MeV has one cycle at 1.14 of the mean). Same deck, new seeds; pooled
+    # with wave2 as the reference ("wave2+wave2_ext"): BPE 20 cycles, W 10
+    # (W 1 GeV 20 x 50k), at least the Geant4 arm's 10 seeds.
+    "wave2_ext": [
+        *[("fluka", "fluka_none", mat, e,
+           *((3, 100000) if mat == "BPE" else (2, 50000) if e == 1000 else (1, 100000)), 5)
+          for mat in ("W", "BPE") for e in WAVE2_ENERGIES],
+    ],
     # Optional: flags-on matched pair for BPE (carbon) at 200/500 MeV, to
     # pair with wave2's flags-off BPE points.
     "wave2_bpeflags": [

@@ -271,6 +271,6 @@ The arm `run_wdecay.sh fluka evrd` uses one cycle and the same seed as the `ref`
 | 122–123 keV | 1.9% | ¹⁸⁶W 2⁺ 122.6 keV |
 | ≥ 200 keV | 5.1% | higher levels |
 
-In about 13% of interactions the residual nucleus is left excited, and that energy is neither emitted nor recorded on the ion. Neither `/process/had/particle_hp/use_photo_evaporation true` nor `/process/em/fluo true` (+ Auger) changes anything; the results are bit-identical. So no switch was found.
+In about 13% of interactions the residual nucleus is left excited, and that energy is neither emitted nor recorded on the ion. Neither `/process/had/particle_hp/use_photo_evaporation true` nor `/process/em/fluo true` (+ Auger) changes anything; the results are bit-identical. So no switch was found. (Checked 2026-11-09: fluorescence, Auger and "de-excitation ignores cuts" are already enabled in the baseline 11.4.2 runs, per the EM parameter dump in `results/wdecay/g4/W_1MeV_capxs_s01/g4.log`, lines 385–389 and 535–537. The fluo test toggled nothing, which is why it is bit-identical. Atomic relaxation was active in every run, so it can't be the missing energy.)
 
 **Status.** A Geant4 defect outside the FLUKA swap (NeutronHP below 20 MeV), stated in the paper as an attribution. Not established, though plausible: the same loss contributes to the −1 to −2% at ≥50 MeV, since cascade neutrons below 20 MeV go through the same NeutronHP inelastic.

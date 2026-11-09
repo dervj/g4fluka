@@ -15,7 +15,8 @@ G4 = os.path.join(os.path.dirname(HERE), "lowEneutron")
 BANDS = [(1e-4, 5e-4), (5e-4, 4e-3), (4e-3, 5e-3), (5e-3, 8e-3), (8e-3, 1e-2), (1e-2, 2e-2), (2e-2, 0.5)]
 EDGES = 1e-4 * 5000 ** (np.arange(101) / 100.)
 PB = ["20-50", "50-100", "100-150", "150+"]
-SPEC_NAMES = {1: "proton", 8: "neutron", 7: "gamma", 13: "pi-", 14: "pi+", 23: "pi0",
+# FLUKA particle codes (manual, particles_codes): 13 = PION+, 14 = PION-
+SPEC_NAMES = {1: "proton", 8: "neutron", 7: "gamma", 13: "pi+", 14: "pi-", 23: "pi0",
               103: "deuteron", 104: "triton", 105: "He3", 106: "alpha"}
 EL = {1: "H", 2: "He", 3: "Li", 4: "Be", 5: "B", 6: "C", 7: "N", 8: "O"}
 
