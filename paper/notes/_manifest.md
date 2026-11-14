@@ -32,6 +32,12 @@ Built 2026-11-05 from the project write-ups, memory notes, git history (`git log
 |---|---|---|---|---|---|---|
 | 16 | literature-prior-work | search session started from `paper/LITSEARCH_HANDOFF.md` (2026-11-13; no local transcript found); §7 addendum by `27aff143` (2026-11-13) | Prior work on Geant4 + FLUKA.CERN interface vs standalone FLUKA. Novelty verdict: the only prior transport-level result is one preliminary ~600-event 20 GeV p + Pb neutron-fluence spectrum (Hugo 2022; Donadón Servelle thesis 2024); interaction-level check "binwise identical"; calorimeter study = Geant4 with/without interface (EPJ WC 320, 00027). Public photonuclear-support statements (EPJ WC 320 §3, EPJ N 10, 20 §3.3). INSPIRE forward citations. Proposals: register I3, section 1 citations, L7/M9/O1/D3 updates, a new DECISIONS item | `2026-11-13_literature-prior-work.md` | n/a (literature) | received |
 
+## Paper 1: residual closures (added 2026-11-14)
+
+| # | Topic | Source session | What it should cover | Expected file | Route | Status |
+|---|---|---|---|---|---|---|
+| 17 | w-elastic | `eb81a711` (2026-11-13 → 11-14) | R4 closed: W exiting-neutron excess = Geant4 ≥19.5 MeV neutron elastic (CHIPS), shown by elastic-off A/B in both codes, a thin-W angular test, and a ²⁰⁸Pb 96 MeV data comparison (data between the codes); BPE 100 MeV residual and BPE 50 MeV Edep gap confirmed as CHIPS n-p elastic in the slab (`phase0/W_ELASTIC.md`) | `2026-11-14_w-elastic.md` | — | received |
+
 ## Paper 2: collect now, keep out of paper-1 context (user, 2026-11-05)
 
 | # | Topic | Source session | What it should cover | Expected file | Route | Status |
