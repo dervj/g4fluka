@@ -104,3 +104,33 @@ All 66 jobs returned and passed their checks; the campaign took ~18 min on OSPoo
 1. **FLUKA elastic through the interface.** This is not available: the wrapper exposes no FLUKA elastic routine, so it would be development work for the FLUKA.CERN team. It is a candidate question for the interface authors, alongside the photonuclear one.
 2. **Swap Geant4's ≥20 MeV neutron elastic for another shipped model.** Possible, and tested as arms in §3. But matching FLUKA is not the same as matching data, and a swapped arm is no longer the shipped configuration. So it would be a sensitivity variant at most.
 3. **Attribute.** Chosen: see the decision above.
+
+## 5. Which code is right? Comparison with measured ²⁰⁸Pb data (campaign `pbthin`, started 2026-11-14)
+
+**Data.** There are no measured n + W elastic angular distributions at 50–200 MeV; a search on 2026-11-14 found none. The standard heavy benchmark is ²⁰⁸Pb (A = 208 vs 184 for W). The dataset used covers the large-angle region:
+- EXFOR 22987004: Öhrn et al., Phys. Rev. C 77, 024605 (2008), Table IV.
+- 96 MeV, 30 points at 9.8–71.2° c.m.
+- Detector resolution 3.7 MeV, with the ground state fitted separately from the 2.6 MeV 3⁻ state.
+- Angular resolution ~1°, not unfolded.
+- Corrected for attenuation and multiple scattering. Normalisation 3%.
+- This reanalysis supersedes Klug et al., PRC 68, 064605 (2003) (EXFOR 22847003).
+- Read from the IAEA-NDS EXFOR master on GitHub (CC-BY-4.0) and saved with provenance as `data/exfor_22987004_pb208_96MeV.txt`.
+- Other datasets found:
+  - Osborne et al., PRC 70, 054613 (2004), LANSCE 65–225 MeV: only 7–23° c.m., which misses the tail.
+  - Hjort et al., PRC 50, 275 (1994), 65 MeV, 6–50°: not located in EXFOR yet.
+
+**Simulation.**
+- Same thin-target method as §3, on 2 mm of isotopically pure ²⁰⁸Pb, 11.39 g/cm³: Geant4 material `FlukaPb208`, FLUKA `MATERIAL 82 … 208 PB208`. Both runs log the material and the jobs check it.
+- Arms: Geant4 CHIPS (paper), elastic off, Diffuse, LHEP; FLUKA paper and elastic off.
+- Statistics: 2 × 10⁷ neutrons per arm at 96 MeV.
+- Code: g4fluka `7cffa8c`, fluka_reference `9af72cd`. Binary `g4fluka_eloff_f6122df2e844`.
+- OSPool clusters 43045933 (Geant4) and 43045934 (FLUKA).
+
+**Analysis.** `analyze_pbdata.py`:
+- Elastic on − off, converted to dσ/dΩ with n t = 6.596 × 10⁻³ b⁻¹.
+- Corrected for mean attenuation using the measured σ_tot = 4.654 b.
+- Converted from lab to c.m. (a ~1% effect), then folded with 1° FWHM.
+- Compared with the data point by point (χ², including the angle error ERR-1).
+- The integrals σ and ∫(1 − cos θ) dσ over the measured range are evaluated on the data angles for data and simulation alike.
+
+*Results: to be filled in.*
