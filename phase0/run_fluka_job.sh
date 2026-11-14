@@ -9,6 +9,10 @@
 #                         <physopt none|coal|heavy|both|eloff> <exe fluka|flukadpm|flukapn>
 #                         [beam particle] [photonuc 0|1]
 #
+# physopt may carry '+'-joined extras (R4 thin-W elastic angular test,
+# W_ELASTIC.md): thin = 2 mm slab (run_case.sh -T 0.2, TUNGSTEN only),
+# yfwd = YldNFwd USRYIELD tally (-Y, unit 42); e.g. eloff+thin+yfwd.
+#
 # Photonuclear study (phase0/PHOTONUCLEAR_HANDOFF.md): exe=flukapn is the
 # fluka_reference/user/photonuc build (vertex / leakage / track-length
 # tallies), transferred as flukapn_<md5> and run with USERDUMP (-U);
@@ -32,6 +36,15 @@ export LD_LIBRARY_PATH="$FLUKA_DIR/rtlib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 chmod +x scripts/*.sh "$FLUKA_DIR"/bin/*
 
 EXTRA=(-b "$BEAMPART")
+IFS=+ read -r -a POPTS <<< "$PHYSOPT"
+PHYSOPT=${POPTS[0]} THIN=0 YFWD=0
+for o in "${POPTS[@]:1}"; do
+  case "$o" in
+    thin) [[ "$MAT" == TUNGSTEN ]] || { echo "thin is TUNGSTEN only" >&2; exit 2; }; THIN=1; EXTRA+=(-T 0.2) ;;
+    yfwd) YFWD=1; EXTRA+=(-Y) ;;
+    *) echo "unknown physopt extra $o" >&2; exit 2 ;;
+  esac
+done
 [[ "$PNUC" == 1 ]] && EXTRA+=(-P)
 EXE_ARG=$EXE EXE_FILE="$FLUKA_DIR/bin/$EXE"
 if [[ "$EXE" == flukapn ]]; then
@@ -59,6 +72,9 @@ rc=0
 for c in $(seq -f '%03g' 1 "$NCYC"); do
   nfort=$(ls "$RUN"/"${TAG}${c}"_fort.* 2>/dev/null | wc -l)
   [[ $nfort -ge 8 ]] || { tail -30 "$RUN"/*.err; fail "cycle $c: only $nfort fort files -- FLUKA failed" 4; }
+  if [[ "$YFWD" == 1 ]]; then
+    [[ -s "$RUN/${TAG}${c}_fort.42" ]] || fail "cycle $c: no fort.42 -- YldNFwd not written" 4
+  fi
   if [[ "$EXE" == flukapn ]]; then
     [[ -s "$RUN/${TAG}${c}_pn_vertex.csv" ]] || fail "cycle $c: no pn_vertex.csv -- tally not written" 4
   fi
@@ -71,6 +87,11 @@ if [[ "$PHYSOPT" == eloff ]]; then
   grep -a -q "Threshold kinetic energy for elastic   interactions: 2.000E+00GeV" "$OUT1" \
     || fail "eloff (THRESHOLd) check failed" 4
 fi
+want_thick=$([[ "$THIN" == 1 ]] && echo 0.2 || { [[ "$MAT" == TUNGSTEN ]] && echo 50 || echo 10.5; })
+grep -q "^#define THICK $want_thick\$" "$RUN/$TAG.inp" || fail "thickness check failed (want $want_thick cm)" 4
+if [[ "$YFWD" == 1 ]]; then
+  grep -a -q '"YldNFwd   " , generalized particle n.    8' "$OUT1" || fail "yfwd (USRYIELD) check failed" 4
+fi
 if [[ "$PNUC" == 1 ]]; then
   # region table row: "<n> SLABREG <emf#> <name> <fluka material#> <name>"
   slabmat=$(grep -a -m1 -E '^ +[0-9]+ SLABREG +[0-9]+ ' "$OUT1" | awk '{print $5}')
@@ -79,7 +100,7 @@ if [[ "$PNUC" == 1 ]]; then
 fi
 
 {
-  echo "tag=$TAG material=$MAT energy_GeV=$E_GEV nprimaries_per_cycle=$NPRIM cycles=$NCYC seed=$SEED physics=$PHYSOPT exe=$EXE beam=$BEAMPART photonuc=$PNUC"
+  echo "tag=$TAG material=$MAT energy_GeV=$E_GEV nprimaries_per_cycle=$NPRIM cycles=$NCYC seed=$SEED physics=$PHYSOPT thin=$THIN yfwd=$YFWD exe=$EXE beam=$BEAMPART photonuc=$PNUC"
   echo "fluka_version=$(awk '/^Version:/{print $2}' "$FLUKA_DIR/Version.tag") fluka_md5=$(md5sum "$EXE_FILE" | cut -d' ' -f1)"
   echo "fluka_reference_commit=${FLUKAREF_COMMIT:-unknown}"
   echo "host=$(hostname) date=$(date -Is)"

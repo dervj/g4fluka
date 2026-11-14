@@ -78,6 +78,14 @@ G4_CONFIGS = {
     # R4 diagnostic (W_ELASTIC.md): the paper arm with hadron elastic off
     # (neutrons above 20 MeV only), build_eloff.sh's binary
     "allhad_c0h0_v114p_eloff": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,eloff"),
+    # R4 thin-W elastic angular test (W_ELASTIC.md): 2 mm W, YldNFwd tally;
+    # paper arm, elastic off, and the >=19.5 MeV neutron elastic model
+    # swapped from hElasticCHIPS to G4DiffuseElastic / G4HadronElastic.
+    # All on build_eloff.sh's binary (the only one with YldNFwd).
+    "thin_v114p":        ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,thin,yfwd"),
+    "thin_v114p_eloff":  ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,thin,yfwd,eloff"),
+    "thin_v114p_eldiff": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,thin,yfwd,eldiff"),
+    "thin_v114p_ellhep": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,thin,yfwd,ellhep"),
     # Stock FTFP_BERT_HP run on the unified binary, for its prompt scorers:
     # the paper's G4-default arm, scored like FLUKA and the unified config
     "native_v114u":      ("native", 0, 0, 0, "g4v114,v114u"),
@@ -89,6 +97,8 @@ G4_CONFIGS = {
 FLUKA_CONFIGS = {
     "fluka_none":    ("none", "fluka", 0),      # MAIA BIB / Mac reference convention
     "fluka_eloff":   ("eloff", "fluka", 0),     # + THRESHOLd 0 0 2.0: hadron elastic off (R4)
+    "fluka_thin":       ("none+thin+yfwd", "fluka", 0),    # R4 thin-W angular test
+    "fluka_thin_eloff": ("eloff+thin+yfwd", "fluka", 0),
     "flukadpm_none": ("none", "flukadpm", 0),   # isolates the executable change
     "flukadpm_both": ("both", "flukadpm", 0),   # coalescence + heavy-frag evaporation
     # photonuclear study: tally build, PHOTONUC/ELECTNUC/MUMUPAIR in all materials
@@ -267,6 +277,17 @@ CAMPAIGNS["eloff"] = [
     *[("g4", "allhad_c0h0_v114p_eloff", "W", e, 10, 100000, 1) for e in (50, 100, 200)],
     *[("fluka", "fluka_eloff", "W", e, 2, 100000, 5) for e in (50, 100, 200)],
 ]
+# R4 thin-W elastic angular test (W_ELASTIC.md): 2 mm W, 1e7 neutrons per
+# arm and energy in both codes; elastic angular distribution = on - off.
+CAMPAIGNS["wthin"] = [
+    *[("g4", c, "W", e, 5, 2000000, 1) for c in ("thin_v114p", "thin_v114p_eloff", "thin_v114p_eldiff",
+                                                  "thin_v114p_ellhep") for e in (50, 100, 200)],
+    *[("fluka", c, "W", e, 1, 2000000, 5) for c in ("fluka_thin", "fluka_thin_eloff") for e in (50, 100, 200)],
+]
+CAMPAIGNS["smoke_wthin"] = [
+    *[("g4", c, "W", 50, 1, 5000, 1) for c in ("thin_v114p", "thin_v114p_eloff", "thin_v114p_eldiff", "thin_v114p_ellhep")],
+    *[("fluka", c, "W", 50, 1, 5000, 2) for c in ("fluka_thin", "fluka_thin_eloff")],
+]
 CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
                             ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
@@ -344,6 +365,13 @@ def freeze_binary(src, name, subfile, var):
     return md5
 
 
+def eloff_bin(g4opts):
+    """g4opts as a list, with "eloff" added when an option exists only in
+    build_eloff.sh's binary (G4FLUKA_ELASTIC_OFF, YldNFwd, NELMODEL)."""
+    opts = g4opts.split(",")
+    return opts + ["eloff"] if {"yfwd", "eldiff", "ellhep"} & set(opts) else opts
+
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in CAMPAIGNS:
         sys.exit(f"usage: make_jobs.py <{'|'.join(CAMPAIGNS)}>")
@@ -353,7 +381,7 @@ def main():
 
     codes = {job[0] for job in CAMPAIGNS[campaign]}
     # which G4 binary each job needs: build_fluka (""), 11.4.2 or direction fix
-    variants = {next((v for v in ("eloff", "v114u", "g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4].split(",")), "")
+    variants = {next((v for v in ("eloff", "v114u", "g4v114", "dirfix") if v in eloff_bin(G4_CONFIGS[job[1]][4])), "")
                 for job in CAMPAIGNS[campaign] if job[0] == "g4"}
     md5 = None
     if "" in variants:
@@ -395,7 +423,7 @@ def main():
                 mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
-                if "eloff" in g4opts.split(","):
+                if "eloff" in eloff_bin(g4opts):
                     g4eloff_lines.append(line)
                 elif "v114u" in g4opts.split(","):
                     g4v114u_lines.append(line)

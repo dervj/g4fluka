@@ -30,6 +30,8 @@
 #include "G4GammaGeneralProcess.hh"
 
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <algorithm>
@@ -93,6 +95,13 @@ SteppingAction::SteppingAction(const DetectorConstruction* det)
     fCharBins = LogEdges(1.e-4, 0.5, 100);
     // FLUKA USRYIELD YldNeut: 18 angle bins [0,180] degrees, linear
     fAnglBins = LinEdges(0., 180., 18);
+    fFwdBins = LinEdges(0., 60., 120);
+    if (const char* w = std::getenv("G4FLUKA_YLDFWD")) {
+        if (std::sscanf(w, "%lf,%lf", &fFwdEmin, &fFwdEmax) != 2 || fFwdEmin <= 0. || fFwdEmax <= fFwdEmin)
+            G4Exception("SteppingAction", "BadYLDFWD", FatalException, "G4FLUKA_YLDFWD must be 'emin,emax' in GeV");
+        G4cout << "SteppingAction: YldNFwd neutron window [" << fFwdEmin << "," << fFwdEmax
+               << ") GeV, 120 x 0.5 deg bins 0-60 deg" << G4endl;
+    }
     // Diagnostic: raw cosTheta histogram, log-spaced 1e-6 -> 1 (60 bins).
     fCosBins = LogEdges(1.e-6, 1.0, 60);
     // Photonuclear source term (same edges as pntally.f)
@@ -117,6 +126,7 @@ void SteppingAction::Reset()
     for (auto* v : {&fBdxNeutP, &fBdxProtP, &fBdxPhotP, &fBdxCHadP, &fBdxElecP}) v->assign(100, 0.);
 
     fYldNeut.assign(18, std::vector<double>(100, 0.));
+    fYldFwd.assign(120, 0.);
     // (for yield: 18 angle bins × 100 energy bins matching BdxNeut range)
 
     fCosPhot.assign(60, 0.);
@@ -664,6 +674,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
             // selection) unrelated to USRBDX's fluence/current sub-digit.
             int ia = FindBin(fAnglBins, theta_deg);
             if (ia >= 0) fYldNeut[ia][ib] += 1.;
+            FillFwd(eGeV, theta_deg);
         }
     }
     // ── BdxProt ──────────────────────────────────────────────────
@@ -838,6 +849,7 @@ void SteppingAction::ScoreExit(const G4ParticleDefinition* pdef, G4double ekin,
             fBdxNeut[ib] += w;
             int ia = FindBin(fAnglBins, theta_deg);
             if (ia >= 0) fYldNeut[ia][ib] += 1.;
+            FillFwd(eGeV, theta_deg);
         }
         return;
     }
@@ -875,6 +887,13 @@ void SteppingAction::Save(const std::string& tag)
     WriteCSV("BdxCHadPrompt_" + tag + ".csv", fCharBins, fBdxCHadP, N * area_cm2);
     WriteCSV("BdxElecPrompt_" + tag + ".csv", fCharBins, fBdxElecP, N * area_cm2);
     Write2DCSV("YldNeut_" + tag + ".csv", fNeutBins, fAnglBins, fYldNeut, N);
+    if (fFwdEmin > 0.) {
+        std::ofstream f("YldNFwd_" + tag + ".csv");
+        f << "# neutrons crossing slab->downstream, KE in [" << fFwdEmin << "," << fFwdEmax
+          << ") GeV, unweighted, per primary\n# theta_lo_deg,theta_hi_deg,count_per_primary\n";
+        for (size_t i = 0; i < fYldFwd.size(); ++i)
+            f << fFwdBins[i] << "," << fFwdBins[i + 1] << "," << std::setprecision(8) << fYldFwd[i] / N << "\n";
+    }
 #ifdef G4FLUKA_LEAN
     // Lean (CPU-timing) build: only the FLUKA-matched scorers above exist.
     return;

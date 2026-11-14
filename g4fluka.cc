@@ -129,6 +129,42 @@ public:
     }
 };
 
+// G4FLUKA_NELMODEL=diffuse|lhep (diagnostic, R4 thin-W angular test,
+// W_ELASTIC.md): the neutron hadElastic model above 19.5 MeV, stock
+// hElasticCHIPS, is replaced by G4DiffuseElastic (the model of the shipped
+// G4HadronDElasticPhysics) or G4HadronElastic (hElasticLHEP). Cross
+// sections and NeutronHP elastic below 20 MeV stay as they are, so only the
+// angular distribution changes. CHIPS is disabled by moving its energy
+// window out of reach.
+#include "G4DiffuseElastic.hh"
+#include "G4HadronElastic.hh"
+class NeutronElasticModel : public G4VPhysicsConstructor
+{
+public:
+    explicit NeutronElasticModel(G4String which) : G4VPhysicsConstructor("NeutronElasticModel"), fWhich(which) {}
+    void ConstructParticle() override {}
+    void ConstructProcess() override
+    {
+        G4HadronicProcess* el = G4PhysListUtil::FindElasticProcess(G4Neutron::Neutron());
+        if (!el) G4Exception("NeutronElasticModel", "nelm001", FatalException, "neutron has no hadElastic process");
+        G4HadronicInteraction* chips = el->GetHadronicModel("hElasticCHIPS");
+        if (!chips) G4Exception("NeutronElasticModel", "nelm002", FatalException, "neutron hadElastic has no hElasticCHIPS");
+        chips->SetMinEnergy(1.e20 * CLHEP::TeV);
+        chips->SetMaxEnergy(1.e20 * CLHEP::TeV);
+        G4HadronicInteraction* m = nullptr;
+        if (fWhich == "diffuse")   m = new G4DiffuseElastic();
+        else if (fWhich == "lhep") m = new G4HadronElastic();
+        else G4Exception("NeutronElasticModel", "nelm003", FatalException, "G4FLUKA_NELMODEL must be diffuse or lhep");
+        m->SetMinEnergy(19.5 * CLHEP::MeV);
+        m->SetMaxEnergy(100. * CLHEP::TeV);
+        el->RegisterMe(m);
+        G4cout << "  NeutronElasticModel: hElasticCHIPS disabled; " << m->GetModelName()
+               << " 19.5 MeV - 100 TeV" << G4endl;
+    }
+private:
+    G4String fWhich;
+};
+
 #ifdef G4_USE_FLUKA
 #include "FLUKAInelasticScatteringXS.hh"
 #include "FLUKANuclearInelasticModel.hh"
@@ -270,6 +306,10 @@ int main(int argc, char** argv)
     if (const char* env = std::getenv("G4FLUKA_ELASTIC_OFF"); env && G4String(env) == "1") {
         G4cout << "\n*** g4fluka: G4FLUKA_ELASTIC_OFF=1 -- hadron elastic off (neutrons above 20 MeV only) ***\n" << G4endl;
         physicsList->RegisterPhysics(new ElasticOff);
+    }
+    if (const char* env = std::getenv("G4FLUKA_NELMODEL"); env && *env) {
+        G4cout << "\n*** g4fluka: G4FLUKA_NELMODEL=" << env << " -- neutron elastic model above 19.5 MeV replaced ***\n" << G4endl;
+        physicsList->RegisterPhysics(new NeutronElasticModel(env));
     }
 #ifdef G4_USE_FLUKA
     if (const char* env = std::getenv("G4FLUKA_PHOTONUC"); env && G4String(env) == "fluka") {

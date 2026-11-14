@@ -103,6 +103,18 @@ private:
 
     // Accumulators [iAngle][iEnergy]  – for YldNeut
     std::vector<std::vector<double>> fYldNeut;
+    // G4FLUKA_YLDFWD="emin_GeV,emax_GeV" (R4 thin-W angular test, W_ELASTIC.md):
+    // neutrons crossing slab -> downstream with emin <= KE < emax, unweighted
+    // counts in 0.5 deg polar-angle bins 0-60 deg (= FLUKA USRYIELD YldNFwd).
+    std::vector<double> fFwdBins;
+    std::vector<double> fYldFwd;
+    double fFwdEmin = -1., fFwdEmax = -1.;
+    void FillFwd(double eGeV, double theta_deg)
+    {
+        if (fFwdEmin < 0. || eGeV < fFwdEmin || eGeV >= fFwdEmax) return;
+        int ia = FindBin(fFwdBins, theta_deg);
+        if (ia >= 0) fYldFwd[ia] += 1.;
+    }
     // 1-D spectra [iEnergy]
     std::vector<double> fBdxNeut;
     std::vector<double> fBdxProt;
