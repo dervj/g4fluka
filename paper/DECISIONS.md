@@ -14,19 +14,14 @@ Brief for the session that takes the user through the open decisions, and the re
 4. Items marked **external** need an action outside this repository, by the user. Record the action and keep the item open until it comes back. Sections it blocks can still be drafted with the open wording given.
 5. Don't run analysis. Where an item needs a number that doesn't exist yet, record that and move on.
 
-## Pending data change (read first)
+## FLUKA reference extension (done 2026-11-09)
 
-**The FLUKA neutron-beam reference is being extended** (2026-11-09, campaign `wave2_ext`, OSPool cluster 42997494):
-- 15 more cycles per BPE point and 5 more per W point (10 more at W 1000 MeV), same deck, new seeds;
-- reason: the heavy-tailed photon fluence makes 5-cycle error estimates unreliable (`notes/_conflicts.md` section C).
-
-When it lands, the synthesis session will:
-1. check `wave2_ext` against `wave2`;
-2. pool them as the reference;
-3. regenerate `phase0/results/paper/` and `compare_v114u.txt`;
-4. update the neutron-beam numbers in the register (N1–N7, B2, B3, X1–X9).
-
-Until then, register neutron-beam ratios are provisional at the ~1–2% level (photons more). **Photon-beam numbers (section 6) are not affected**: their FLUKA reference is `photonuc`/`flukapn`. Decisions don't depend on this; drafting the neutron-beam results section should wait for it.
+The FLUKA neutron-beam reference is now `wave2` + `wave2_ext` pooled per cycle (OSPool cluster 42997494; same deck, new seeds): BPE 20 cycles per point, W 10, W 1000 MeV 20. Reason: the heavy-tailed photon fluence made 5-cycle error estimates unreliable.
+- **Consistency:** old vs new cycles agree at all 74 point × observable pairs (Welch p-values uniform, KS p = 0.14; 5 below 0.05 vs 3.7 expected). Check output: `paper/notes/_conflicts.md` section C.
+- **Regenerated:** `phase0/results/paper/` (figures, `bib_folded{,_native}.csv`), `phase0/results/v114p/compare_v114u.txt`, `paper/derived/s13_settings_steps.*` and `bpe_switch_photons.*`.
+- **Register updated:** N1–N3, N5, B2, B3, X1, X2 (note), X8, X9, S10, S13, L5; old values in H24.
+- **What moved beyond its old error:** W 10 MeV exiting n 0.9902 → 1.0397 ± 0.0265; BPE 200 MeV γ 0.9667 → 0.9900 ± 0.0133; BPE 100 MeV γ 1.0545 → 1.0287 ± 0.0166 (the X2 photon excess drops to 1.7σ; the proton excess 1.0582 ± 0.0069 stands). BIB-weighted values move by ≤0.009.
+- **Photon-beam numbers (section 6) are not affected**: their FLUKA reference is `photonuc`/`flukapn`.
 
 ## Items
 
@@ -35,56 +30,56 @@ Until then, register neutron-beam ratios are provisional at the ~1–2% level (p
 - **Evidence:** `phase0/PAPER_SPLIT_ROADMAP.md` §1; `phase0/PAPER_FRAMING.md` (one paper, user 2026-10-27); register C2-* (paper-2 material, not started; Celeritas blocked on photonuclear).
 - **Recommendation:** two papers. Everything finished is slab work, and paper 2's critical path is blocked on Celeritas photonuclear (C2-7). The skeleton in `paper/CLAUDE.md` assumes the split. If the user says one paper, add Part B sections after section 8 and keep the paper-2 register out until those sections exist.
 - **Blocks:** everything (framing, introduction, conclusions).
-- **Decision:**
+- **Decision:** 2026-11-09, user: "We're doing two papers." Paper 1 is the slab comparison (neutron and photon beams, BIB-weighted summary). The nozzle hybrid, Celeritas and CPU timing go to paper 2. The skeleton in `paper/CLAUDE.md` stands. Applied: register open item 1, `paper/CLAUDE.md` framing status.
 
 ### D2. Interface scope wording (K1)
 - **Question:** adopt "the interface replaces hadron inelastic (all hadrons), and for photon beams also γ photonuclear; hadron elastic, NeutronHP <20 MeV, EM and electronuclear stay Geant4"?
 - **Evidence:** register M6; `_conflicts.md` K1.
 - **Recommendation:** yes. It is what the configurations do.
 - **Blocks:** section 2.
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user). Wording adopted as given. Applied: `_conflicts.md` K1 resolved; register M6 (already settled) carries the wording.
 
 ### D3. Is the photon path a supported use of the interface? (O1) — **external**
 - **Question:** the backend handles photons (kproj 7, `pphcho_`), but the shipped constructor registers hadrons only. Ask the FLUKA.CERN interface authors whether attaching `FLUKAInelasticScatteringXS` + `FLUKANuclearInelasticModel` to γ `photonNuclear` is supported, why the constructors leave it out, and whether there are caveats (energy range, threads).
 - **Evidence:** register M9, L7; em-photonuclear-swap note O1 (has the question as framed); `g4fluka.cc` 94–118; `FlukaInterface_v114/.../fluka_interface.cc` 305–314.
 - **Recommendation:** the user asks their contact. Draft section 6 now with the cautious wording: "we attach the interface's photonuclear cross section and model to the photon, a path the backend provides but the shipped physics constructor does not register". Upgrade the wording if the answer is "supported".
 - **Blocks:** final wording of sections 2 and 6 only.
-- **Decision / action:**
+- **Decision / action:** 2026-11-09: the user has sent the question to the interface authors. Draft sections 2 and 6 with the cautious wording; the user notes that upgrading it after the answer is a simple downstream change. **Item stays open** until the authors reply (register L7, open item 3).
 
 ### D4. Photon-beam energy-deposit numbers (K2)
 - **Question:** quote photon-beam energy deposited from the swap campaign `pnfluka_v114p` (W 0.9973–0.9991, BPE 0.9804–0.9904), with e⁻ beams from `photonuc_v114p` as supporting?
 - **Evidence:** register P9; `_conflicts.md` K2.
 - **Recommendation:** yes. Every photon-beam number should come from the paper configuration.
 - **Blocks:** section 6.
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user). Photon-beam energy deposited from `pnfluka_v114p` (register P9); e⁻ beams from `photonuc_v114p` as supporting only. Applied: `_conflicts.md` K2 resolved.
 
 ### D5. Interface ≥20 MeV photon production statement (K5)
 - **Question:** replace "1.00 ± 0.003 of FLUKA's in every band" with "0.994–1.014 at 50–200 MeV and 0.973–1.001 at 1000 MeV; reweighting it moves exiting photons by ≤0.3%"?
 - **Evidence:** register X4; `phase0/results/wphotsrc/analysis.txt` row `had>=20`; `_conflicts.md` K5.
 - **Recommendation:** yes. Also decide whether to correct the three `phase0` write-ups that carry the overstatement (`W_PHOTON_SPECTRUM.md`, roadmap R6, `PAPER_FRAMING.md`) and memory note `w-photon-spectrum-capture-cascade`. Recommended: add a dated correction line to each, as was done for `W_DECAY_EDEP.md` on 2026-11-09.
 - **Blocks:** section 8 (W photon spectrum paragraph).
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user), including the dated correction lines. Applied: `_conflicts.md` K5 resolved; register X4 already carries the corrected ranges; dated correction lines added to `phase0/W_PHOTON_SPECTRUM.md` (§0 result bullet and §5), `phase0/PAPER_SPLIT_ROADMAP.md` R6, `phase0/PAPER_FRAMING.md` ("Measured 2026-11-03" paragraph); memory note `w-photon-spectrum-capture-cascade` corrected.
 
 ### D6. Residuals list (K3, K4)
 - **Question:** adopt register section 8 (X1–X14) as the residuals list, including the photon-beam EM residuals and the open parts of the W photon-spectrum attribution? Adopt the refined W photonuclear wording ("except at 15 MeV, where the lower GDR cross section carries about half")?
 - **Evidence:** register section 8, P5; `_conflicts.md` K3, K4.
 - **Recommendation:** yes to both. Decide whether X14 (the 11.2 → 11.4.2 remainder) goes in only if D9 keeps the 11.2 appendix.
 - **Blocks:** sections 6 and 8.
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user) to register section 8 (X1–X14) as the residuals list and to the refined W photonuclear wording. The user wants the 15 MeV point verified before any explanation of *why* it is the exception goes in ("I would prefer to verify the GDR point"). Until then the draft says: "except for the 15 MeV beam (the lowest photon energy), where the lower GDR cross section carries 55%". The explanation (15 MeV primaries lie inside the GDR band) is [I], open; brief for a separate chat: `paper/GDR_15MEV_HANDOFF.md`. X14 goes only in the 11.2 appendix paragraph (D9), not in the main residuals section. Applied: register P5 note; `_conflicts.md` K3, K4 resolved.
 
 ### D7. MAIA Geant4 version (K9) — **external (small)**
 - **Question:** MAIA's banner says `geant4-11-04` with no patch suffix (probably 11.4.0). Check with `geant4-config --version` inside `mucoll-sim-ubuntu24:v3.1` after `source /opt/setup_mucoll.sh`. That is a read-only container run, the user's call. Or simply write "Geant4 11.4, as MAIA uses".
 - **Evidence:** register I1; maia-g4-version note.
 - **Recommendation:** write "11.4" now, and check the patch level before submission. 11.4.0 vs 11.4.2 should not matter for the physics used (the capture-model switch is an 11.4.0 change), but that is untested.
 - **Blocks:** one sentence in sections 1/2.
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user): write "Geant4 11.4, as MAIA uses", **with a note in the draft that the patch level is unchecked**. Check `geant4-config --version` in `mucoll-sim-ubuntu24:v3.1` before submission. **Item stays open** for the pre-submission check (register I1, open item 5). Applied: `_conflicts.md` K9 resolved for the wording.
 
 ### D8. Terminology (K12)
 - **Question:** the user said on 2026-10-27 (meeting-update note) that they prefer "BIB-weighted" to "folded ratio" and don't want "FLUKA-matched". Confirm, and decide the name of the configuration ("unified configuration"?).
 - **Evidence:** meeting-update note, Methods; `_conflicts.md` K12.
 - **Recommendation:** "BIB-weighted ratio"; "the unified configuration" in the text (defined once in section 2). Update `paper/CLAUDE.md` wording after the decision.
 - **Blocks:** section 7 title and every mention.
-- **Decision:**
+- **Decision:** 2026-11-09, yes (user). "BIB-weighted ratio" (not "folded ratio"); "the unified configuration", defined once in section 2; never "FLUKA-matched". Applied: `_conflicts.md` K12 resolved; `paper/CLAUDE.md` wording updated.
 
 ### D9. Geant4 11.2 content (H17, X14)
 - **Question:** does any 11.2 material go in?
@@ -94,7 +89,7 @@ Until then, register neutron-beam ratios are provisional at the ~1–2% level (p
 - **Evidence:** register H17, X14, P17; neutron-grid-main note.
 - **Recommendation:** one short appendix paragraph. Users on older Geant4 (the muon-collider release 2.9 shipped 11.2.0) need to know that the interface copy there has the direction bug and that the 11.2 GammaGeneralProcess drops photonuclear above 100 MeV. No figure.
 - **Blocks:** appendix only.
-- **Decision:**
+- **Decision:** 2026-11-09, user: "material from 11.2 can be put in an appendix at most." Nothing from 11.2 in the main text. Working plan within that limit: the recommended single appendix paragraph (direction bug C5; GammaGeneralProcess dropping photonuclear above 100 MeV, P17; X14 remainder), no figure. Applied: `paper/CLAUDE.md` appendix line.
 
 ### D10. BIB-weighted W neutrons and photons: presentation (B2)
 - **Question:** the W neutron and photon BIB-weighted values (1.049 ± 0.013, 1.039 ± 0.049) lean on the noisy W 1 MeV point. Options:
@@ -104,7 +99,8 @@ Until then, register neutron-beam ratios are provisional at the ~1–2% level (p
 - **Evidence:** register B2; `compare_v114u.txt` (W 1 MeV rows).
 - **Recommendation:** (a) + (c). Revisit after `wave2_ext` lands, because the FLUKA side of that point also gets more cycles.
 - **Blocks:** section 7.
-- **Decision:**
+- **Decision:** 2026-11-09, (a) + (c) (user): quote the W values with their errors and footnote that they lean on the W 1 MeV point (exiting n 1.18 ± 0.10, γ 1.5 ± 0.4). No without-1-MeV value. **Revisit after `wave2_ext` is pooled** (the FLUKA side of that point gets more cycles).
+  - 2026-11-09, pooled (synthesis session, for the user to confirm): W 1 MeV is still noisy, exiting n 1.1523 ± 0.0973, γ 1.4779 ± 0.3767, because the error is mostly the Geant4 side. BIB-weighted W n 1.054 ± 0.012, γ 1.030 ± 0.045. Nothing here argues for changing (a) + (c); footnote numbers become 1.15 ± 0.10 and 1.5 ± 0.4. Applied: register B2 note; `_conflicts.md` K13 untouched (it concerns `v114u` samples, not presentation).
 
 ### D11. Missing table and figures (work, not a decision; record priority)
 - S13 settings step table (default → +NRESP71 → +capture fix → prompt scoring). Numbers exist (`results/v114/analysis/ratios.csv`, `v114m`, `v114p`); needs a script.
@@ -112,7 +108,8 @@ Until then, register neutron-beam ratios are provisional at the ~1–2% level (p
 - Neutron-beam depth profiles (data exist per point).
 - Appendix restyles (em-photonuclear-swap O5).
 - **Recommendation:** the S13 table is required (it *is* section 5). The rest are optional or appendix.
-- **Decision (priority):**
+- **Decision (priority):** 2026-11-09, user: "We can make it but its use in the paper will be decided later." S13 is to be made (a build task for a separate, non-paper session, from existing outputs). Whether and how the paper uses it (section 5 table, appendix, or not at all) is **open**, so section 5's form is not fixed. The other three were not prioritised; revisit once a draft exists.
+  - 2026-11-09, user: "go ahead and make it", and "proceed with the BPE per-switch mechanism as well". Both made the same day in `paper/derived/` (`make_s13_bpe_switch.py`: read-only on extracted outputs, with guards against extraction/merging; nothing under `phase0/` written). Outputs: `s13_settings_steps.{csv,md}`, `bpe_switch_photons.{pdf,png}`. Rerun 2026-11-09 against the pooled reference (`--ref wave2+wave2_ext`, now the script default).
 
 ### D12. Memory-only numbers (keep, recover or drop)
 Each needs a file, or it is dropped from the text:
@@ -126,7 +123,7 @@ Recovery would be a read-only recomputation from existing outputs.
 - **Recommendation:**
   - recover G7 and G8 (methods statements a referee may ask about);
   - drop the other three: they are history, and the paper doesn't need them.
-- **Decision:**
+- **Decision:** 2026-11-09, as recommended (user: "proceed like that"). G7 and G8 recovered the same day by a read-only recomputation from `v114p` outputs (`paper/derived/recover_g7_g8.py` → `g7_g8_recovered.{csv,txt}`); register G7, G8 now settled; the memory values differed and are superseded (`_conflicts.md` K25). The Mac-vs-cluster ~2%, the ~16% parser inflation and n/p-only vs all-hadron 0.994 / 1.001 are dropped from the text (they stay in the record).
 
 ### D13. Upstream reports (A2–A5) — user's call
 - **Question:** report to Geant4?
@@ -140,12 +137,24 @@ Recovery would be a read-only recomputation from existing outputs.
 - **Blocks:** nothing in the draft.
 - **Decision:**
 
+### D14. Elastic residuals (K26, K27, K28; findings note `w-elastic`, 2026-11-14)
+- **Question:** adopt the later claims of `2026-11-14_w-elastic.md`?
+  - K26: BPE 100 MeV residual size from `v114p` (protons 1.0582 ± 0.0069, photons 1.0287 ± 0.0166), replacing the `v114` "+7% / +8%".
+  - K27: W exiting-neutron excess (X9) attributed [M] to Geant4's ≥19.5 MeV neutron elastic.
+  - K28: BPE 50 MeV energy deposited 0.9575 attributed [M] to the same n-p elastic.
+- **Evidence:** `phase0/W_ELASTIC.md` §2–6; `phase0/results/{eloff,wthin,pbthin,eloff_bpe}/`; `phase0/results/v114p/compare_v114u.txt`.
+- **Decision (2026-11-14, user):** "Resolve using the later claims, make sure things are consistent with proper provenance." Applied: register X2, X9 updated, X15 added, N3 pointer; H25, H26 hold the replaced claims; K26–K28 marked resolved.
+- **Also recorded (user, 2026-11-14):**
+  - R4 is closed as an attributed residual, not tuned. The shipped configuration stays the baseline; a FLUKA elastic path in the interface would close it.
+  - Whether the correctness experiments (²⁰⁸Pb data comparison, X9 (c); n-p data, X10) are mentioned in the paper is the user's call. The user has their own vision for the residuals wording.
+- **Blocks:** section 8 wording only.
+
 ## Drafting order once D1–D8 are answered
 
 1. **Section 2** (codes, configurations) and **section 3** (geometry, scoring): register M*, G*. Nearly all settled.
 2. **Section 6** (photon beams): register P*. Independent of the FLUKA reference update. Use the cautious D3 wording.
 3. **Section 5** (settings): needs the S13 table.
-4. **Sections 4, 7, 8** (neutron results, BIB-weighted summary, residuals): after `wave2_ext` is pooled and the register is updated.
+4. **Sections 4, 7, 8** (neutron results, BIB-weighted summary, residuals): unblocked 2026-11-09 (reference pooled, register updated).
 5. **Sections 1, 9, 10** last.
 
 Every number in the draft carries its register ID in a comment, so it can be checked against the cited file.
