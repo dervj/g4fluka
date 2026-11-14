@@ -54,9 +54,10 @@ endif
 # R4 elastic-off A/B (ELOFF=1, with G4V114=1 G4V114U=1): build_eloff.sh,
 # the v114u sources + G4FLUKA_ELASTIC_OFF (campaigns eloff, smoke_eloff;
 # a86819b5962c), + YldNFwd and G4FLUKA_NELMODEL (campaign wthin; c159902270c9,
-# env-gated additions only, so eloff jobs would run identically on it)
+# env-gated additions only, so eloff jobs would run identically on it;
+# f6122df2e844 adds the Pb208 material, campaign pbthin)
 if defined ELOFF
-  G4BIN = $(OSDF)/g4fluka_eloff_c159902270c9
+  G4BIN = $(OSDF)/g4fluka_eloff_f6122df2e844
 endif
 
 universe   = vanilla

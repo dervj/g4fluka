@@ -288,6 +288,16 @@ CAMPAIGNS["smoke_wthin"] = [
     *[("g4", c, "W", 50, 1, 5000, 1) for c in ("thin_v114p", "thin_v114p_eloff", "thin_v114p_eldiff", "thin_v114p_ellhep")],
     *[("fluka", c, "W", 50, 1, 5000, 2) for c in ("fluka_thin", "fluka_thin_eloff")],
 ]
+# Large-angle elastic vs measured data (W_ELASTIC.md section 5): pure 208Pb,
+# 2 mm, 96 MeV = EXFOR 22987004 (Ohrn et al. 2008). Same arms as wthin;
+# 2e7 neutrons per arm (Pb elastic beyond 30 deg is ~1% of ~2% scattered).
+CAMPAIGNS["pbthin"] = [
+    *[("g4", c, "Pb208", 96, 10, 2000000, 1) for c in ("thin_v114p", "thin_v114p_eloff", "thin_v114p_eldiff",
+                                                        "thin_v114p_ellhep")],
+    *[("fluka", c, "Pb208", 96, 2, 2000000, 5) for c in ("fluka_thin", "fluka_thin_eloff")],
+]
+CAMPAIGNS["smoke_pbthin"] = [("g4", "thin_v114p", "Pb208", 96, 1, 5000, 1),
+                             ("fluka", "fluka_thin", "Pb208", 96, 1, 5000, 2)]
 CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
                             ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
@@ -435,7 +445,7 @@ def main():
                     (g4native_lines if mode == "native" else g4_lines).append(line)
             else:
                 phys, exe, pnuc = FLUKA_CONFIGS[cfg]
-                fmat = {"W": "TUNGSTEN", "BPE": "BPE"}[mat]
+                fmat = {"W": "TUNGSTEN", "BPE": "BPE", "Pb208": "PB208"}[mat]
                 (flukapn_lines if exe == "flukapn" else fluka_lines).append(
                     f"{campaign} {tag} {fmat} {e_mev / 1000:g} {nev} {ncyc} {s1} {phys} {exe} {fr_commit} "
                     f"{FLUKA_BEAM[part]} {pnuc}")

@@ -6,6 +6,7 @@
 #include "G4NistManager.hh"
 #include "G4Material.hh"
 #include "G4Element.hh"
+#include "G4Isotope.hh"
 #include "G4Box.hh"
 #include "G4Sphere.hh"
 #include "G4LogicalVolume.hh"
@@ -76,6 +77,14 @@ void DetectorConstruction::DefineMaterials()
     // Pure n-p elastic below the pion threshold (~290 MeV): isolates the
     // Geant4 elastic model, which the FLUKA interface does not replace.
     fMatLH2 = nist->FindOrBuildMaterial("G4_lH2");
+
+    // ── Isotopically pure 208Pb, rho = 11.35 * 208/207.2 (FLUKA PB208, the
+    // same density): thin-target elastic vs measured 96 MeV data (W_ELASTIC.md)
+    auto* isoPb208 = new G4Isotope("Pb208", 82, 208, 207.9766521*g/mole);
+    auto* elPb208 = new G4Element("Lead208", "Pb208", 1);
+    elPb208->AddIsotope(isoPb208, 1.0);
+    fMatPb208 = new G4Material("FlukaPb208", 11.39*g/cm3, 1);
+    fMatPb208->AddElement(elPb208, 1.0);
 }
 
 // ─── Geometry ────────────────────────────────────────────────────
@@ -161,9 +170,12 @@ void DetectorConstruction::SetSlabMaterial(const G4String& name)
         fSlabMat = fMatBPE;
     } else if (name == "LH2") {
         fSlabMat = fMatLH2;
+    } else if (name == "Pb208") {
+        fSlabMat = fMatPb208;
     } else {
         fSlabMat = fMatTungsten;
     }
+    G4cout << "DetectorConstruction: slab material " << fSlabMat->GetName() << G4endl;
     if (fSlabLV) {
         fSlabLV->SetMaterial(fSlabMat);
         G4RunManager::GetRunManager()->GeometryHasBeenModified();

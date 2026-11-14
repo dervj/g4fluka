@@ -48,6 +48,7 @@ private:
     G4Material* fMatTungsten;
     G4Material* fMatBPE;
     G4Material* fMatLH2;   // liquid hydrogen: n-p elastic test target
+    G4Material* fMatPb208 = nullptr;  // isotopically pure 208Pb: elastic vs EXFOR 22987004 (W_ELASTIC.md)
     G4Material* fMatVacuum;
 
     G4LogicalVolume* fSlabLV  = nullptr;

@@ -2,7 +2,7 @@
 # run_g4_job.sh -- Phase 0 HTCondor worker wrapper for one G4 job.
 #
 # Usage: run_g4_job.sh <tag> <mode> <coalesce 0|1> <heavyfrag 0|1> \
-#                      <material W|BPE> <energy_MeV> <nevents> <seed1> <seed2> \
+#                      <material W|BPE|Pb208> <energy_MeV> <nevents> <seed1> <seed2> \
 #                      [photevap 0|1] [particle] [g4opts]
 #
 #   photevap=1: ParticleHP capture gammas from G4PhotonEvaporation
@@ -43,7 +43,7 @@
 #           as FLUKA's THRESHOLd 0 0 2.0 (fluka_reference run_case.sh -p eloff).
 #           Diagnostic for R4 (W_ELASTIC.md); needs build_eloff.sh's binary,
 #           chosen by g4.sub ELOFF=1 (with G4V114=1 G4V114U=1)
-#     thin  2 mm slab instead of 50 cm (W only): thin-W elastic angular test
+#     thin  2 mm slab instead of 50 cm (W or Pb208; Pb208 = pure 208Pb, needs thin): thin-W elastic angular test
 #           (R4, W_ELASTIC.md); fluka_reference run_case.sh -T 0.2
 #     yfwd  G4FLUKA_YLDFWD: YldNFwd_*.csv, exiting neutrons with KE in
 #           [0.9 E, E + 0.5 MeV) in 0.5 deg bins 0-60 deg (= run_case.sh -Y)
@@ -115,12 +115,14 @@ fi
 case "$MAT" in
   W)   G4MAT=Tungsten; THICK="50 cm" ;;
   BPE) G4MAT=BPE;      THICK="10.5 cm" ;;
+  Pb208) G4MAT=Pb208;  THICK="" ;;
   *) echo "unknown material $MAT" >&2; exit 2 ;;
 esac
 if [[ "$THIN" == 1 ]]; then
-  [[ "$MAT" == W ]] || { echo "thin is W only" >&2; exit 2; }
+  [[ "$MAT" == W || "$MAT" == Pb208 ]] || { echo "thin is W or Pb208 only" >&2; exit 2; }
   THICK="0.2 cm"
 fi
+[[ -n "$THICK" ]] || { echo "$MAT needs thin" >&2; exit 2; }
 
 if [[ "$MODE" == native ]]; then
   unset G4FLUKA_PHYSLIST
@@ -218,6 +220,9 @@ else
   ! grep -q "ElasticOff:" g4.log || fail "eloff unexpectedly active" 4
 fi
 grep -q "^/det/setThickness $THICK\$" g4.log || fail "thickness check failed (want $THICK)" 4
+if [[ "$MAT" == Pb208 ]]; then
+  grep -q "DetectorConstruction: slab material FlukaPb208" g4.log || fail "Pb208 material check failed" 4
+fi
 if [[ "$YFWD" == 1 ]]; then
   grep -q "SteppingAction: YldNFwd neutron window \[" g4.log && ls YldNFwd_*.csv > /dev/null 2>&1 || fail "yfwd check failed" 4
 else

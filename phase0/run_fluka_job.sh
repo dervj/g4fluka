@@ -40,7 +40,7 @@ IFS=+ read -r -a POPTS <<< "$PHYSOPT"
 PHYSOPT=${POPTS[0]} THIN=0 YFWD=0
 for o in "${POPTS[@]:1}"; do
   case "$o" in
-    thin) [[ "$MAT" == TUNGSTEN ]] || { echo "thin is TUNGSTEN only" >&2; exit 2; }; THIN=1; EXTRA+=(-T 0.2) ;;
+    thin) [[ "$MAT" == TUNGSTEN || "$MAT" == PB208 ]] || { echo "thin is TUNGSTEN or PB208 only" >&2; exit 2; }; THIN=1; EXTRA+=(-T 0.2) ;;
     yfwd) YFWD=1; EXTRA+=(-Y) ;;
     *) echo "unknown physopt extra $o" >&2; exit 2 ;;
   esac
@@ -88,6 +88,9 @@ if [[ "$PHYSOPT" == eloff ]]; then
     || fail "eloff (THRESHOLd) check failed" 4
 fi
 want_thick=$([[ "$THIN" == 1 ]] && echo 0.2 || { [[ "$MAT" == TUNGSTEN ]] && echo 50 || echo 10.5; })
+if [[ "$MAT" == PB208 ]]; then
+  grep -a -q -E '^ +[0-9]+ SLABREG +[0-9]+ +PB208 ' "$OUT1" || fail "PB208 slab material check failed" 4
+fi
 grep -q "^#define THICK $want_thick\$" "$RUN/$TAG.inp" || fail "thickness check failed (want $want_thick cm)" 4
 if [[ "$YFWD" == 1 ]]; then
   grep -a -q '"YldNFwd   " , generalized particle n.    8' "$OUT1" || fail "yfwd (USRYIELD) check failed" 4
