@@ -42,6 +42,7 @@ LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
 V114_SRC = G4REPO / "build_g4v114_fluka" / "g4fluka"   # build_g4v114_fluka.sh (Geant4 11.4.2)
 V114U_SRC = G4REPO / "build_g4v114u" / "g4fluka"   # build_g4v114u.sh (11.4.2 + prompt tagging + CAPXS)
 DIRFIX_SRC = G4REPO / "build_dirfix" / "g4fluka"  # build_dirfix.sh (interface direction fix)
+ELOFF_SRC = G4REPO / "build_eloff" / "g4fluka"   # build_eloff.sh (v114u sources + G4FLUKA_ELASTIC_OFF)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
 
@@ -74,6 +75,9 @@ G4_CONFIGS = {
     # the unified configuration with the upstream capture fix (Geant4 PR #119)
     # in place of CaptureIsoSelectXS; same binary family (build_g4v114u.sh)
     "allhad_c0h0_v114p": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119"),
+    # R4 diagnostic (W_ELASTIC.md): the paper arm with hadron elastic off
+    # (neutrons above 20 MeV only), build_eloff.sh's binary
+    "allhad_c0h0_v114p_eloff": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,eloff"),
     # Stock FTFP_BERT_HP run on the unified binary, for its prompt scorers:
     # the paper's G4-default arm, scored like FLUKA and the unified config
     "native_v114u":      ("native", 0, 0, 0, "g4v114,v114u"),
@@ -84,6 +88,7 @@ G4_CONFIGS = {
 # FLUKA configs: name -> (physics option, executable, MAIA photonuclear cards)
 FLUKA_CONFIGS = {
     "fluka_none":    ("none", "fluka", 0),      # MAIA BIB / Mac reference convention
+    "fluka_eloff":   ("eloff", "fluka", 0),     # + THRESHOLd 0 0 2.0: hadron elastic off (R4)
     "flukadpm_none": ("none", "flukadpm", 0),   # isolates the executable change
     "flukadpm_both": ("both", "flukadpm", 0),   # coalescence + heavy-frag evaporation
     # photonuclear study: tally build, PHOTONUC/ELECTNUC/MUMUPAIR in all materials
@@ -254,6 +259,16 @@ CAMPAIGNS["v114p"] = [
     ("g4", "allhad_c0h0_v114p", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
     for mat in ("W", "BPE") for e in WAVE2_ENERGIES
 ]
+# R4 elastic-off A/B (W_ELASTIC.md): W exiting-neutron residual vs hadron
+# elastic. Both codes with elastic off at the R4 points; the elastic-on arms
+# are v114p and the pooled wave2+wave2_ext reference (same sizes: G4 10 x
+# 100k, FLUKA 10 cycles x 100k).
+CAMPAIGNS["eloff"] = [
+    *[("g4", "allhad_c0h0_v114p_eloff", "W", e, 10, 100000, 1) for e in (50, 100, 200)],
+    *[("fluka", "fluka_eloff", "W", e, 2, 100000, 5) for e in (50, 100, 200)],
+]
+CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
+                            ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
 CAMPAIGNS["smoke_v114"] =[("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
@@ -301,7 +316,7 @@ def git(repo, *args):
 
 def require_clean(repo):
     dirty = [l for l in git(repo, "status", "--porcelain", "--untracked-files=no").splitlines()
-             if not l.endswith(".csv")]
+             if not l.endswith((".csv", ".md"))]   # data and docs cannot change a job
     if dirty:
         sys.exit(f"{repo} has uncommitted tracked changes -- commit first:\n" + "\n".join(dirty))
     return git(repo, "rev-parse", "--short=10", "HEAD")
@@ -338,7 +353,7 @@ def main():
 
     codes = {job[0] for job in CAMPAIGNS[campaign]}
     # which G4 binary each job needs: build_fluka (""), 11.4.2 or direction fix
-    variants = {next((v for v in ("v114u", "g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4].split(",")), "")
+    variants = {next((v for v in ("eloff", "v114u", "g4v114", "dirfix") if v in G4_CONFIGS[job[1]][4].split(",")), "")
                 for job in CAMPAIGNS[campaign] if job[0] == "g4"}
     md5 = None
     if "" in variants:
@@ -347,6 +362,8 @@ def main():
         md5 = freeze_binary(V114_SRC, "g4fluka114", "g4.sub", "G4BIN (G4V114 branch)")
     if "v114u" in variants:
         md5 = freeze_binary(V114U_SRC, "g4fluka114u", "g4.sub", "G4BIN (G4V114U branch)")
+    if "eloff" in variants:
+        md5 = freeze_binary(ELOFF_SRC, "g4fluka_eloff", "g4.sub", "G4BIN (ELOFF branch)")
     if "dirfix" in variants:
         md5 = freeze_binary(DIRFIX_SRC, "g4fluka_dirfix", "g4.sub", "G4BIN (DIRFIX branch)")
     if "bench" in codes:
@@ -360,7 +377,7 @@ def main():
                      f"  {pn_staged}\nand set FLUKAPN in fluka.sub to that name.")
         print(f"flukapn md5 {pn_md5}")
 
-    g4v114u_lines = []
+    g4v114u_lines, g4eloff_lines = [], []
     g4_lines, g4native_lines, g4v114_lines, g4v114native_lines, g4dirfix_lines, fluka_lines, flukapn_lines, bench_lines = [], [], [], [], [], [], [], []
     for code, cfg, mat, e_mev, njobs, nev, ncyc, *rest in CAMPAIGNS[campaign]:
         part = rest[0] if rest else "neutron"
@@ -378,7 +395,9 @@ def main():
                 mode, coal, heavy, pe, g4opts = G4_CONFIGS[cfg]
                 line = (f"{campaign} {tag} {mode} {coal} {heavy} {mat} {e_mev:g} {nev} {s1} {s2} {pe} "
                         f"{g4_commit} {part} {g4opts}")
-                if "v114u" in g4opts.split(","):
+                if "eloff" in g4opts.split(","):
+                    g4eloff_lines.append(line)
+                elif "v114u" in g4opts.split(","):
                     g4v114u_lines.append(line)
                 elif "g4v114" in g4opts:
                     (g4v114native_lines if mode == "native" else g4v114_lines).append(line)
@@ -397,7 +416,7 @@ def main():
     jobdir.mkdir(exist_ok=True)
     for kind, lines in (("g4", g4_lines), ("g4native", g4native_lines), ("g4v114", g4v114_lines),
                         ("g4v114native", g4v114native_lines), ("g4v114u", g4v114u_lines),
-                        ("g4dirfix", g4dirfix_lines),
+                        ("g4dirfix", g4dirfix_lines), ("g4eloff", g4eloff_lines),
                         ("fluka", fluka_lines), ("flukapn", flukapn_lines), ("bench", bench_lines)):
         if lines:
             (jobdir / f"{campaign}_{kind}.txt").write_text("\n".join(lines) + "\n")

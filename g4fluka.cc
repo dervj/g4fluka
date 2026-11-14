@@ -83,6 +83,52 @@ private:
     G4bool fPR119;
 };
 
+// G4FLUKA_ELASTIC_OFF=1 (diagnostic, R4 in PAPER_SPLIT_ROADMAP.md): hadron
+// elastic switched off as FLUKA's "THRESHOLd 0 0 2.0" does -- every hadron
+// and ion at all energies, except neutrons below 20 MeV (NeutronHP elastic
+// stays, as FLUKA's low-energy neutron transport does). A zero data set on
+// top of each hadElastic store; below its threshold the store falls through
+// to the stock data sets (G4CrossSectionDataStore::GetIsoCrossSection).
+#include "G4VCrossSectionDataSet.hh"
+#include "G4DynamicParticle.hh"
+#include "G4ParticleTable.hh"
+class ZeroElasticXS : public G4VCrossSectionDataSet
+{
+public:
+    explicit ZeroElasticXS(G4double emin) : G4VCrossSectionDataSet("ZeroElasticXS"), fEmin(emin) {}
+    G4bool IsElementApplicable(const G4DynamicParticle* dp, G4int, const G4Material*) override
+    { return dp->GetKineticEnergy() >= fEmin; }
+    G4double GetElementCrossSection(const G4DynamicParticle*, G4int, const G4Material*) override
+    { return 0.; }
+private:
+    G4double fEmin;
+};
+class ElasticOff : public G4VPhysicsConstructor
+{
+public:
+    ElasticOff() : G4VPhysicsConstructor("ElasticOff") {}
+    void ConstructParticle() override {}
+    void ConstructProcess() override
+    {
+        auto* it = G4ParticleTable::GetParticleTable()->GetIterator();
+        it->reset();
+        G4int n = 0;
+        while ((*it)()) {
+            const G4ParticleDefinition* p = it->value();
+            G4HadronicProcess* el = G4PhysListUtil::FindElasticProcess(p);
+            if (!el) continue;
+            const G4double emin = (p == G4Neutron::Neutron()) ? 20.*MeV : 0.;
+            el->AddDataSet(new ZeroElasticXS(emin));
+            G4cout << "  ElasticOff: " << p->GetParticleName() << " " << el->GetProcessName()
+                   << " zero above " << emin / MeV << " MeV" << G4endl;
+            ++n;
+        }
+        if (!G4PhysListUtil::FindElasticProcess(G4Neutron::Neutron()))
+            G4Exception("ElasticOff", "eloff001", FatalException, "neutron has no hadElastic process");
+        G4cout << "  ElasticOff: " << n << " elastic processes zeroed" << G4endl;
+    }
+};
+
 #ifdef G4_USE_FLUKA
 #include "FLUKAInelasticScatteringXS.hh"
 #include "FLUKANuclearInelasticModel.hh"
@@ -220,6 +266,10 @@ int main(int argc, char** argv)
         physicsList->RegisterPhysics(new CaptureIsoXS(true));
     } else if (env) {
         G4Exception("g4fluka", "capxs002", FatalException, "G4FLUKA_CAPXS must be hp or pr119");
+    }
+    if (const char* env = std::getenv("G4FLUKA_ELASTIC_OFF"); env && G4String(env) == "1") {
+        G4cout << "\n*** g4fluka: G4FLUKA_ELASTIC_OFF=1 -- hadron elastic off (neutrons above 20 MeV only) ***\n" << G4endl;
+        physicsList->RegisterPhysics(new ElasticOff);
     }
 #ifdef G4_USE_FLUKA
     if (const char* env = std::getenv("G4FLUKA_PHOTONUC"); env && G4String(env) == "fluka") {

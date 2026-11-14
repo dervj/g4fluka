@@ -38,6 +38,11 @@
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
 #           (build_g4v114_fluka.sh, LCG_110a; native and interface modes)
 #           instead of 11.2.0, chosen by g4.sub G4V114=1
+#     eloff  G4FLUKA_ELASTIC_OFF=1: hadron elastic off (all hadrons and ions,
+#           all energies; neutrons only above 20 MeV, NeutronHP elastic stays),
+#           as FLUKA's THRESHOLd 0 0 2.0 (fluka_reference run_case.sh -p eloff).
+#           Diagnostic for R4 (W_ELASTIC.md); needs build_eloff.sh's binary,
+#           chosen by g4.sub ELOFF=1 (with G4V114=1 G4V114U=1)
 #     dirfix  not a switch: the binary is build_dirfix.sh's (11.2.0, FLUKA
 #           interface with the FlukaCern-V11-02-01 direction fix), chosen
 #           by g4.sub DIRFIX=1
@@ -58,7 +63,7 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0
+NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0 ELOFF=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
@@ -69,6 +74,7 @@ for o in ${G4OPTS//,/ }; do
     g4v114) G4V114=1 ;;
     capxs) CAPXS=1 ;;
     capxs119) CAPXS=2 ;;
+    eloff) ELOFF=1 ;;
     v114u) ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
@@ -114,6 +120,7 @@ case "$CAPXS" in
   2) export G4FLUKA_CAPXS=pr119 ;;
   *) unset G4FLUKA_CAPXS ;;
 esac
+[[ "$ELOFF" == 1 ]] && export G4FLUKA_ELASTIC_OFF=1 || unset G4FLUKA_ELASTIC_OFF
 
 mkdir -p work && cd work
 PE_CMD=""
@@ -182,6 +189,12 @@ elif [[ "$CAPXS" == 2 ]]; then
     || fail "capxs119 check failed (first nCapture XS: $first_cap)" 4
 else
   [[ "$first_cap" != CaptureIsoSelectXS: && "$first_cap" != NeutronHPCaptureXS_PR119: ]] || fail "capxs unexpectedly active" 4
+fi
+if [[ "$ELOFF" == 1 ]]; then
+  grep -q "G4FLUKA_ELASTIC_OFF=1 -- hadron elastic off" g4.log \
+    && grep -q "ElasticOff: neutron hadElastic zero above 20 MeV" g4.log || fail "eloff check failed" 4
+else
+  ! grep -q "ElasticOff:" g4.log || fail "eloff unexpectedly active" 4
 fi
 if [[ "$MODE" == native ]]; then
   grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4

@@ -6,6 +6,7 @@
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114native.txt NATIVE=1 G4V114=1
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4dirfix.txt DIRFIX=1
 #   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4v114u.txt G4V114=1 G4V114U=1
+#   condor_submit g4.sub JOBLIST=jobs/<campaign>_g4eloff.txt G4V114=1 G4V114U=1 ELOFF=1
 #
 # The FLUKA core runtime tarball (171 MB) is only needed by interface jobs.
 # make_jobs.py writes native jobs to a separate list, submitted with
@@ -49,6 +50,11 @@ endif
 # v114p and photonuc_v114p (adds the PR #119 capture fix) run:
 if defined G4V114U
   G4BIN = $(OSDF)/g4fluka114u_14f3acd99cf4
+endif
+# R4 elastic-off A/B (ELOFF=1, with G4V114=1 G4V114U=1): build_eloff.sh,
+# the v114u sources + G4FLUKA_ELASTIC_OFF (campaigns eloff, smoke_eloff)
+if defined ELOFF
+  G4BIN = $(OSDF)/g4fluka_eloff_a86819b5962c
 endif
 
 universe   = vanilla

@@ -6,7 +6,7 @@
 #
 # Usage: run_fluka_job.sh <tag> <material TUNGSTEN|BPE> <energy_GeV> \
 #                         <nprimaries_per_cycle> <ncycles> <seed> \
-#                         <physopt none|coal|heavy|both> <exe fluka|flukadpm|flukapn>
+#                         <physopt none|coal|heavy|both|eloff> <exe fluka|flukadpm|flukapn>
 #                         [beam particle] [photonuc 0|1]
 #
 # Photonuclear study (phase0/PHOTONUCLEAR_HANDOFF.md): exe=flukapn is the
@@ -67,6 +67,10 @@ done
 # photonuclear active in the slab's own material, not just HYDROGEN.
 OUT1="$RUN/${TAG}001.out"
 grep -a -q "Next control card \*\*\*\*\*   BEAM .*$BEAMPART" "$OUT1" || fail "beam particle check failed" 4
+if [[ "$PHYSOPT" == eloff ]]; then
+  grep -a -q "Threshold kinetic energy for elastic   interactions: 2.000E+00GeV" "$OUT1" \
+    || fail "eloff (THRESHOLd) check failed" 4
+fi
 if [[ "$PNUC" == 1 ]]; then
   # region table row: "<n> SLABREG <emf#> <name> <fluka material#> <name>"
   slabmat=$(grep -a -m1 -E '^ +[0-9]+ SLABREG +[0-9]+ ' "$OUT1" | awk '{print $5}')
