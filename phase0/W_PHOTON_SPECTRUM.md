@@ -7,7 +7,7 @@ This accounts for the coherent shape in the W row of `results/paper/spectra_phot
 - So the Geant4 cascade is harder: per production band, Geant4/FLUKA is 0.63 / 0.81 / **0.52** / **1.27** / 1.25 at 0.1–0.5 / 0.5–1 / 1–2 / 2–4 / 4–8 MeV. It is the same at 0.1, 50, 200 and 1000 MeV beam energy, because it is a property of the cascade, not of the beam.
 - In the slab, capture γ make up 49–73% of the exiting (prompt) photons at 1–2 MeV and 78–93% at 2–4 MeV (W 50–1000 MeV).
 - Folding the production ratios through the Geant4 exiting photons, tallied by source × production energy, reproduces the measured band ratios (table below). Reweighting capture alone gives the whole shape.
-- Collisions at ≥20 MeV, which the interface hands to FLUKA, give **1.00 ± 0.003** of FLUKA's γ production in every band. They contribute nothing to the shape.
+- Collisions at ≥20 MeV, which the interface hands to FLUKA, give **1.00 ± 0.003** of FLUKA's γ production in every band. They contribute nothing to the shape. (Corrected 2026-11-09: true at 50 and 200 MeV only, 0.994–1.014; at 1000 MeV the bands are 0.973–1.001, totals 0.977 / 0.979, `results/wphotsrc/analysis.txt` row `had>=20`. Reweighting it moves exiting photons by ≤0.3%, so the attribution stands. `paper/notes/_conflicts.md` K5.)
 - Inelastic scattering below 20 MeV (Geant4's data-driven neutron model on W) differs too: 0.59× FLUKA's γ count and 0.80× its γ energy. But it is a minority of the exiting photons, and it slightly offsets the 2–4 MeV excess.
 
 **Paper consequence.** This is a Geant4 low-energy-neutron difference that the interface does not cover. It is the same kind of item as the capture isotope fix (`CAPTURE_ISOTOPE_BUG.md`), but it has no switch:
@@ -111,4 +111,5 @@ Statistical errors are 0.001–0.008, except 4–8 MeV had ≥20 (±0.017).
 ## 5. Corrections to earlier statements
 
 - `PAPER_SPLIT_ROADMAP.md` (decision on the shipped list) said `G4NeutronRadCaptureHP` "gives the right cascade". It gives the right *energy* per capture on the right isotope. Its multiplicity is 4.43 vs FLUKA's 5.95, and its spectrum is harder (§2).
+- 2026-11-09: this note's own result bullet said the ≥20 MeV γ production is "1.00 ± 0.003 of FLUKA's in every band". That holds at 50 and 200 MeV only (0.994–1.014); at 1000 MeV it is 0.973–1.001 (`results/wphotsrc/analysis.txt`, row `had>=20`). The attribution is unaffected (≤0.3% on exiting photons).
 - `PAPER_FRAMING.md` "W photon spectrum" compared the 11.4 capture model with the 11.2 photon-evaporation option only. Against FLUKA, the 11.4.2 shape is now measured and attributed (this note).

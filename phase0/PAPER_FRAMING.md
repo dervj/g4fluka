@@ -129,6 +129,6 @@ The 11.4.2 interface also carries the FLUKA 4-5.x COMMON-block change (V11-03-02
 
 So the 11.4 default capture model is not the wave 3 photon-evaporation variant: the distortion is milder, and the spurious 6–8 MeV line is gone.
 
-**Measured 2026-11-03 (`W_PHOTON_SPECTRUM.md`).** The 11.4.2 shape against FLUKA (1–2 MeV ≈0.85, 2–4 MeV ≈1.2, coherent at all W energies) is the Geant4 capture cascade. It emits 4.43 vs 5.95 γ per capture for the same energy, so its spectrum is harder. Folding the per-source production ratios through the exiting photons reproduces the band ratios. The interface's own (≥20 MeV) γ production is 1.00 of FLUKA's.
+**Measured 2026-11-03 (`W_PHOTON_SPECTRUM.md`).** The 11.4.2 shape against FLUKA (1–2 MeV ≈0.85, 2–4 MeV ≈1.2, coherent at all W energies) is the Geant4 capture cascade. It emits 4.43 vs 5.95 γ per capture for the same energy, so its spectrum is harder. Folding the per-source production ratios through the exiting photons reproduces the band ratios. The interface's own (≥20 MeV) γ production is 1.00 of FLUKA's. (Corrected 2026-11-09: true at 50 and 200 MeV only, 0.994–1.014; at 1000 MeV the bands are 0.973–1.001, totals 0.977 / 0.979, `results/wphotsrc/analysis.txt` row `had>=20`. Reweighting it moves exiting photons by ≤0.3%, so the attribution stands. `paper/notes/_conflicts.md` K5.)
 
 **Open for the user:** whether any 11.2 content stays in the paper, for example a short version-sensitivity paragraph built on `version_{W,BPE}.png`.

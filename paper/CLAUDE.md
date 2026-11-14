@@ -8,19 +8,19 @@ These instructions apply to any session working on the paper: gathering findings
 - **Paper sessions don't run, rerun or edit analysis code, job tooling or results.** That covers `phase0/*.py`, `*.sh`, `*.sub`, `src/`, `g4fluka.cc` and `phase0/results/`. If a claim needs a new number, log it as an open question for the user instead of computing it.
 - Don't edit the study write-ups in `phase0/*.md` from a paper session. They are evidence. Disagreements with them go in the conflict log (below).
 
-## Scope and framing (as of 2026-11-05)
+## Scope and framing (as of 2026-11-09)
 
-**Framing status: not final.**
-- The working document is `phase0/PAPER_SPLIT_ROADMAP.md`. It proposes splitting the work into two papers at the slab → MDI-simulation boundary.
-- `phase0/PAPER_FRAMING.md` still describes ONE paper. It has Part A (defaults comparison) and Part B (matched Geant4, nozzle handoff, Celeritas). The user stated on 2026-10-27 that it is one paper; on 2026-10-28 they began exploring the split.
-- Recent work (2026-11-04, the EM section) was planned against the split roadmap, but the split has not been formally confirmed. Treat this as **open item U1** and don't resolve it in writing.
+**Framing status: two papers (user, 2026-11-09; `paper/DECISIONS.md` D1, resolves U1).**
+- The split follows `phase0/PAPER_SPLIT_ROADMAP.md`: paper 1 is the slab comparison; paper 2 is the nozzle hybrid, Celeritas and CPU timing.
+- `phase0/PAPER_FRAMING.md` still describes the earlier one-paper plan (Part A + Part B; user, 2026-10-27). It is superseded for framing but kept as evidence; don't edit it from a paper session.
 
-**Paper 1, as currently framed (the paper being gathered for):**
+**Paper 1 (the paper being gathered for):**
 - **Question:** can a documented Geant4 11.4.2 + FLUKA.CERN interface configuration reproduce standalone FLUKA 4-5.2 for the particles and materials of the muon-collider nozzle (MDI shielding)? Where it can't, why not?
 - **Geometry:** slabs, tungsten 50 cm and borated polyethylene (BPE) 10.5 cm.
 - **Neutron beams:** 0.1, 1, 10, 50, 100, 200, 500, 1000 MeV.
 - **Photon beams:** 15, 50, 200, 1000 MeV, with FLUKA photonuclear through the interface. Electron beams appear only as supporting material.
-- **Figure of merit:** slab ratios folded with the shape of the MAIA BIB_v9 neutron spectrum.
+- **Figure of merit:** the BIB-weighted ratio (slab ratios weighted by the shape of the MAIA BIB_v9 neutron spectrum).
+- **Terminology (user, 2026-11-09, D8):** write "BIB-weighted ratio", not "folded ratio"; "the unified configuration", defined once in section 2; never "FLUKA-matched". File names such as `bib_folded.csv` stay as they are.
 - **Arms compared:**
   - FLUKA;
   - the **unified** Geant4 + interface configuration;
@@ -39,16 +39,16 @@ These instructions apply to any session working on the paper: gathering findings
 2. **Codes and configurations**: versions and data libraries; the unified configuration, one setting at a time; the default arm; the provenance table.
 3. **Geometry, sources and scoring**: slabs, beams, scorers, the "prompt" definition, fluence vs current, spectrum limits, statistics.
 4. **Neutron beams: results**: ratios to FLUKA vs beam energy, exit spectra, depth profiles.
-5. **Settings that close the gaps**: step table (default interface → +NRESP71 → +capture-isotope fix → prompt scoring); the capture-isotope defect (Bugzilla #2782 / PR #119).
+5. **Settings that close the gaps**: step table (default interface → +NRESP71 → +capture-isotope fix → prompt scoring; register S13, to be made, use in the paper undecided, D11); the capture-isotope defect (Bugzilla #2782 / PR #119).
 6. **Photon beams: EM showers and photonuclear**: EM agreement; Geant4 photonuclear shortfall (mechanism); FLUKA photonuclear through the interface.
-7. **BIB-weighted summary**: the folded table, with its caveats.
+7. **BIB-weighted summary**: the BIB-weighted table, with its caveats.
 8. **Residuals and attributions**: each remaining difference, with its measured or inferred cause.
 9. **Limitations**: code-to-code only, slabs not MDI, scoring conventions.
 10. **Conclusions and outlook**: what the configuration supports; the hand-off to paper 2.
 - **Appendices:**
   - Geant4 issues found (capture-isotope selection, NeutronHP inelastic W level energy, 11.4.2 photonuclear de-excitation, electronuclear cross section);
   - supplementary per-point figures;
-  - 11.2 version sensitivity (in or out: open, user's call).
+  - 11.2 version sensitivity: appendix at most, nothing from 11.2 in the main text (user, 2026-11-09, D9). Working plan: one paragraph, no figure.
 
 ## Rules for findings
 
@@ -76,10 +76,11 @@ These instructions apply to any session working on the paper: gathering findings
 - **Open decisions:** `paper/DECISIONS.md` (brief, recommendations, and the record of the user's answers).
 - **Claim register:** `paper/notes/_claims_register.md` (paper 1, ordered by the skeleton; superseded items in its section H). Paper 2: `paper/notes/_claims_register_paper2.md`. A drafting session cites register IDs and takes numbers from there or from the cited files.
 - **Main study write-ups:** `phase0/PAPER_SPLIT_ROADMAP.md`, `phase0/PAPER_FRAMING.md`, `phase0/W_DECAY_EDEP.md`, `phase0/BPE_SHARED_EXCESS.md`, `phase0/EM_SHOWER.md`, `phase0/W_PHOTON_SPECTRUM.md`, `phase0/CAPTURE_ISOTOPE_BUG.md`, `phase0/CELERITAS.md`.
+- **Paper-session derived products:** `paper/derived/` (2026-11-09, user-approved exception to the no-analysis rule): `make_s13_bpe_switch.py` reads existing outputs only (guarded against writing under `phase0/`) and makes the S13 table and the BPE per-switch figure. Its default reference is the pooled `wave2+wave2_ext` (rerun 2026-11-09). `recover_g7_g8.py` recomputes the G7/G8 methods numbers from `v114p` outputs (D12).
 - **Paper figure drafts:** `phase0/results/paper/`, made by `phase0/paper_figures.py` and `phase0/paper_figures_em.py`. These are drafts and not all are current: `bib_folded.{pdf,png}` predate the switch of the BIB summary to a table (`bib_folded.csv`).
 - **Figure convention:** FLUKA black, open diamond, dashed; unified blue `#2a78d6`, circle, solid; Geant4 default orange `#eb6834`, square, dotted. No titles in figures. Campaign codes never appear in labels.
 - **The paper's arms and campaigns:**
-  - FLUKA neutron reference: campaign `wave2`, config `fluka_none`;
+  - FLUKA neutron reference: campaigns `wave2` + `wave2_ext` pooled (2026-11-09), config `fluka_none`;
   - FLUKA photon reference: campaign `photonuc`, config `flukapn`;
   - unified, neutron beams: `v114p` / `allhad_c0h0_v114p`;
   - unified, photon beams with FLUKA photonuclear: `pnfluka_v114p`;
