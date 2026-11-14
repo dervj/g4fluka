@@ -114,7 +114,7 @@ EOF
       if [[ $tb == 1 ]]; then export G4FLUKA_TIMEBREAKDOWN=1; else unset G4FLUKA_TIMEBREAKDOWN; fi
       { time "$G4BIN" run.mac > g4.log 2> g4.err ; } 2>&1 ) ) || rc=$?
   la=$(load1)
-  [[ $rc == 0 ]] || { tail -30 "$dir/g4.log" "$dir/g4.err"; fail "$cfg rep $rep: g4fluka exited $rc" 3; }
+  [[ $rc == 0 ]] || { tail -n 30 "$dir/g4.log" "$dir/g4.err" || true; fail "$cfg rep $rep: g4fluka exited $rc" 3; }
 
   # Prove the physics configuration from the log (as run_g4_job.sh does):
   # the interface build silently falls back to FTFP_BERT_HP if misconfigured.
@@ -155,7 +155,7 @@ run_fluka() {
           -o "$OUT" -p none -s "$((SEED + rep))" -x fluka > "$OUT/${ftag}_run_case.log" 2>&1 ; } 2>&1 ) || rc=$?
   la=$(load1)
   local dir="$OUT/$ftag" o="$OUT/$ftag/${ftag}001.out"
-  [[ $rc == 0 ]] || { tail -30 "$OUT/${ftag}_run_case.log"; fail "fluka rep $rep: run_case.sh exited $rc" 3; }
+  [[ $rc == 0 ]] || { tail -n 30 "$OUT/${ftag}_run_case.log" || true; fail "fluka rep $rep: run_case.sh exited $rc" 3; }
   # rfluka exits 0 even when FLUKA aborts: require the scoring output
   local nfort; nfort=$(ls "$dir/${ftag}001_fort."* 2>/dev/null | wc -l)
   [[ $nfort -ge 8 ]] || fail "fluka rep $rep: only $nfort fort files -- FLUKA failed" 4

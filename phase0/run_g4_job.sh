@@ -180,7 +180,7 @@ TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 chmod +x ../g4fluka
 rc=0
 { time ../g4fluka run.mac > g4.log 2> g4.err ; } 2> time.txt || rc=$?
-[[ $rc == 0 ]] || { tail -50 g4.log g4.err; fail "g4fluka exited $rc" 3; }
+[[ $rc == 0 ]] || { tail -n 50 g4.log g4.err || true; fail "g4fluka exited $rc" 3; }
 
 # Prove the physics configuration from the log itself.
 grep -q "Geant4 version Name: $G4VERSION" g4.log || fail "Geant4 version check failed (want $G4VERSION)" 4

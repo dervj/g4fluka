@@ -66,12 +66,12 @@ TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 rc=0
 { time scripts/run_case.sh -m "$MAT" -e "$E_GEV" -t "$TAG" -n "$NPRIM" -c "$NCYC" \
     -o "$PWD/runs" -p "$PHYSOPT" -s "$SEED" -x "$EXE_ARG" "${EXTRA[@]}" > run_case.log 2>&1 ; } 2> time.txt || rc=$?
-[[ $rc == 0 ]] || { tail -50 run_case.log; fail "run_case.sh exited $rc" 3; }
+[[ $rc == 0 ]] || { tail -n 50 run_case.log || true; fail "run_case.sh exited $rc" 3; }
 
 # rfluka exits 0 even when FLUKA aborts; require every cycle's scoring output.
 for c in $(seq -f '%03g' 1 "$NCYC"); do
   nfort=$(ls "$RUN"/"${TAG}${c}"_fort.* 2>/dev/null | wc -l)
-  [[ $nfort -ge 8 ]] || { tail -30 "$RUN"/*.err; fail "cycle $c: only $nfort fort files -- FLUKA failed" 4; }
+  [[ $nfort -ge 8 ]] || { tail -n 30 "$RUN"/*.err || true; fail "cycle $c: only $nfort fort files -- FLUKA failed" 4; }
   if [[ "$YFWD" == 1 ]]; then
     [[ -s "$RUN/${TAG}${c}_fort.42" ]] || fail "cycle $c: no fort.42 -- YldNFwd not written" 4
   fi
