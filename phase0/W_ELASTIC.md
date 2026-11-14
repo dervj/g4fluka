@@ -105,7 +105,7 @@ All 66 jobs returned and passed their checks; the campaign took ~18 min on OSPoo
 2. **Swap Geant4's ≥20 MeV neutron elastic for another shipped model.** Possible, and tested as arms in §3. But matching FLUKA is not the same as matching data, and a swapped arm is no longer the shipped configuration. So it would be a sensitivity variant at most.
 3. **Attribute.** Chosen: see the decision above.
 
-## 5. Which code is right? Comparison with measured ²⁰⁸Pb data (campaign `pbthin`, started 2026-11-14)
+## 5. Which code is right? Comparison with measured ²⁰⁸Pb data (campaign `pbthin`, done 2026-11-14)
 
 **Data.** There are no measured n + W elastic angular distributions at 50–200 MeV; a search on 2026-11-14 found none. The standard heavy benchmark is ²⁰⁸Pb (A = 208 vs 184 for W). The dataset used covers the large-angle region:
 - EXFOR 22987004: Öhrn et al., Phys. Rev. C 77, 024605 (2008), Table IV.
@@ -133,4 +133,36 @@ All 66 jobs returned and passed their checks; the campaign took ~18 min on OSPoo
 - Compared with the data point by point (χ², including the angle error ERR-1).
 - The integrals σ and ∫(1 − cos θ) dσ over the measured range are evaluated on the data angles for data and simulation alike.
 
-*Results: to be filled in.*
+### Results (2026-11-14, `results/pbthin/data_comparison.txt`, `pb208_96MeV_vs_data.png`)
+
+**Jobs.** All 44 jobs returned with 10 seeds per arm. One Geant4 job crashed at initialisation on its first worker, ran clean after condor's automatic release, and exposed a wrapper bug that lost its log (fixed in `832e8be`).
+
+**Range.** The comparison uses the data points at 9.8–59.3° c.m., because the simulation is scored to 60° lab.
+
+| ²⁰⁸Pb, 96 MeV | FLUKA | G4 CHIPS (paper) | G4 Diffuse | G4 LHEP | Data |
+|---|---|---|---|---|---|
+| ∫(1 − cos θ) dσ, 9.8–59°, mb | 36.9 (**1.46 × data**) | 18.8 (**0.74 × data**) | 50.0 (1.98×) | 15.0 (0.60×) | 25.2 |
+| same, 29.5–59° only, mb | 23.2 (2.4×) | 3.4 (0.35×) | 14.4 (1.5×) | 3.6 (0.38×) | 9.6 |
+| σ, 9.8–59°, mb | 455 (1.13×) | 481 (1.20×) | 1284 (3.2×) | 478 (1.19×) | 401 |
+| MC / data, geometric mean of points, 9–20° | 0.83 | 1.25 | 3.60 | 1.05 | |
+| MC / data, 20–30° | 1.07 | 0.47 | 0.58 | 0.23 | |
+| MC / data, 30–45° | 2.16 | 0.29 | 1.26 | 0.36 | |
+| MC / data, 45–60° | 3.53 | 0.26 | 1.32 | 0.47 | |
+| χ²/n (27 points; errors ERR-T ⊕ ERR-1) | 80 | 22 | 225 | 36 | |
+| Total elastic (beam loss), mb | 3036 ± 9 | 2783 ± 6 | 2796 ± 8 | 2797 ± 7 | |
+
+**Reading.**
+- **FLUKA** reproduces the forward peak and the 20–30° envelope. Beyond about 15° it has no diffraction structure: it continues as a smooth tail that overshoots the data by 2–3.5× at 30–60°. That tail is what gives FLUKA its larger deflection in the W slab (§3).
+- **CHIPS** has diffraction maxima close to the measured ones (≈18°, 29°) but falls too steeply. It is 0.3× the data at 30–60°.
+- **On the transport-relevant integral, the data lie between the two codes, roughly in the middle on a log scale:** FLUKA 1.46×, CHIPS 0.74×. Beyond 30°, FLUKA overestimates by 2.4× and CHIPS underestimates by ~3×.
+- Neither alternative Geant4 model fits: Diffuse is badly wrong in the forward peak (3.6×), and LHEP is structureless and low.
+- **Total elastic.** FLUKA's is 9% above Geant4's. The forward 9–20° points sit 0.8× (FLUKA) and 1.25× (CHIPS) of the data, but that region is dominated by the ±1° angle uncertainty (ERR-1 up to 40% of the value at 10°), so no normalisation conclusion is drawn from it.
+
+**What this means for R4.** The W slab excess is a difference between two elastic models that miss the measured large-angle elastic in opposite directions: FLUKA scatters too much to large angles and CHIPS too little. Extrapolated loosely from ²⁰⁸Pb at 96 MeV, the real W attenuation lies between the two codes, so neither the interface's +4–7% nor FLUKA's value is "right". For the paper:
+- R4 stays an attributed model difference, now with the direction of each code's error measured.
+- It is the one place where the comparison touches data, which also answers part of R5.
+
+**Caveats.**
+- This is one nucleus (²⁰⁸Pb rather than W) at one energy (96 MeV rather than 50).
+- The data reach 10–60° only. The unmeasured 0–10° carries little (1 − cos θ) weight. Beyond 60° the data are ~1 mb/sr, against FLUKA's 7 mb/sr at 60°.
+- A 65 MeV Pb set reaching 50° (Hjort et al. 1994) would test the energy dependence; its EXFOR entry has not been located.

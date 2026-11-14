@@ -89,6 +89,8 @@ def trapz_weight(th, y, weight):
 def main():
     S = load(CAMPAIGN)
     th, y, et, e1 = data()
+    keep = th <= 60.                      # simulation is scored to 60 deg lab
+    th, y, et, e1 = th[keep], y[keep], et[keep], e1[keep]
     etot = np.hypot(et, e1)
     lines = []
     P = lambda s="": (print(s), lines.append(s))
@@ -99,8 +101,9 @@ def main():
     ref = {}
     for wname, w in (("sigma", lambda t: 1.0), ("(1-cos)", lambda t: 1 - np.cos(t))):
         ref[wname] = trapz_weight(th, y, w)
-    P(f"data, 9.8-71.2 deg (trapezoid over the points): sigma {ref['sigma']:.1f} mb, "
-      f"int (1-cos) dsigma {ref['(1-cos)']:.2f} mb;  30-71 deg: "
+    P("comparison range: data points 9.8-59.3 deg c.m. (simulation scored to 60 deg lab); 63-71 deg points dropped")
+    P(f"data, 9.8-59.3 deg (trapezoid over the points): sigma {ref['sigma']:.1f} mb, "
+      f"int (1-cos) dsigma {ref['(1-cos)']:.2f} mb;  29.5-59.3 deg: "
       f"{trapz_weight(th[th >= 29], y[th >= 29], lambda t: 1 - np.cos(t)):.2f} mb")
     P()
     curves = {}
@@ -109,6 +112,9 @@ def main():
             P(f"{name}: no samples ({len(S[(on, E)])} on, {len(S[(off, E)])} off)")
             continue
         tcm, xs, xe = xs_curve(S, on, off)
+        _, _, (bl, ble) = wt.diff(S, on, off, E)
+        att0 = math.exp(-NT_PER_B * SIGTOT_B)
+        sig_el = bl / (NT_PER_B * att0) * 1e3     # mb: beam loss to elastic (0-0.5 deg) / n t
         xf = fold(tcm, xs)
         curves[name] = (tcm, xs, xf)
         m = np.interp(th, tcm, xf)
@@ -120,11 +126,12 @@ def main():
         tr = trapz_weight(th, m, lambda t: 1 - np.cos(t))
         tr30 = trapz_weight(th[th >= 29], m[th >= 29], lambda t: 1 - np.cos(t))
         P(f"{name}  ({len(S[(on, E)])} on / {len(S[(off, E)])} off samples)")
-        P(f"  9.8-71 deg sigma {sig:.1f} mb ({sig / ref['sigma']:.3f} of data); int (1-cos) dsigma "
-          f"{tr:.2f} mb ({tr / ref['(1-cos)']:.3f} of data); 30-71 deg (1-cos) {tr30:.2f} mb")
+        P(f"  total elastic from beam loss {sig_el:.0f} ± {ble / (NT_PER_B * att0) * 1e3:.0f} mb")
+        P(f"  9.8-59 deg sigma {sig:.1f} mb ({sig / ref['sigma']:.3f} of data); int (1-cos) dsigma "
+          f"{tr:.2f} mb ({tr / ref['(1-cos)']:.3f} of data); 29.5-59 deg (1-cos) {tr30:.2f} mb")
         P(f"  chi2/n vs data: all {chi.sum() / len(th):.2f} (n={len(th)}), theta>20 {chi[ok].sum() / ok.sum():.2f}, "
           f"theta>30 {chi[th > 30].sum() / (th > 30).sum():.2f}")
-        bands = [(9, 20), (20, 30), (30, 45), (45, 72)]
+        bands = [(9, 20), (20, 30), (30, 45), (45, 60)]
         row = []
         for a, b in bands:
             k = (th >= a) & (th < b)
@@ -148,7 +155,8 @@ def plot(curves, d, path):
         c, ls = style[name]
         k = (t > 1) & (xf > 0)
         ax.plot(t[k], xf[k], color=c, ls=ls, label=f"{name} (folded 1° FWHM)")
-    th, y, e = d
+    a = np.loadtxt(DATA, comments="#")
+    th, y, e = a[:, 0], a[:, 1], np.hypot(a[:, 2], a[:, 4])
     ax.errorbar(th, y, yerr=e, fmt="o", color="tab:red", ms=4, label="data: Öhrn et al. 2008 (EXFOR 22987004)")
     ax.set_yscale("log")
     ax.set_ylim(0.1, 2e5)
