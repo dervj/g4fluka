@@ -171,9 +171,10 @@ def plot(curves, path):
                 continue
             d, e = curves[(name, E)]
             sa = 2 * math.pi * (np.cos(np.radians(EDGES[:-1])) - np.cos(np.radians(EDGES[1:])))
-            y = np.where(FWD, d / sa, np.nan)
+            y = np.where(FWD & (d > 0), d / sa, np.nan)
             ax.step(MID, y, where="mid", color=c, ls=ls, label=name if name == "FLUKA" else f"G4 {name}")
         ax.set_yscale("log")
+        ax.set_ylim(1e-6, None)
         ax.set_xlabel("polar angle (deg)")
         ax.set_ylabel("elastic neutrons / primary / sr")
         ax.set_title(f"2 mm W, {E:.0f} MeV n: elastic (on − off)")

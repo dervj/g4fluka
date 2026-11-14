@@ -2,10 +2,11 @@
 
 This closes residual R4 in `PAPER_SPLIT_ROADMAP.md`. In the 50 cm W slab, interface / FLUKA exiting neutrons are +7.4% at 50 MeV, +3.9% at 100 MeV and +2.0% at 200 MeV. The question was whether this comes from Geant4's hadron elastic, which the FLUKA interface does not replace.
 
-**Result (2026-11-13; 200 MeV and the thin-W angular test pending).**
+**Result (2026-11-13; the 50 cm elastic-off point at 200 MeV is still pending).**
 - **The excess is elastic.** With hadron elastic off above 20 MeV in both codes, interface / FLUKA exiting neutrons are **0.993 ± 0.022 at 50 MeV and 0.998 ± 0.006 at 100 MeV**, and the depth ramp in the neutron field flattens.
-- **It comes from the angular distribution, not the collision rate.** The ≥20 MeV elastic collision rates agree, yet FLUKA's elastic removes about twice as many exiting neutrons as Geant4's. So FLUKA scatters to larger angles.
+- **It comes from the angular distribution, measured directly (§3).** On 2 mm W, Geant4 (CHIPS) and FLUKA give the same elastic yield at 50 MeV (0.99). But Geant4's mean (1 − cos θ) is only **0.67 / 0.73 / 0.70** of FLUKA's at 50 / 100 / 200 MeV. FLUKA's elastic has a smooth tail beyond 30° that carries 54% / 48% / 31% of its deflecting weight; CHIPS falls away there (20% / 10% / 2%). The resulting transport weight, Geant4 / FLUKA = 0.66 / 0.68 / 0.59, matches what elastic does in the thick slab (§2).
 - **It sits outside the interface.** The shipped interface (FlukaCern, Geant4 11.4.2) replaces hadron *inelastic* only: cross section, model and constructor. Elastic stays on the FTFP_BERT_HP default, `hElasticCHIPS` above 19.5 MeV, so R4 is a Geant4-side residual by design.
+- **No shipped Geant4 model reproduces FLUKA's distribution.** G4HadronElastic (LHEP) behaves like CHIPS (transport weight 0.67 / 0.54 / 0.43 of FLUKA). G4DiffuseElastic overshoots at 50 and 100 MeV (1.47 / 1.21) and has the wrong diffraction structure: 0.28× FLUKA at 1–5° and 4–6× at 15–30° at 50 MeV. A model swap would trade one shape mismatch for another, which supports attributing rather than tuning.
 - **Decision (2026-11-13): attribute, don't tune.** The paper baseline keeps the shipped configuration. The excess is reported as attributed to Geant4's elastic, which leaves room for a future FLUKA elastic path in the interface. A Geant4 elastic-model swap that matches FLUKA, if one is found, is at most a sensitivity note.
 - **Energy deposit is unaffected.** W Edep is 0.98 with elastic on and off, so the ≥50 MeV −1–2% Edep gap (R3) is separate.
 
@@ -70,7 +71,32 @@ This measures the elastic angular distribution of each code directly instead of 
 - **Analysis.** `analyze_wthin.py` → `results/wthin/analysis.txt`, `elastic_angular.png`.
 - **Code.** g4fluka `1b0ef38`, fluka_reference `d13181d`. Binary: `g4fluka_eloff_c159902270c9` on OSDF. The additions only switch on through their environment variables, so `eloff` jobs would run identically on it.
 
-*Results: to be filled in.*
+**Status.** The smoke test (`smoke_wthin`, 5k events per arm) passed every log check. Its normalisation also agrees between the codes: with elastic off, 0.9726 of the beam stays unscattered in both, and with elastic on 0.950 (FLUKA) and 0.947 (Geant4). FLUKA USRYIELD angle yields are per steradian (manual, USRYIELD Note 6). The full campaign was submitted 2026-11-13 as OSPool clusters 43045682 (60 Geant4 jobs × 2M) and 43045683 (6 FLUKA jobs × 5 × 2M). Geant4 jobs are dominated by initialisation: the event loop takes ~0.3 s per 5k neutrons.
+
+### Results (2026-11-13, `results/wthin/analysis.txt`, `elastic_angular.png`)
+
+All 66 jobs returned and passed their checks; the campaign took ~18 min on OSPool.
+- **Normalisation.** Off-arm unscattered fractions agree between the codes.
+- **Columns.** "Yield" is the elastic yield at θ > 1°. "Beam loss" is the on/off drop of the unscattered beam, i.e. the total elastic probability. "Transport" is yield × ⟨1 − cos θ⟩.
+
+| W 2 mm | 50 MeV | 100 MeV | 200 MeV |
+|---|---|---|---|
+| FLUKA ⟨1 − cos θ⟩ | 0.0274 | 0.0164 | 0.0088 |
+| **G4 CHIPS (paper) / FLUKA**: yield | 0.989 ± 0.003 | 0.927 ± 0.002 | 0.835 ± 0.003 |
+| ⟨1 − cos θ⟩ | **0.670 ± 0.005** | **0.729 ± 0.005** | **0.702 ± 0.015** |
+| transport | 0.662 | 0.675 | 0.586 |
+| beam loss | 0.981 | 0.915 | 0.816 |
+| G4 Diffuse / FLUKA: ⟨1 − cos θ⟩ (transport) | 1.475 (1.470) | 1.295 (1.208) | 1.177 (0.983) |
+| G4 LHEP / FLUKA: ⟨1 − cos θ⟩ (transport) | 0.668 (0.665) | 0.588 (0.541) | 0.529 (0.430) |
+| Share of elastic at > 30°, FLUKA / CHIPS | 0.056 / 0.016 | 0.033 / 0.006 | 0.013 / 0.001 |
+| Share of transport weight at > 30°, FLUKA / CHIPS | 0.54 / 0.20 | 0.48 / 0.10 | 0.31 / 0.02 |
+
+**Reading.**
+- **Shape.** The forward diffraction peak (θ < ~15°) is similar in the two codes. CHIPS puts somewhat more at 5–15° and less at 1–5° at 100 and 200 MeV.
+- **Large angles.** The difference that matters for transport is beyond 30°. FLUKA falls off smoothly at about 10⁻³ per sr; CHIPS drops to 10⁻⁴–10⁻⁵ per sr with diffraction structure. That tail is weighted by (1 − cos θ) ≈ 0.13–0.5, so it dominates the deflection.
+- **Total elastic.** Geant4's total elastic is also 8% / 18% lower at 100 / 200 MeV (`G4NeutronElasticXS` vs FLUKA), which adds to the ramp there. At 50 MeV the totals agree and the excess is purely angular.
+- **Thick-slab check.** Elastic's effect on exiting neutrons, as G4 (1 − on/off) over FLUKA's, is 0.55 at 50 MeV and 0.59 at 100 MeV. The transport-weight ratios are 0.66 and 0.68, the same ordering and magnitude; the thick slab adds multiple-scattering generations.
+- **Which code is right is not settled here.** That needs measured n-nucleus elastic dσ/dΩ at large angle, for example published heavy-target data near 65–100 MeV. It is an optional addition in the spirit of R5. The attribution does not depend on it.
 
 ## 4. Unified-setup options considered (2026-11-13)
 
