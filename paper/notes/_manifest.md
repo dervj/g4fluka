@@ -26,6 +26,12 @@ Built 2026-11-05 from the project write-ups, memory notes, git history (`git log
 | 8 | w-photon-spectrum | `79ff8cde` (2026-11-03 → 11-04) | W exiting-photon spectrum shape = Geant4 capture cascade (`W_PHOTON_SPECTRUM.md`, `results/wphotsrc/`, roadmap R6); the FLUKA `captally3` tool | `2026-11-03_w-photon-spectrum.md` | resume | received |
 | 9 | em-photonuclear-swap | `e087cbea` (2026-11-04) | EM section centred on FLUKA photonuclear through the interface; `pnfluka_v114p` (the paper's numbers); attribution of the W γ 50 MeV +6% (R7); `paper_figures_em.py`; decision not to rerun e⁻ or a native EM grid; BPE γ 200/1000 swap points | `2026-11-04_em-photonuclear-swap.md` | resume | received |
 
+## Paper 1: literature (added 2026-11-13)
+
+| # | Topic | Source session | What it should cover | Expected file | Route | Status |
+|---|---|---|---|---|---|---|
+| 16 | literature-prior-work | search session started from `paper/LITSEARCH_HANDOFF.md` (2026-11-13; no local transcript found); §7 addendum by `27aff143` (2026-11-13) | Prior work on Geant4 + FLUKA.CERN interface vs standalone FLUKA. Novelty verdict: the only prior transport-level result is one preliminary ~600-event 20 GeV p + Pb neutron-fluence spectrum (Hugo 2022; Donadón Servelle thesis 2024); interaction-level check "binwise identical"; calorimeter study = Geant4 with/without interface (EPJ WC 320, 00027). Public photonuclear-support statements (EPJ WC 320 §3, EPJ N 10, 20 §3.3). INSPIRE forward citations. Proposals: register I3, section 1 citations, L7/M9/O1/D3 updates, a new DECISIONS item | `2026-11-13_literature-prior-work.md` | n/a (literature) | received |
+
 ## Paper 2: collect now, keep out of paper-1 context (user, 2026-11-05)
 
 | # | Topic | Source session | What it should cover | Expected file | Route | Status |
