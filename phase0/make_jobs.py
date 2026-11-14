@@ -298,6 +298,13 @@ CAMPAIGNS["pbthin"] = [
 ]
 CAMPAIGNS["smoke_pbthin"] = [("g4", "thin_v114p", "Pb208", 96, 1, 5000, 1),
                              ("fluka", "fluka_thin", "Pb208", 96, 1, 5000, 2)]
+# Same elastic-off A/B in the BPE slab (W_ELASTIC.md section 6): is the BPE
+# 100 MeV +7% protons / +8% photons / +2% Edep the CHIPS n-p elastic, as the
+# liquid-H2 test (results/htest) implies? Sizes as eloff.
+CAMPAIGNS["eloff_bpe"] = [
+    *[("g4", "allhad_c0h0_v114p_eloff", "BPE", e, 10, 100000, 1) for e in (50, 100, 200)],
+    *[("fluka", "fluka_eloff", "BPE", e, 2, 100000, 5) for e in (50, 100, 200)],
+]
 CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
                             ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
