@@ -166,3 +166,30 @@ All 66 jobs returned and passed their checks; the campaign took ~18 min on OSPoo
 - This is one nucleus (²⁰⁸Pb rather than W) at one energy (96 MeV rather than 50).
 - The data reach 10–60° only. The unmeasured 0–10° carries little (1 − cos θ) weight. Beyond 60° the data are ~1 mb/sr, against FLUKA's 7 mb/sr at 60°.
 - A 65 MeV Pb set reaching 50° (Hjort et al. 1994) would test the energy dependence; its EXFOR entry has not been located.
+
+## 6. BPE 100 MeV residual: the same elastic, now checked in the slab (campaign `eloff_bpe`, done 2026-11-14)
+
+**Question.** The BPE 100 MeV residual (excess exiting protons, photons and energy deposit) was attributed to CHIPS n-p elastic through a separate 10 cm liquid-H₂ target (`results/htest`; `PAPER_FRAMING.md`). It had never been tested inside the BPE slab.
+
+**Method.** Same switches and sizes as §2, in the 10.5 cm BPE slab at 50 / 100 / 200 MeV:
+- Geant4: `allhad_c0h0_v114p_eloff`, 10 × 100k, binary `g4fluka_eloff_f6122df2e844` (env-gated additions only).
+- FLUKA: `fluka_eloff`, 2 jobs × 5 cycles × 100k.
+- Compared with the paper arms: v114p, and the pooled `fluka_none` reference (20 cycles).
+- All 36 jobs exit 0 (OSPool 43047749 / 43047750). One FLUKA job sat in input transfer on a slow worker for ~35 min, then ran normally.
+- Analysis: `analyze_eloff.py BPE` → `results/eloff_bpe/analysis.txt`.
+
+| BPE 10.5 cm, interface / FLUKA | 50 MeV on → off | 100 MeV on → off | 200 MeV on → off |
+|---|---|---|---|
+| Exiting protons | 1.007 ± 0.024 → 0.986 ± 0.054 | **1.058 ± 0.007 → 0.982 ± 0.021** | 0.981 ± 0.006 → 1.000 ± 0.010 |
+| Protons by T/E, 0–0.2 … 0.8–1.0 | 1.05, 0.93, 0.99, 1.06, 1.10 → flat within errors | **0.99, 1.02, 1.06, 1.14, 1.16 → 0.97, 0.97, 1.01, 0.97, 0.93 ± 0.31** | 1.02, 0.99, **0.95**, 0.99, 0.98 → 1.03, 0.98, 1.00, 1.01, 0.97 |
+| Exiting photons (prompt) | 0.989 ± 0.013 → 1.023 ± 0.009 | 1.029 ± 0.017 → 1.008 ± 0.013 | 0.990 ± 0.013 → 1.001 ± 0.033 |
+| Energy deposit | **0.958 ± 0.002 → 1.002 ± 0.004** | 1.016 ± 0.003 → 1.004 ± 0.006 | 0.991 ± 0.003 → 1.006 ± 0.007 |
+| Exiting neutrons | 0.997 ± 0.001 → 1.001 ± 0.001 | 1.001 ± 0.001 → 1.002 ± 0.001 | 1.001 ± 0.001 → 1.000 ± 0.001 |
+
+**Reading.**
+- **Confirmed in the slab.** With elastic on, the slab protons at 100 MeV show the liquid-H₂ recoil pattern: high-T/E recoils +14–16%, low ones flat (H₂: 0.81 → 1.16). With elastic off the excess and the slope both go. The 200 MeV dip at T/E 0.4–0.6 (0.95) also goes, matching the H₂ test's 200 MeV deficit.
+- **Photons are smaller than documented.** The current paper arm's 100 MeV photon excess is +2.9 ± 1.7%, not the +8% in the older docs. Those numbers predate the unified prompt configuration and NRESP71. It too goes to ≈1 with elastic off.
+- **New at 50 MeV: the energy-deposit shortfall is also this elastic.** 0.958 becomes 1.002 with elastic off. So the BPE 50 MeV deposit deficit comes from the same n-p elastic difference: an angular distribution changes how much energy recoil protons deposit in 10.5 cm.
+- **Statistics with elastic off.** Elastic produces most exiting protons (on/off 13.8× at 50 MeV, 5.1× at 100 MeV), so the elastic-off proton ratios carry large errors at 50 MeV.
+
+**Status.** The BPE 100 MeV residual and the BPE 50 MeV deposit gap share R4's root: Geant4's ≥19.5 MeV `hElasticCHIPS`, which the interface does not replace. They are attributed the same way. A FLUKA elastic path in the interface would close all of them. Which code matches measured n-p elastic (R5) is a separate, data-rich question and is not addressed here; whether to mention that in the paper is the user's call.

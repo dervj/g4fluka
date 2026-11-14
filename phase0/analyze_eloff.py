@@ -69,8 +69,9 @@ def band_counts(samples, E, key="spec:BdxNeut", bands=None):
 
 def depth(samples, key="NeutFlux"):
     a = np.array([p[key][2] for _, p in samples])
-    z = samples[0][1][key][0] + 50.
-    edges = np.arange(0, 55, 5.)
+    T = 50. if MAT == "W" else 10.5
+    z = samples[0][1][key][0] + T
+    edges = np.linspace(0., T, 11)
     return np.array([[row[(z >= edges[i] - 1e-6) & (z < edges[i + 1] - 1e-6)].sum() for i in range(10)] for row in a])
 
 
@@ -79,11 +80,11 @@ def main():
     lines = []
     P = lambda s="": (print(s), lines.append(s))
     P(f"Elastic-off A/B: {MAT} slab ({'50' if MAT == 'W' else '10.5'} cm), downstream-face fluence, G4+interface / FLUKA")
-    P("on  = paper arms (v114p, 10 seeds x 100k; FLUKA wave2+wave2_ext pooled, 10 cycles x 100k)")
-    P("off = hadron elastic off in both (neutrons below 20 MeV keep theirs), 10 x 100k each")
+    P("on  = paper arms (v114p, 10 seeds x 100k; FLUKA wave2+wave2_ext fluka_none pooled, 100k per cycle)")
+    P("off = hadron elastic off in both (neutrons below 20 MeV keep theirs); 100k per seed/cycle; n = G4/FLUKA samples")
     P()
     for E in ENERGIES:
-        P(f"== W {E:.0f} MeV")
+        P(f"== {MAT} {E:.0f} MeV")
         for arm in ("on", "off"):
             g, f = A[(arm, E)]
             if not g or not f:
@@ -108,7 +109,7 @@ def main():
                 continue
             dg, df = depth(g), depth(f)
             rr = [ratio(dg[:, i], df[:, i])[:2] for i in range(10)]
-            P(f"  {arm:3s} n flux by depth (5 cm slices 0-50): " + " ".join(f"{r:.3f}±{e:.3f}" for r, e in rr))
+            P(f"  {arm:3s} n flux by depth (10 equal slices, front to back): " + " ".join(f"{r:.3f}±{e:.3f}" for r, e in rr))
         if MAT == "BPE":
             pb = [(f * E, t * E) for f, t in ((0, .2), (.2, .4), (.4, .6), (.6, .8), (.8, 1.01))]
             for arm in ("on", "off"):
