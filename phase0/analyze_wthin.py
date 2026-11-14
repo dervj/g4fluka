@@ -64,7 +64,10 @@ def fluka_counts(ex, E):
         lo, hi = r[:, 0], r[:, 1]
         scale = 180. / math.pi if hi.max() < 2. else 1.       # radians or degrees
         assert np.allclose(lo * scale, EDGES[:-1], atol=1e-3), (lo[:3], hi[:3])
-        out.append(r[:, 2] * (hi - lo) * dE)                    # d2N/dtheta/dE * dtheta * dE
+        # USRYIELD angle yields are per steradian whatever the input unit
+        # (manual, USRYIELD Note 6): d2N/dOmega/dE * dOmega * dE
+        dOmega = 2 * math.pi * (np.cos(np.radians(lo * scale)) - np.cos(np.radians(hi * scale)))
+        out.append(r[:, 2] * dOmega * dE)
     return out
 
 
