@@ -89,6 +89,10 @@ G4_CONFIGS = {
     # Stock FTFP_BERT_HP run on the unified binary, for its prompt scorers:
     # the paper's G4-default arm, scored like FLUKA and the unified config
     "native_v114u":      ("native", 0, 0, 0, "g4v114,v114u"),
+    # Paper baseline (D15): stock FTFP_BERT_HP with everything outside the
+    # hadronic/photonuclear swap matched to the unified arm: NRESP71, PR #119
+    # capture fix, prompt scorers. Baseline -> allhad_c0h0_v114p = the swap only.
+    "native_v114p":      ("native", 0, 0, 0, "g4v114,v114u,nresp71,capxs119"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -308,6 +312,9 @@ CAMPAIGNS["eloff_bpe"] = [
 CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
                             ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
+CAMPAIGNS["smoke_v114b"] = [("g4", "native_v114p", "W", 0.1, 1, 2000, 1),
+                            ("g4", "native_v114p", "W", 50, 1, 2000, 1, "gamma"),
+                            ("g4", "native_v114p", "BPE", 200, 1, 2000, 1, "gamma")]
 CAMPAIGNS["smoke_v114"] =[("g4", cfg, "W", 200, 1, 500, 1) for cfg in ("native_v114", "allhad_c0h0_v114")]
 CAMPAIGNS["smoke_dirfix"] = [("g4", "allhad_c0h0_dirfix", "W", 200, 1, 500, 1)]
 CAMPAIGNS["photonuc"] = [
@@ -326,6 +333,17 @@ CAMPAIGNS["photonuc_v114u"] = [
 CAMPAIGNS["photonuc_v114p"] = [
     ("g4", "allhad_c0h0_v114p", mat, e, max(ng, 10), nevg, 1, part)
     for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
+]
+# Paper baseline (D15, paper/BASELINE_ARM_HANDOFF.md): native_v114p over the
+# v114p neutron grid and the photonuc_v114p photon grid (gamma only; the e-
+# beams are supporting material), same sizes so the statistics match.
+CAMPAIGNS["v114b"] = [
+    ("g4", "native_v114p", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
+CAMPAIGNS["photonuc_v114b"] = [
+    ("g4", "native_v114p", mat, e, max(ng, 10), nevg, 1, part)
+    for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items() if part == "gamma"
 ]
 
 
