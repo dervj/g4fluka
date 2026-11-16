@@ -5,8 +5,11 @@ FLUKA vs Geant4 11.4.2 + FLUKA.CERN interface in the unified configuration
 (allhad_c0h0_v114p: capture isotope by the upstream fix, Geant4 PR #119;
 prompt scorers; campaign v114p, 10 seeds. It supersedes v114u + v114u_ext,
 our CaptureIsoSelectXS, with no difference beyond 2 sigma: compare_capfix.py),
-optionally with stock Geant4 11.4.2 (FTFP_BERT_HP; campaign v114n, run on the
-unified binary for its prompt scorers, 10 seeds) as a third arm (--native).
+optionally with the Geant4 11.4.2 baseline as a third arm (--native): stock
+FTFP_BERT_HP with everything outside the interface swap matched to the unified
+arm (NRESP71, PR #119 capture fix, prompt scorers; campaign v114b, native_v114p,
+unified binary, 10 seeds; D15, paper/BASELINE_ARM_HANDOFF.md). It replaced the
+plain stock arm (v114n, native_v114u) on 2026-11-16; compare_baseline.py.
 
 Replaces the study figures (analyze_v114.py ratios/matched/version,
 plot_wave2.py per-point spectra, fold_bib.py) for the paper. Those carry the
@@ -16,7 +19,7 @@ shows only the configurations the paper compares.
 One fixed identity per code in every figure, never reassigned:
   FLUKA (reference)          black, open diamonds, dashed steps
   G4 + interface, unified    blue  #2a78d6, filled circles, solid steps
-  G4 default (FTFP_BERT_HP)  orange #eb6834, filled squares, dotted steps
+  G4 baseline (FTFP_BERT_HP) orange #eb6834, filled squares, dotted steps
 No figure titles (the caption carries them). Native points beyond a panel's
 range are drawn as labelled arrows at the edge, so they don't flatten the
 interface comparison.
@@ -28,6 +31,8 @@ Outputs in results/paper/ (PDF + PNG; suffix _native with --native):
   bib_folded.csv          ratios folded with the BIB_v9 in-time neutron
                           spectrum, energy-weighted (a table for the text;
                           the folded figure was dropped as too dense)
+  bib_folded_native       (--native only) that figure, count- and energy-
+                          weighted, restored 2026-11-16 to keep on hand
 
 All Geant4 arms are prompt-scored, like the FLUKA reference (no RADDECAY).
 An arm may pool campaigns: "v114u+v114u_ext".
@@ -53,7 +58,7 @@ OUT = aw.RESULTS / "paper"
 # new seeds, 15 more BPE cycles and 5 more W (W 1000 MeV: 10), pooled per cycle.
 REF = ("wave2+wave2_ext", "fluka_none")
 UNIFIED = ("v114p", "allhad_c0h0_v114p")
-NATIVE = ("v114n", "native_v114u")
+NATIVE = ("v114b", "native_v114p")   # was ("v114n", "native_v114u") before 2026-11-16 (D15)
 STYLE = {  # (campaign, config) -> label, colour, marker, step line style
     REF: dict(label="FLUKA 4-5.2", color="#000000", marker="D", ls="--", mfc="white"),
     UNIFIED: dict(label="Geant4 11.4.2 + FLUKA.CERN interface", color="#2a78d6", marker="o", ls="-", mfc=None),
@@ -125,13 +130,21 @@ def ratio_points(data, arm, mat, obs):
     return pts
 
 
-def clip_errorbar(ax, x, y, err, lim, st, **kw):
-    """errorbar for in-range points; arrows with the value for those outside lim."""
+def clip_errorbar(ax, x, y, err, lim, st, pending=None, obstacles=None, **kw):
+    """errorbar for in-range points; arrows with the value for those outside lim.
+    With pending/obstacles (lists), the off-scale labels are queued in pending
+    and the in-range points (with error bars) recorded in obstacles, for
+    place_arrow_labels() once every arm is drawn."""
     x, y, err = map(np.asarray, (x, y, err))
     inside = (y >= lim[0]) & (y <= lim[1])
     ax.errorbar(x[inside], y[inside], yerr=err[inside], fmt=st["marker"], color=st["color"],
                 mfc=st["mfc"] or st["color"], markersize=4.5, elinewidth=0.9, capsize=1.5,
                 linestyle="none", label=st["label"], **kw)
+    if obstacles is not None:
+        obstacles += [(xx, yy - ee, yy + ee) for xx, yy, ee in zip(x[inside], y[inside], err[inside])]
+    if pending is not None:
+        pending += [(xx, yy, st) for xx, yy in zip(x[~inside], y[~inside])]
+        return
     span = lim[1] - lim[0]
     for i, (xx, yy) in enumerate(zip(x[~inside], y[~inside])):
         top = yy > lim[1]
@@ -140,6 +153,29 @@ def clip_errorbar(ax, x, y, err, lim, st, **kw):
         ax.annotate(f"{yy:.2f}", xy=(xx, edge), xytext=(xx, edge - d if top else edge + d),
                     color=st["color"], fontsize=6.5, ha="center", va="center",
                     arrowprops=dict(arrowstyle="->", color=st["color"], linewidth=0.8))
+
+
+def place_arrow_labels(ax, pending, obstacles, lim):
+    """Arrows at the panel edge for off-scale points, each value label at the
+    first distance from the edge whose text clears every in-range point (and
+    error bar) and every label already placed at nearby energies."""
+    span = lim[1] - lim[0]
+    half = 0.055 * span                          # half the label height
+    placed = []
+    for xx, yy, st in sorted(pending, key=lambda t: t[0]):
+        top = yy > lim[1]
+        edge = lim[1] if top else lim[0]
+        for d in (0.14, 0.30, 0.46, 0.22, 0.38, 0.54):
+            ly = edge - d * span if top else edge + d * span
+            hit = any(abs(math.log10(xx / ox)) < 0.13 and lo - half < ly < hi + half for ox, lo, hi in obstacles)
+            hit |= any(abs(math.log10(xx / px)) < 0.45 and abs(ly - py) < 2 * half for px, py in placed)   # label ~0.31 dec wide
+            if not hit:
+                break
+        else:
+            ly = edge - 0.14 * span if top else edge + 0.14 * span
+        placed.append((xx, ly))
+        ax.annotate(f"{yy:.2f}", xy=(xx, edge), xytext=(xx, ly), color=st["color"], fontsize=6.5,
+                    ha="center", va="center", arrowprops=dict(arrowstyle="->", color=st["color"], linewidth=0.8))
 
 
 def ratios_vs_energy(data, arms, suffix):
@@ -154,13 +190,15 @@ def ratios_vs_energy(data, arms, suffix):
             hi = max([p[1] + min(p[2], 0.05) for p in base] + [1.03])
             pad = 0.15 * (hi - lo)
             lim = (lo - pad, hi + pad)
+            pending, obstacles = [], []
             for k, arm in enumerate(g4):
                 pts = ratio_points(data, arm, mat, obs)
                 if not pts:
                     continue
                 x, y, err = map(np.array, zip(*pts))
                 x = x * 1.07 ** (k - (len(g4) - 1) / 2)   # nudge so error bars don't overlap
-                clip_errorbar(ax, x, y, err, lim, STYLE[arm])
+                clip_errorbar(ax, x, y, err, lim, STYLE[arm], pending=pending, obstacles=obstacles)
+            place_arrow_labels(ax, pending, obstacles, lim)
             ax.axhline(1.0, color="#555555", linewidth=0.8, linestyle="--", zorder=0)
             ax.set_ylim(*lim)
             ax.set_xscale("log")
@@ -277,6 +315,58 @@ def bib_folded(data, arms, suffix):
     print("\n".join(lines))
 
 
+def bib_folded_plot(data, arms, suffix):
+    """The BIB-weighted ratios as a figure, count- and energy-weighted panels
+    (restored 2026-11-16 from b5ce7d3; the paper uses the table, bib_folded())."""
+    spec = fb.load_spectrum(fb.DEFAULT_SPECTRUM)
+    g4 = [a for a in arms if a != REF]
+    obs = [o for o in OBS if o[0] != "BdxProt"]
+    xlim = (0.85, 1.15)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.4), sharey=True)
+    rows = [(mat, o, name) for mat in ("W", "BPE") for o, name in obs]
+    y = np.arange(len(rows))[::-1].astype(float)
+    y[len(obs):] -= 0.6   # gap between the materials
+    for ax, wname in zip(axes, ("count", "energy")):
+        for k, arm in enumerate(g4):
+            vals = []
+            for mat, o, _ in rows:
+                g = data.grid(mat)
+                pts = dict((p[0], p[1:]) for p in ratio_points(data, arm, mat, o))
+                if len(pts) < len(g):
+                    vals.append((np.nan, 0.0))
+                    continue
+                r = np.array([pts[e][0] for e in g])
+                err = np.array([pts[e][1] for e in g])
+                w = fb.weights(g, spec, wname == "energy")
+                w = w / w.sum()
+                vals.append((float(np.sum(w * r)), float(math.sqrt(np.sum((w * err) ** 2)))))
+            v, e = map(np.array, zip(*vals))
+            off = (k - (len(g4) - 1) / 2) * 0.22
+            st = STYLE[arm]
+            ok = np.isfinite(v)
+            inside = ok & (v >= xlim[0]) & (v <= xlim[1])
+            ax.errorbar(v[inside], (y - off)[inside], xerr=e[inside], fmt=st["marker"], color=st["color"],
+                        mfc=st["mfc"] or st["color"], markersize=4.5, elinewidth=0.9, capsize=1.5,
+                        linestyle="none", label=st["label"])
+            for vv, yy in zip(v[ok & ~inside], (y - off)[ok & ~inside]):
+                edge = xlim[1] if vv > xlim[1] else xlim[0]
+                ty = yy - math.copysign(0.07, off) if off else yy   # arms' labels apart
+                ax.annotate(f"{vv:.2f}", xy=(edge, yy), xytext=(edge - math.copysign(0.05, vv - 1), ty),
+                            color=st["color"], fontsize=6.5, va="center", ha="center",
+                            arrowprops=dict(arrowstyle="->", color=st["color"], linewidth=0.8))
+        ax.axvline(1.0, color="#555555", linewidth=0.8, linestyle="--", zorder=0)
+        ax.axhline(y[len(obs) - 1] - 0.8, color="#bbbbbb", linewidth=0.6)
+        ax.set_xlim(*xlim)
+        ax.set_xlabel(f"BIB {wname}-weighted ratio to FLUKA")
+        ax.grid(True, axis="x", color="#e8e8e8", linewidth=0.5)
+        ax.tick_params(axis="y", length=0, right=False)
+    axes[0].set_yticks(y, [f"{mat}: {name.lower()}" for mat, _, name in rows])
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(g4), frameon=False, bbox_to_anchor=(0.5, 1.04))
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    save(fig, f"bib_folded{suffix}")
+
+
 def main():
     if not os.environ.get("FLUKA_DIR"):
         sys.exit("set FLUKA_DIR (needed for usxsuw)")
@@ -287,6 +377,8 @@ def main():
     ratios_vs_energy(data, arms, suffix)
     spectra(data, arms, suffix)
     bib_folded(data, arms, suffix)
+    if native:   # the figure is kept on hand for the baseline arm only (2026-11-16)
+        bib_folded_plot(data, arms, suffix)
 
 
 if __name__ == "__main__":

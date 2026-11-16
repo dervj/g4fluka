@@ -46,7 +46,8 @@ import pn_finalstate as pf  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CAMPNAME = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--campaign=")), "photonuc_v114u")
-CFG = {"photonuc_v114u": "allhad_c0h0_v114u", "photonuc_v114p": "allhad_c0h0_v114p"}[CAMPNAME]
+CFG = {"photonuc_v114u": "allhad_c0h0_v114u", "photonuc_v114p": "allhad_c0h0_v114p",
+       "photonuc_v114b": "native_v114p"}[CAMPNAME]
 CAMP = HERE / "results" / CAMPNAME
 LOCAL = HERE / "results" / "photonuc_v114u"   # attenuation/, finalstate/
 ANA = CAMP / "analysis"

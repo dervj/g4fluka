@@ -24,11 +24,19 @@ Outputs in results/paper/ (PDF + PNG):
   em_summary.csv        the single numbers for the text table (energy
                         deposited, BPE photon / e± current, source terms)
 
+--native (D15, paper/BASELINE_ARM_HANDOFF.md) adds the swap-ready Geant4
+baseline (campaign photonuc_v114b, native_v114p: stock FTFP_BERT_HP and
+Geant4 photonuclear, with NRESP71, the PR #119 capture fix and prompt
+scoring), orange as paper_figures.py's NATIVE, and writes *_native outputs
+(em_summary_native.csv: the baseline's numbers). The photonuclear ladder is
+then baseline -> Geant4 photonuclear with the interface (hadron inelastic
+swapped) -> FLUKA photonuclear through the interface.
+
 Inputs: results/{photonuc_v114p,pnfluka_v114p}/analysis/{pn_source,slab}.csv
 (analyze_emshower.py --campaign=...), the pnfluka_v114p G4 jobs and the
 photonuc flukapn FLUKA jobs.
 
-    FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 paper_figures_em.py
+    FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 paper_figures_em.py [--native]
 """
 import csv
 import math
@@ -46,6 +54,9 @@ import paper_figures as pf   # rcParams, tidy, save, clip_errorbar, OUT
 RES = aw.RESULTS
 SWAP_CAMP, SWAP_CFG = "pnfluka_v114p", "allhad_c0h0_v114p"
 STOCK_CAMP = "photonuc_v114p"
+BASE_CAMP, BASE_CFG = "photonuc_v114b", "native_v114p"
+NATIVE = "--native" in sys.argv
+SUFFIX = "_native" if NATIVE else ""
 FLUKA_CAMP, FLUKA_CFG = "photonuc", "flukapn"
 ENERGIES = (15.0, 50.0, 200.0, 1000.0)
 PROFILE_ENERGIES = (50.0, 200.0, 1000.0)
@@ -55,6 +66,7 @@ FLUKA_ST = pf.STYLE[pf.REF]
 SWAP_ST = dict(pf.STYLE[pf.UNIFIED], label="Geant4 11.4.2 + FLUKA.CERN interface (FLUKA photonuclear)")
 STOCK_ST = dict(label="Geant4 11.4.2 + FLUKA.CERN interface (Geant4 photonuclear)",
                 color="#8c8b86", marker="s", ls=":", mfc="white")
+BASE_ST = dict(pf.STYLE[pf.NATIVE])
 RATIO_LIM = (0.85, 1.15)     # depth-profile ratio panels
 MAX_REL_ERR = 0.10           # depth-profile ratio bins with a larger relative error are not drawn
 LEAK_MAX_REL_ERR = 0.25      # leakage-spectrum ratio bins: as paper_figures.py's spectra
@@ -67,9 +79,10 @@ LEAK_XLIM = {"W": (1e-7, 1.0), "BPE": (1e-9, 1.0)}
 LEAK_TICKS = {"W": (1e-6, 1e-4, 1e-2), "BPE": (1e-8, 1e-6, 1e-4, 1e-2)}
 
 
-def arrow_errorbar(ax, x, y, err, lim, st):
+def arrow_errorbar(ax, x, y, err, lim, st, slot=0):
     """pf.clip_errorbar with short arrows hugging the panel edge, labels
-    beside the arrow, so they cannot land on in-range points."""
+    beside the arrow, so they cannot land on in-range points; slot stacks
+    the labels of arms that are off-scale at the same energy."""
     x, y, err = map(np.asarray, (x, y, err))
     inside = (y >= lim[0]) & (y <= lim[1])
     ax.errorbar(x[inside], y[inside], yerr=err[inside], fmt=st["marker"], color=st["color"],
@@ -82,8 +95,9 @@ def arrow_errorbar(ax, x, y, err, lim, st):
         tail = edge - 0.10 * span if top else edge + 0.10 * span
         ax.annotate("", xy=(xx, edge), xytext=(xx, tail),
                     arrowprops=dict(arrowstyle="->", color=st["color"], linewidth=0.8))
-        ax.text(xx * 1.10, (edge + tail) / 2, f"{yy:.2f}", color=st["color"], fontsize=6.5,
-                ha="left", va="center")
+        step = (0.065 if top else -0.065) * span
+        ax.text(xx * 1.10, (edge + tail) / 2 - slot * step, f"{yy:.2f}",
+                color=st["color"], fontsize=6.5, ha="left", va="center")
 
 
 def pn_rows(camp):
@@ -103,17 +117,18 @@ def slab_rows(camp):
 
 # ------------------------------------------------------------ figure 1
 def photonuclear_swap():
-    swap, stock = pn_rows(SWAP_CAMP), pn_rows(STOCK_CAMP)
+    arms = ([(pn_rows(BASE_CAMP), BASE_ST)] if NATIVE else []) + [(pn_rows(STOCK_CAMP), STOCK_ST),
+                                                                   (pn_rows(SWAP_CAMP), SWAP_ST)]
     rows = (("int", "Photonuclear\ninteractions"), ("vn", "Neutrons\nproduced"))
     lims = {"W": (0.72, 1.14), "BPE": (0.84, 1.30)}
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.0), sharex=True)
     for col, mat in enumerate(("W", "BPE")):
         for row, (q, name) in enumerate(rows):
             ax = axes[row, col]
-            for k, (d, st) in enumerate(((stock, STOCK_ST), (swap, SWAP_ST))):
+            for k, (d, st) in enumerate(arms):
                 pts = [(e, *d[(mat, e, q)]) for e in ENERGIES if (mat, e, q) in d]
                 x, y, err = map(np.array, zip(*pts))
-                arrow_errorbar(ax, x * 1.06 ** (k - 0.5), y, err, lims[mat], st)
+                arrow_errorbar(ax, x * 1.06 ** (k - (len(arms) - 1) / 2), y, err, lims[mat], st, slot=k)
             ax.axhline(1.0, color="#555555", linewidth=0.8, linestyle="--", zorder=0)
             ax.set_ylim(*lims[mat])
             ax.set_xscale("log")
@@ -128,11 +143,11 @@ def photonuclear_swap():
     h, l = axes[0, 0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=1, frameon=False, bbox_to_anchor=(0.5, 1.04))
     fig.tight_layout(rect=(0, 0, 1, 0.93), h_pad=0.4)
-    pf.save(fig, "em_photonuclear_swap")
+    pf.save(fig, "em_photonuclear_swap" + SUFFIX)
 
 
 # ------------------------------------------------------------ figure 2
-def depth_profiles(g4, fl):
+def depth_profiles(g4, fl, base=None):
     fig = plt.figure(figsize=(7.0, 5.6))
     outer = fig.add_gridspec(2, len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12)
     for r, mat in enumerate(("W", "BPE")):
@@ -141,7 +156,8 @@ def depth_profiles(g4, fl):
             ax = fig.add_subplot(inner[0])
             axr = fig.add_subplot(inner[1], sharex=ax)
             curves = {}
-            for key, data, cfg in (("g4", g4, SWAP_CFG), ("fl", fl, FLUKA_CFG)):
+            for key, data, cfg in (("g4", g4, SWAP_CFG), ("fl", fl, FLUKA_CFG),
+                                   *((("base", base, BASE_CFG),) if base else ())):
                 samples = data[(mat, e, cfg)]
                 zlo = np.asarray(samples[0][1]["Edep"][0]) + THICK[mat]
                 arr = np.array([p["Edep"][2] for _, p in samples])
@@ -154,17 +170,18 @@ def depth_profiles(g4, fl):
                 err = summed.std(axis=0, ddof=1) / math.sqrt(len(summed)) / norm
                 curves[key] = (edges, m, err)
             edges, fm, fe = curves["fl"]
-            _, gm, ge = curves["g4"]
             ax.stairs(fm, edges, color=FLUKA_ST["color"], linestyle=FLUKA_ST["ls"], linewidth=1.1)
-            ax.stairs(gm, edges, color=SWAP_ST["color"], linestyle=SWAP_ST["ls"], linewidth=1.1)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                rr = gm / fm
-                re_ = rr * np.sqrt((ge / gm) ** 2 + (fe / fm) ** 2)
-                ok = (re_ / rr <= MAX_REL_ERR) & np.isfinite(rr)
-            rr = np.where(ok, rr, np.nan)
-            axr.stairs(np.clip(rr, *RATIO_LIM), edges, color=SWAP_ST["color"], linewidth=1.0)
-            axr.fill_between(edges, np.append(rr - re_, np.nan), np.append(rr + re_, np.nan), step="post",
-                             color=SWAP_ST["color"], alpha=0.2, linewidth=0)
+            for key, st in ((("base", BASE_ST),) if base else ()) + (("g4", SWAP_ST),):
+                _, gm, ge = curves[key]
+                ax.stairs(gm, edges, color=st["color"], linestyle=st["ls"], linewidth=1.1)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    rr = gm / fm
+                    re_ = rr * np.sqrt((ge / gm) ** 2 + (fe / fm) ** 2)
+                    ok = (re_ / rr <= MAX_REL_ERR) & np.isfinite(rr)
+                rr = np.where(ok, rr, np.nan)
+                axr.stairs(np.clip(rr, *RATIO_LIM), edges, color=st["color"], linestyle=st["ls"], linewidth=1.0)
+                axr.fill_between(edges, np.append(rr - re_, np.nan), np.append(rr + re_, np.nan), step="post",
+                                 color=st["color"], alpha=0.2, linewidth=0)
             top = np.nanmax(fm)
             if mat == "W":
                 ax.set_yscale("log")
@@ -187,10 +204,11 @@ def depth_profiles(g4, fl):
                 axr.tick_params(labelleft=False)
             if r == 1:
                 axr.set_xlabel("Depth [cm]")
-    handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in (FLUKA_ST, SWAP_ST)]
-    fig.legend(handles, [FLUKA_ST["label"], SWAP_ST["label"]], loc="upper center", ncol=2, frameon=False,
-               bbox_to_anchor=(0.5, 0.99))
-    pf.save(fig, "em_depth_profile")
+    sts = (FLUKA_ST, *((BASE_ST,) if base else ()), SWAP_ST)
+    handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in sts]
+    fig.legend(handles, [s["label"] for s in sts], loc="upper center", ncol=2 if len(sts) < 3 else 1,
+               frameon=False, bbox_to_anchor=(0.5, 1.0 if base else 0.99))
+    pf.save(fig, "em_depth_profile" + SUFFIX)
 
 
 # ------------------------------------------------------------ figure 3
@@ -217,6 +235,7 @@ def rebin(lo, hi, arr, k):
 
 def neutron_leakage():
     groups = ap.groups_for(SWAP_CAMP, ref=FLUKA_CAMP)
+    bgroups = ap.groups_for(BASE_CAMP, ref=FLUKA_CAMP) if NATIVE else {}
     fig = plt.figure(figsize=(7.0, 5.6))
     outer = fig.add_gridspec(2, len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12)
     for r, mat in enumerate(("W", "BPE")):
@@ -226,25 +245,29 @@ def neutron_leakage():
             ax = fig.add_subplot(inner[0])
             axr = fig.add_subplot(inner[1], sharex=ax)
             curves = {}
-            for key, label in (("g4", SWAP_CFG), ("fl", "FLUKA")):
-                lo, hi, arr = rebin(*leak_samples(g[label], key), LEAK_REBIN[mat])
+            src = [("g4", g[SWAP_CFG]), ("fl", g["FLUKA"])]
+            if NATIVE:
+                src.append(("base", bgroups[(mat, "gamma", e)][BASE_CFG]))
+            for key, dirs in src:
+                lo, hi, arr = rebin(*leak_samples(dirs, key), LEAK_REBIN[mat])
                 n = arr.shape[0]
                 m, err = arr.mean(axis=0), arr.std(axis=0, ddof=1) / math.sqrt(n)
                 leth = np.log(hi / lo)
                 curves[key] = (lo, hi, m / leth, err / leth)
             lo, hi, fm, fe = curves["fl"]
-            _, _, gm, ge = curves["g4"]
             edges = np.append(lo, hi[-1])
             ax.stairs(fm, edges, color=FLUKA_ST["color"], linestyle=FLUKA_ST["ls"], linewidth=1.1)
-            ax.stairs(gm, edges, color=SWAP_ST["color"], linestyle=SWAP_ST["ls"], linewidth=1.1)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                rr = gm / fm
-                re_ = rr * np.sqrt((ge / gm) ** 2 + (fe / fm) ** 2)
-                ok = (re_ / rr <= LEAK_MAX_REL_ERR) & np.isfinite(rr)
-            rr = np.where(ok, rr, np.nan)
-            axr.stairs(np.clip(rr, 0.5, 1.5), edges, color=SWAP_ST["color"], linewidth=1.0)
-            axr.fill_between(edges, np.append(rr - re_, np.nan), np.append(rr + re_, np.nan), step="post",
-                             color=SWAP_ST["color"], alpha=0.2, linewidth=0)
+            for key, st in ((("base", BASE_ST),) if NATIVE else ()) + (("g4", SWAP_ST),):
+                _, _, gm, ge = curves[key]
+                ax.stairs(gm, edges, color=st["color"], linestyle=st["ls"], linewidth=1.1)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    rr = gm / fm
+                    re_ = rr * np.sqrt((ge / gm) ** 2 + (fe / fm) ** 2)
+                    ok = (re_ / rr <= LEAK_MAX_REL_ERR) & np.isfinite(rr)
+                rr = np.where(ok, rr, np.nan)
+                axr.stairs(np.clip(rr, 0.5, 1.5), edges, color=st["color"], linestyle=st["ls"], linewidth=1.0)
+                axr.fill_between(edges, np.append(rr - re_, np.nan), np.append(rr + re_, np.nan), step="post",
+                                 color=st["color"], alpha=0.2, linewidth=0)
             ax.set_xscale("log")
             ax.set_yscale("log")
             top = np.nanmax(fm)
@@ -266,15 +289,16 @@ def neutron_leakage():
                 axr.tick_params(labelleft=False)
             if r == 1:
                 axr.set_xlabel("Neutron energy [GeV]")
-    handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in (FLUKA_ST, SWAP_ST)]
-    fig.legend(handles, [FLUKA_ST["label"], SWAP_ST["label"]], loc="upper center", ncol=2, frameon=False,
-               bbox_to_anchor=(0.5, 0.99))
-    pf.save(fig, "em_neutron_leakage")
+    sts = (FLUKA_ST, *((BASE_ST,) if NATIVE else ()), SWAP_ST)
+    handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in sts]
+    fig.legend(handles, [s["label"] for s in sts], loc="upper center", ncol=2 if len(sts) < 3 else 1,
+               frameon=False, bbox_to_anchor=(0.5, 1.0 if NATIVE else 0.99))
+    pf.save(fig, "em_neutron_leakage" + SUFFIX)
 
 
 # ------------------------------------------------------------ table
-def summary_table():
-    swap, slab = pn_rows(SWAP_CAMP), slab_rows(SWAP_CAMP)
+def summary_table(camp=SWAP_CAMP, fname="em_summary.csv"):
+    swap, slab = pn_rows(camp), slab_rows(camp)
     lines = ["material,E_MeV,observable,ratio,ratio_err"]
     for mat in ("W", "BPE"):
         for e in ENERGIES:
@@ -288,8 +312,8 @@ def summary_table():
                 if row and math.isfinite(float(row["ratio"])):
                     lines.append(f"{mat},{e:g},{o},{float(row['ratio']):.4f},{float(row['ratio_err']):.4f}")
     pf.OUT.mkdir(parents=True, exist_ok=True)
-    (pf.OUT / "em_summary.csv").write_text("\n".join(lines) + "\n")
-    print(f"wrote {pf.OUT / 'em_summary.csv'}")
+    (pf.OUT / fname).write_text("\n".join(lines) + "\n")
+    print(f"wrote {pf.OUT / fname}")
 
 
 def main():
@@ -300,9 +324,16 @@ def main():
     fl, _ = aw.collect(FLUKA_CAMP)
     if miss:
         print(f"{SWAP_CAMP}: {len(miss)} job(s) without usable output skipped")
-    depth_profiles(g4, fl)
+    base = None
+    if NATIVE:
+        base, bmiss = aw.collect(BASE_CAMP)
+        if bmiss:
+            print(f"{BASE_CAMP}: {len(bmiss)} job(s) without usable output skipped")
+    depth_profiles(g4, fl, base)
     neutron_leakage()
     summary_table()
+    if NATIVE:
+        summary_table(BASE_CAMP, "em_summary_native.csv")
 
 
 if __name__ == "__main__":

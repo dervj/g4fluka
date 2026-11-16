@@ -49,7 +49,9 @@ CUR = RES / "photonuc_v114u" / "fluka_current"
 # pnfluka_test: local runs, v114u config + G4FLUKA_PHOTONUC=fluka, run_pnfluka_local.sh;
 # pnfluka_v114p: the same swap on the paper binary binaries/g4fluka114u with CAPXS=pr119)
 G4CFG = {"photonuc_v114u": "allhad_c0h0_v114u", "photonuc_v114p": "allhad_c0h0_v114p",
-         "pnfluka_test": "allhad_c0h0_v114u", "pnfluka_v114p": "allhad_c0h0_v114p"}[CAMP]
+         "pnfluka_test": "allhad_c0h0_v114u", "pnfluka_v114p": "allhad_c0h0_v114p",
+         # D15 baseline: stock FTFP_BERT_HP + NRESP71 + PR #119 + prompt scorers (no interface)
+         "photonuc_v114b": "native_v114p"}[CAMP]
 AREA = 40000.                       # cm^2, USRBDX / G4 crossing area
 ATOMS = {"W": 6.322e22}             # atoms / cm^3
 THICK = {"W": 50.0, "BPE": 10.5}    # cm
