@@ -75,6 +75,10 @@ G4_CONFIGS = {
     # the unified configuration with the upstream capture fix (Geant4 PR #119)
     # in place of CaptureIsoSelectXS; same binary family (build_g4v114u.sh)
     "allhad_c0h0_v114p": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119"),
+    # The unified configuration for every beam (user, 2026-11-16): the above
+    # plus gamma photonNuclear from the FLUKA interface (pnfluka, implies
+    # UseGeneralProcess false), as pnfluka_v114p ran locally for photon beams.
+    "allhad_c0h0_v114f": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,pnfluka"),
     # R4 diagnostic (W_ELASTIC.md): the paper arm with hadron elastic off
     # (neutrons above 20 MeV only), build_eloff.sh's binary
     "allhad_c0h0_v114p_eloff": ("interface_allhad", 0, 0, 0, "g4v114,v114u,nresp71,capxs119,eloff"),
@@ -101,6 +105,11 @@ G4_CONFIGS = {
 FLUKA_CONFIGS = {
     "fluka_none":    ("none", "fluka", 0),      # MAIA BIB / Mac reference convention
     "fluka_eloff":   ("eloff", "fluka", 0),     # + THRESHOLd 0 0 2.0: hadron elastic off (R4)
+    # fluka_none + the MAIA photonuclear cards (run_case.sh -P: PHOTONUC all
+    # mechanisms, ELECTNUC, MUMUPAIR, all materials), plain executable; the
+    # neutron-beam reference from 2026-11-16 (fluka_none's bare PHOTONUC 1
+    # reaches HYDROGEN only, register G8)
+    "fluka_pn":      ("none", "fluka", 1),
     "fluka_thin":       ("none+thin+yfwd", "fluka", 0),    # R4 thin-W angular test
     "fluka_thin_eloff": ("eloff+thin+yfwd", "fluka", 0),
     "flukadpm_none": ("none", "flukadpm", 0),   # isolates the executable change
@@ -334,6 +343,23 @@ CAMPAIGNS["photonuc_v114p"] = [
     ("g4", "allhad_c0h0_v114p", mat, e, max(ng, 10), nevg, 1, part)
     for (mat, part, e), (ng, nevg, nf, nevf) in PN_GRID.items()
 ]
+# FLUKA photonuclear everywhere (user, 2026-11-16): the unified neutron grid
+# with the photonuclear swap (v114p's sizes), and the FLUKA neutron reference
+# with photonuclear in all materials (wave2 + wave2_ext pooled sizes in one
+# campaign: BPE 20 cycles x 100k, W 10 x 100k, W 1 GeV 20 x 50k).
+CAMPAIGNS["v114f"] = [
+    ("g4", "allhad_c0h0_v114f", mat, e, *((20, 50000) if (mat, e) == ("W", 1000) else (10, 100000)), 1)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
+CAMPAIGNS["flukapn_ref"] = [
+    ("fluka", "fluka_pn", mat, e, *((4, 100000) if mat == "BPE" else (4, 50000) if e == 1000 else (2, 100000)), 5)
+    for mat in ("W", "BPE") for e in WAVE2_ENERGIES
+]
+CAMPAIGNS["smoke_v114f"] = [("g4", "allhad_c0h0_v114f", "W", 0.1, 1, 2000, 1),
+                            ("g4", "allhad_c0h0_v114f", "W", 1000, 1, 200, 1),
+                            ("g4", "allhad_c0h0_v114f", "BPE", 1000, 1, 2000, 1),
+                            ("fluka", "fluka_pn", "W", 1000, 1, 100, 2),
+                            ("fluka", "fluka_pn", "BPE", 0.1, 1, 2000, 2)]
 # Paper baseline (D15, paper/BASELINE_ARM_HANDOFF.md): native_v114p over the
 # v114p neutron grid and the photonuc_v114p photon grid (gamma only; the e-
 # beams are supporting material), same sizes so the statistics match.

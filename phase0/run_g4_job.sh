@@ -33,6 +33,13 @@
 #           the element capture rate stays stock (W_DECAY_EDEP.md)
 #     capxs119  G4FLUKA_CAPXS=pr119: instead, the upstream fix (Geant4 PR #119,
 #           Bugzilla #2782; src/NeutronHPCaptureDataPR119.cc) on top of nCapture
+#     pnfluka  G4FLUKA_PHOTONUC=fluka: gamma photonNuclear from the FLUKA
+#           interface (FLUKAInelasticScatteringXS + FLUKANuclearInelasticModel;
+#           g4fluka.cc FlukaPhotoNuclear), interface modes only. Implies nogp
+#           (/process/em/UseGeneralProcess false): with the general process,
+#           photonNuclear lives inside it and cannot be replaced. Same switch as
+#           run_pnfluka_local.sh (campaign pnfluka_v114p); the paper's unified
+#           configuration for every beam since 2026-11-16 (config allhad_c0h0_v114f)
 #     v114u  not a switch: run build_g4v114u.sh's binary (11.4.2 + prompt
 #           tagging + CAPXS), chosen by g4.sub G4V114U=1; with g4v114
 #     g4v114  not a switch: run the Geant4 11.4.2 binary
@@ -70,7 +77,7 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0 ELOFF=0 THIN=0 YFWD=0 NELM=
+NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0 ELOFF=0 THIN=0 YFWD=0 NELM= PNF=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
@@ -86,6 +93,7 @@ for o in ${G4OPTS//,/ }; do
     yfwd) YFWD=1 ;;
     eldiff) NELM=diffuse ;;
     ellhep) NELM=lhep ;;
+    pnfluka) PNF=1 NOGP=1 ;;
     v114u) ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
@@ -144,6 +152,12 @@ else
   unset G4FLUKA_YLDFWD
 fi
 [[ -n "$NELM" ]] && export G4FLUKA_NELMODEL=$NELM || unset G4FLUKA_NELMODEL
+if [[ "$PNF" == 1 ]]; then
+  [[ "$MODE" != native ]] || { echo "pnfluka needs an interface mode" >&2; exit 2; }
+  export G4FLUKA_PHOTONUC=fluka
+else
+  unset G4FLUKA_PHOTONUC
+fi
 
 mkdir -p work && cd work
 PE_CMD=""
@@ -191,10 +205,17 @@ else
 fi
 grep -q "^/beam/particle $PART\$" g4.log || fail "beam particle check failed" 4
 # photonNuclear cross-section data set, from the hadronic process summary
-want_xs=$([[ $PNXS == 1 ]] && echo PhotoNuclearXS || echo GammaNuclearXS)
+want_xs=$([[ $PNF == 1 ]] && echo FLUKAInelasticScatteringXS || { [[ $PNXS == 1 ]] && echo PhotoNuclearXS || echo GammaNuclearXS; })
 grep -A6 "Hadronic Processes for gamma" g4.log | grep -q "Cr_sctns: *$want_xs:" \
   || fail "photonNuclear cross-section check failed (want $want_xs)" 4
 grep -q "^Use general process  *$((1 - NOGP))\$" g4.log || fail "general-process check failed" 4
+if [[ "$PNF" == 1 ]]; then
+  grep -q "G4FLUKA_PHOTONUC=fluka -- photonNuclear from the FLUKA interface" g4.log \
+    && grep -A3 "Hadronic Processes for gamma" g4.log | grep -q "Model: *FLUKANuclearInelasticModel:" \
+    || fail "pnfluka check failed" 4
+else
+  ! grep -q "G4FLUKA_PHOTONUC=fluka" g4.log || fail "pnfluka unexpectedly active" 4
+fi
 grep -q "Use NRESP71Model  *$NRESP\$" g4.log || fail "NRESP71 check failed (want $NRESP)" 4
 if [[ "$NORDM" == 1 ]]; then
   grep -q "^/process/inactivate RadioactiveDecay\$" g4.log || fail "RadioactiveDecay inactivation check failed" 4
