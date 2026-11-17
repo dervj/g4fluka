@@ -45,6 +45,7 @@ The FLUKA neutron-beam reference is now `wave2` + `wave2_ext` pooled per cycle (
 - **Recommendation:** the user asks their contact. Draft section 6 now with the cautious wording: "we attach the interface's photonuclear cross section and model to the photon, a path the backend provides but the shipped physics constructor does not register". Upgrade the wording if the answer is "supported".
 - **Blocks:** final wording of sections 2 and 6 only.
 - **Decision / action:** 2026-11-09: the user has sent the question to the interface authors. Draft sections 2 and 6 with the cautious wording; the user notes that upgrading it after the answer is a simple downstream change. **Item stays open** until the authors reply (register L7, open item 3).
+- **Literature (2026-11-13, applied 2026-11-17 with D17):** no public source contradicts this choice. The photon-beam (and, since D16, every-beam) γ-nuclear routing through the interface is a project choice beyond the shipped example, supported in principle by H2 §3.3 (register L7).
 
 ### D4. Photon-beam energy-deposit numbers (K2)
 - **Question:** quote photon-beam energy deposited from the swap campaign `pnfluka_v114p` (W 0.9973–0.9991, BPE 0.9804–0.9904), with e⁻ beams from `photonuc_v114p` as supporting?
@@ -181,6 +182,21 @@ Recovery would be a read-only recomputation from existing outputs.
 - **S13 rerun (user, 2026-11-17):** `paper/derived/make_s13_bpe_switch.py` now defaults to `flukapn_ref` / `fluka_pn` and has a step S3 (+ FLUKA photonuclear, `v114f` / `allhad_c0h0_v114f`) = unified configuration. S2 (`v114p`, prompt scoring) is no longer the unified configuration. S2 → S3 is within statistics everywhere (e.g. BPE photons 0.9941 → 1.0045 at 50 MeV, 1.0351 → 1.0250 at 100 MeV, `s13_settings_steps.md`). `s13_settings_steps.{csv,md}` and `bpe_switch_photons.{pdf,png}` regenerated; register S13 needs the new values (paper session).
 - **Also 2026-11-17:** `phase0/results/paper/bib_folded.{pdf,png}` regenerated (manifest flag F resolved); EM depth-profile layout fixed (no "0" label on the BPE energy axis; tighter legend gap for one-material figures), all 18 EM figure variants regenerated.
 - **FLUKA W photon shift in the paper (user, 2026-11-17):** option 2, "a brief mention but I won't go overkill on highlighting it". One methods sentence (section 2/3, FLUKA reference): photonuclear is enabled in all materials, as in the MAIA BIB deck. A PHOTONUC card without a material range reaches only material 3 (hydrogen): FLUKA 4-5.2 manual, `fluka4-5.2/doc/FLUKA_Manual.txt` lines 16539 (default: no photonuclear), 16552 (WHAT(4) default 3), 16561 (WHAT(5) default WHAT(4)); DEFAULTS PRECISIOn activates muon photonuclear only (around line 8460). Optionally a clause: leaving it out changes W exiting photons by about 2% at ≥500 MeV and nothing else beyond statistics (`phase0/results/v114f/compare_pnfluka.txt` section B: 0.9833 ± 0.0067, 0.9809 ± 0.0065). No mechanism stated, no result claim, no rerun. Not a residual and not in section 8.
+
+### D17. Novelty wording for section 1 (literature note 2026-11-13, §5.4 "D-new")
+- **Question:** how to word the novelty claim, given one prior Geant4 + interface vs standalone FLUKA transport result (a preliminary ~600-event 20 GeV p on Pb neutron-fluence plot, judged by eye; H3, H4, H13) and an interaction-level "binwise identical" check (H13 slide 5)?
+- **Options:** (a) unqualified "first comparison": not supported; (b) "first systematic, quantitative comparison … in thick-target transport", citing H13, H4, H1; (c) narrower "first published … below 1 GeV for W/BPE".
+- **Decision (user, 2026-11-17):** (b), the addendum wording (literature note §7), with no photonuclear clause in the novelty sentence. Applied: register I3; context-citation rows I4–I10 (literature note §5.2); L7 citations (§5.3).
+- **Still to check before submission:** H7 journal reference; H8 and H9 full texts before citing their content.
+- **Blocks:** nothing.
+
+### D18. Memory-only and stale numbers after the arm switch (2026-11-17)
+- **Decision (user, 2026-11-17):**
+  - **B3 (baseline-arm note):** drop its `v114p` comparison numbers (from memory, no file). The `v114f` validation (register M12) covers it.
+  - **B6:** recompute read-only. Done: `paper/derived/recompute_n4_b6.py` → `n4_b6_recomputed.{txt,csv}`: 16 pairs, none beyond 2σ, rms pull 0.86 (register P15).
+  - **N4:** recompute the W photon band ratios read-only on the paper arms (`v114f` vs `flukapn_ref`). Done, same script; its check pair reproduces `wphotsrc/analysis.txt` exactly. Register N4 updated, old values H30.
+- **Open question for the user (K30):** some N4 bands moved by more than their old errors (W 50 MeV 0.5–1 MeV 1.005 → 0.852; 200 MeV 0.5–1 MeV 0.937 → 0.997), so X4's "the fold reproduces 1–2 MeV within 1.3σ, 2–4 MeV within 1σ" was made against superseded values. Options: (a) state the mechanism only (the capture cascade makes the 1–2 MeV dip and 2–4 MeV excess) and drop the σ closure; (b) ask for the fold comparison to be redone against the recomputed N4 (a `phase0` analysis step, outside a paper session).
+- **Blocks:** X4 wording in section 8 only.
 
 ## Drafting order once D1–D8 are answered
 
