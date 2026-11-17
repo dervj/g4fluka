@@ -52,10 +52,10 @@ Both configurations are run from the same executable. % M12 (frozen binary)
 % --- 2.5: reviewed by the user 2026-11-17 (typos fixed: "0.5~\gev." -> "0.5~\gev,", "tunsten") ---
 \subsection{Scoring and statistics}\label{sec:scoring}
 The observables are scored identically in both codes. % G3
-Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\mlev\, to 0.5~\gev\, for neutrons and from 0.1~\mev\, to 0.5~\gev\, for protons, photons, electrons, and positrons. % G3
+Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\mlev to 0.5~\gev for neutrons and from 0.1~\mev to 0.5~\gev for protons, photons, electrons, and positrons. % G3
 Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted in terms of raw number of crossings. % G4, X3
 In addition, the energy deposited in the slab and the neutron track length within it are recorded, both in total and as depth profiles. % G1; FLUKA USRBIN EdepSlab, NeutSlab
-Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where about 88\% of the neutrons leaving the slab are above this limit. % G7 (0.8778 +- 0.0004 above 0.538 GeV), L4. Same wording in the user's Overleaf.
+Since the exit spectra end at 0.5~\gev, the 1~\gev beams are described by their secondary component only; this matters mostly for BPE, where about 88\% of 1~\gev neutrons leaving the slab are above this limit. % G7 (0.8778 +- 0.0004 above 0.538 GeV), L4. Same wording in the user's Overleaf.
 
 The FLUKA reference does not simulate radioactive decay, so it scores only prompt radiation. % G6
 To ensure comparability, radiation in Geant4 is classified by its origin rather than by a time window: a track is considered delayed if it follows from the radioactive decay of a nucleus in its ground state, and prompt otherwise, so that isomeric transitions remain prompt. % G5
