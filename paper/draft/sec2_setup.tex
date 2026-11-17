@@ -12,7 +12,7 @@
 \subsection{Geometry and sources}\label{sec:geometry}
 The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\cm and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
 Two materials representative of the muon collider shielding nozzle~\cite{collamati2021_bib} are studied: tungsten, 50~\cm thick, and borated polyethylene (BPE), 10.5~\cm thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1; cite I8 (Collamati Fig. 2: W and borated polyethylene)
-% TODO(register): W density in both codes (FLUKA TUNGSTEN, Geant4 G4_W; 19.3 g/cm3 expected, not checked in files). Why 10.5 cm for BPE is not in the register.
+% W density: FLUKA TUNGSTEN 19.30 g/cm3 (M16 evidence, .out line 1326); TODO: Geant4 G4_W not printed in any log (check with /material/g4/printMaterial G4_W). Why 10.5 cm for BPE is not in the register.
 A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
 
 Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
@@ -27,7 +27,7 @@ The interface, distributed as an extended example since Geant4 11.2, wraps the F
 Below 20~\si{\mega\electronvolt}, neutrons are transported in Geant4 by the high-precision neutron package (\texttt{NeutronHP}) using the G4NDL~4.7.1 evaluated nuclear data library, and in FLUKA by its pointwise low-energy neutron treatment. % M4
 For tungsten, both codes rely on data derived from \texttt{JEFF-3.3}~\cite{jeff33_plompen2020}: FLUKA uses pointwise \texttt{JEFF-3.3} cross sections at 296~\si{\kelvin}, and the G4NDL and FLUKA tungsten capture cross sections are numerically identical. % M4
 % M5: G4NDL inelastic photon, thermal-scattering and isotope-production files are carried over from G4NDL 4.5 (mainly ENDF/B-VII.1); checked for G4NDL 4.7 only.
-% TODO(register): FLUKA low-energy treatment of H, B, C in BPE (pointwise or group-wise).
+% M16: FLUKA treats H, C, B in BPE pointwise (JEFF-3.3, 296 K) with S(alpha,beta) for H in polyethylene; Geant4 uses free-gas H. Not matched; effect open. Decide where this is stated (section 3 or 6).
 Electromagnetic interactions in Geant4 are simulated with the standard electromagnetic physics constructor (option~0) used by \ftfp, with fluorescence and Auger emission enabled and a production cut of 0.1~\si{\milli\meter}. % M15
 % TODO(register): G4EMLOW, PhotonEvaporation and G4PARTICLEXS versions (roadmap B6 only, unverified).
 
