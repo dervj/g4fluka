@@ -1,5 +1,6 @@
 % Section 2: Simulation setup. Shared workshop copy (user transfers to Overleaf).
 % Every number carries its register ID (paper/notes/_claims_register.md).
+% Order (user, 2026-11-17): 2.1 geometry and beams, 2.2 codes, 2.3 unified, 2.4 baseline, 2.5 scoring; paragraphs moved whole, wording unchanged.
 % Status: user's Overleaf version of 2026-11-17 supersedes the earlier draft. Fixes re-applied from the
 % previous round (typos only): LCG_110a, closing paren after the tag, Battistoni added to the FLUKA cite,
 % JEFF-3.3 cite, \texttt for JEFF-3.3, "inelastic", \label{sec:baseline}. Open suggestions: see the session of
@@ -7,6 +8,16 @@
 % Macros \ftfp and \mev are the user's (Overleaf preamble); see macros.tex.
 
 \section{Simulation setup}\label{sec:simulation}
+% --- 2.1: drafted 2026-11-17, not yet reviewed by the user (moved from 2.4, user, 2026-11-17) ---
+\subsection{Geometry and beams}\label{sec:geometry}
+The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\si{\centi\meter} and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
+Two materials representative of the muon collider shielding nozzle are studied: tungsten, 50~\si{\centi\meter} thick, and borated polyethylene (BPE), 10.5~\si{\centi\meter} thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1
+% TODO(register): W density in both codes (FLUKA TUNGSTEN, Geant4 G4_W; 19.3 g/cm3 expected, not checked in files). Why 10.5 cm for BPE (nozzle cladding thickness?) is not in the register.
+A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
+
+Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
+Photon beams are simulated at 15, 50, 200, and 1000~\mev, from the giant dipole resonance region of tungsten up to the energies at which photonuclear interactions in the electromagnetic shower dominate the neutron source; electron beams of 2 and 5~\si{\giga\electronvolt} are used only as supporting cases. % G2; P-rows. TODO(register): the "dominate the neutron source" clause needs a register row or should be cut.
+
 \subsection{Code frameworks and data libraries}
 The reference for this study is standalone FLUKA.CERN version 4-5.2~\cite{fluka_ahdida2022, fluka_battistoni2015}, run with the \texttt{DEFAULTS PRECISIOn} physics defaults recommended for precision shielding calculations. % M3, I5
 The comparison code is Geant4 version 11.4.2~\cite{geant4_2003, geant4_2016} from the LCG\_110a software stack, together with the FLUKA.CERN hadronic interface distributed with this release (tag \texttt{FlukaCern-V11-03-04})~\cite{hugo2024_epjn}. % M1, M2
@@ -36,16 +47,8 @@ Geant4 is a toolkit rather than a code with a single default, leaving a great de
 Moving from the baseline to the unified interface configuration therefore changes only the physics supplied by the interface, such that any difference between the two is attributable to FLUKA hadronic and photonuclear physics alone. % M12, D15
 Both configurations are run from the same executable. % M12 (frozen binary)
 
-% --- 2.4: drafted 2026-11-17, not yet reviewed by the user ---
-\subsection{Geometry, beams, and scoring}\label{sec:geometry}
-The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\si{\centi\meter} and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
-Two materials representative of the muon collider shielding nozzle are studied: tungsten, 50~\si{\centi\meter} thick, and borated polyethylene (BPE), 10.5~\si{\centi\meter} thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1
-% TODO(register): W density in both codes (FLUKA TUNGSTEN, Geant4 G4_W; 19.3 g/cm3 expected, not checked in files). Why 10.5 cm for BPE (nozzle cladding thickness?) is not in the register.
-A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
-
-Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
-Photon beams are simulated at 15, 50, 200, and 1000~\mev, from the giant dipole resonance region of tungsten up to the energies at which photonuclear interactions in the electromagnetic shower dominate the neutron source; electron beams of 2 and 5~\si{\giga\electronvolt} are used only as supporting cases. % G2; P-rows. TODO(register): the "dominate the neutron source" clause needs a register row or should be cut.
-
+% --- 2.5: drafted 2026-11-17, not yet reviewed by the user (split from the old 2.4) ---
+\subsection{Scoring and statistics}\label{sec:scoring}
 The observables are scored identically in both codes. % G3
 Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\si{\milli\electronvolt} to 0.5~\si{\giga\electronvolt} for neutrons and from 0.1~\mev to 0.5~\si{\giga\electronvolt} for protons, photons, electrons, and positrons. % G3 (1e-9 GeV = 1 meV; 1e-4 GeV = 0.1 MeV)
 Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted as a current, i.e.\ the number of crossings. % G4, X3
