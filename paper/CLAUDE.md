@@ -58,6 +58,13 @@ Spine: the unified configuration reproduces FLUKA for the MDI materials, and eve
 
 **Writing style (D19):** numbers live in tables and figures, and the text carries only the one or two each paragraph's argument needs; the register is a lookup, not a script. State [M] causes plainly; list open items once. No item-by-item "residual / attribution" vocabulary: write the physics.
 
+**Drafting workflow (user, 2026-11-17):**
+- Format: arXiv-targeted LaTeX first; reformat for a journal later.
+- The user keeps the LaTeX document. Text is workshopped in chat as LaTeX snippets; sessions don't write a draft file unless asked.
+- Voice: seed every section from the user's own writing, `paper/style/voice_sample_2024_proceedings.tex`. Long declarative sentences, topic-first paragraphs moving from context to specifics, exact numbers with `\si{}` units, acronyms defined at first use, semicolons for parallel facts, no hedging, a closing summary sentence per paragraph. American spelling. "We" only for the paper's own choices.
+- Every number in a snippet carries its register ID in a LaTeX comment (`% N1`). Facts missing from the register become `% TODO(register): …`, never prose. Citation keys are placeholders (`\cite{fluka_ahdida2022}`) until the `.bib` exists.
+- Order: section 2 first, reviewed by the user before section 3, so later sections start from the user's corrected voice.
+
 ## Rules for findings
 
 1. **Every claim needs an evidence pointer:** a plot path, run ID (campaign name or OSPool cluster), script, config name, or commit (a commit message that states the result counts). A remembered result is not evidence.
