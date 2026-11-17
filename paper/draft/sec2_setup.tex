@@ -8,11 +8,11 @@
 % Macros \ftfp and \mev are the user's (Overleaf preamble); see macros.tex.
 
 \section{Simulation setup}\label{sec:simulation}
-% --- 2.1: drafted 2026-11-17, not yet reviewed by the user (moved from 2.4, user, 2026-11-17) ---
-\subsection{Geometry and beams}\label{sec:geometry}
-The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\si{\centi\meter} and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
-Two materials representative of the muon collider shielding nozzle are studied: tungsten, 50~\si{\centi\meter} thick, and borated polyethylene (BPE), 10.5~\si{\centi\meter} thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1
-% TODO(register): W density in both codes (FLUKA TUNGSTEN, Geant4 G4_W; 19.3 g/cm3 expected, not checked in files). Why 10.5 cm for BPE (nozzle cladding thickness?) is not in the register.
+% --- 2.1: geometry paragraph reviewed by the user 2026-11-17; beam paragraphs not yet reviewed ---
+\subsection{Geometry and sources}\label{sec:geometry}
+The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\cm and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
+Two materials representative of the muon collider shielding nozzle~\cite{collamati2021_bib} are studied: tungsten, 50~\cm thick, and borated polyethylene (BPE), 10.5~\cm thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1; cite I8 (Collamati Fig. 2: W and borated polyethylene)
+% TODO(register): W density in both codes (FLUKA TUNGSTEN, Geant4 G4_W; 19.3 g/cm3 expected, not checked in files). Why 10.5 cm for BPE is not in the register.
 A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
 
 Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
@@ -48,18 +48,17 @@ Geant4 is a toolkit rather than a code with a single default, leaving a great de
 Moving from the baseline to the unified interface configuration therefore changes only the physics supplied by the interface, such that any difference between the two is attributable to FLUKA hadronic and photonuclear physics alone. % M12, D15
 Both configurations are run from the same executable. % M12 (frozen binary)
 
-% --- 2.5: drafted 2026-11-17, not yet reviewed by the user (split from the old 2.4) ---
+% --- 2.5: reviewed by the user 2026-11-17 (typos fixed: "0.5~\gev." -> "0.5~\gev,", "tunsten") ---
 \subsection{Scoring and statistics}\label{sec:scoring}
 The observables are scored identically in both codes. % G3
-Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\si{\milli\electronvolt} to 0.5~\si{\giga\electronvolt} for neutrons and from 0.1~\mev to 0.5~\si{\giga\electronvolt} for protons, photons, electrons, and positrons. % G3 (1e-9 GeV = 1 meV; 1e-4 GeV = 0.1 MeV)
-Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted as a current, i.e.\ the number of crossings. % G4, X3
+Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\mlev\, to 0.5~\gev\, for neutrons and from 0.1~\mev\, to 0.5~\gev\, for protons, photons, electrons, and positrons. % G3
+Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted in terms of raw number of crossings. % G4, X3
 In addition, the energy deposited in the slab and the neutron track length within it are recorded, both in total and as depth profiles. % G1; FLUKA USRBIN EdepSlab, NeutSlab
-Since the exit spectra end at 0.5~\si{\giga\electronvolt}, the 1~\si{\giga\electronvolt} beams are described by their secondary component only; this matters mostly for BPE, where the majority of 1~\si{\giga\electronvolt} neutrons cross the slab without interacting. % G7, L4
+Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where the majority of 1~\gev\, neutrons cross the slab without interacting. % G7, L4
 
 The FLUKA reference does not simulate radioactive decay, so it scores only prompt radiation. % G6
-To compare like with like, radiation in Geant4 is classified by its origin rather than by a time window: a track is considered delayed if it descends from the radioactive decay of a nucleus in its ground state, and prompt otherwise, so that isomeric transitions remain prompt. % G5
+To ensure comparability, radiation in Geant4 is classified by its origin rather than by a time window: a track is considered delayed if it follows from the radioactive decay of a nucleus in its ground state, and prompt otherwise, so that isomeric transitions remain prompt. % G5
 All Geant4 results shown are prompt; the reasons for this choice are discussed in Section~\ref{sec:likeforlike}. % G5, G6
 
-Each Geant4 point consists of 10 independent runs of $10^5$ primaries, except tungsten at 1~\si{\giga\electronvolt}, which uses 20 runs of $5\times10^4$; the FLUKA reference uses 10 cycles per point for tungsten (20 at 1~\si{\giga\electronvolt}) and 20 for BPE. % G9, M12
+Each Geant4 point consists of 10 independent runs of $10^5$ primaries, except tungsten at 1~\gev, which uses 20 runs of $5\times10^4$; the FLUKA reference uses 10 cycles per point for tungsten (20 at 1~\gev) and 20 for BPE. Uncertainties are the standard errors of the mean over runs or cycles, propagated to all ratios. % G9, M12
 % TODO(register): FLUKA primaries per cycle for flukapn_ref, and photon-beam statistics (L6: W photon-beam FLUKA 5 cycles at 15/50 MeV).
-Uncertainties are the standard errors of the mean over runs or cycles, propagated to all ratios. % G9
