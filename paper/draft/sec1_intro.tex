@@ -4,3 +4,8 @@
 % A Geant4 simulation of the muon-collider BIB would require FLUKA hadronic and photonuclear physics together,
 % which is why the Geant4+FLUKA configuration uses FLUKA photonuclear for every beam (D16; user's reasoning in
 % paper/notes/2026-11-17_baseline-arm.md A1).
+
+% To introduce here (user, 2026-11-17), because section 2.1 relies on them:
+% - the beam-induced background (BIB) of the 10 TeV muon collider, as simulated for MAIA with FLUKA~\cite{maia_bell2025};
+% - "in-time": BIB particles arriving within -5 to 15 ns of the bunch crossing (the window used in phase0/bib/extract_bib_spectrum.py; L3);
+% - the BIB_v9 in-time neutron spectrum (I2): peak near 0.9 MeV; 7.2% above 20 MeV carry 76% of the in-time neutron energy (commit 352d7a5).
