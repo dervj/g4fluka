@@ -65,6 +65,7 @@ Spine: the unified configuration reproduces FLUKA for the MDI materials, and eve
 - **Voice lessons from the user's edits (2026-11-17, section 2):** no buzzwords ("meaningful" removed) and no rhetorical set-ups ("It is unified in two senses" removed); plain connectors ("Here,", "rather,"); explicit aims ("This paper aims to elucidate…"); terms spelled out ("muon collider machine-detector interface"); code, package, list and library names in `\texttt{}`; "dataset" as one word; "injects … into Geant4". The user's own motivation goes in the introduction, not in methods.
 - Every number in a snippet carries its register ID in a LaTeX comment (`% N1`). Facts missing from the register become `% TODO(register): …`, never prose. Citation keys are placeholders (`\cite{fluka_ahdida2022}`) until the `.bib` exists.
 - Order: section 2 first, reviewed by the user before section 3, so later sections start from the user's corrected voice.
+- **Per-section drafting sessions (user, 2026-11-17):** one chat per section, started from `paper/DRAFTING_HANDOFF.md`. A drafting session writes only `paper/draft/sec<N>_<name>.tex` and `sec<N>_notes.md`; register, conflict-log, decision and bibliography changes go into the notes file for a coordinating session to apply (shared working tree).
 
 ## Rules for findings
 
