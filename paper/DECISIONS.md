@@ -45,6 +45,7 @@ The FLUKA neutron-beam reference is now `wave2` + `wave2_ext` pooled per cycle (
 - **Recommendation:** the user asks their contact. Draft section 6 now with the cautious wording: "we attach the interface's photonuclear cross section and model to the photon, a path the backend provides but the shipped physics constructor does not register". Upgrade the wording if the answer is "supported".
 - **Blocks:** final wording of sections 2 and 6 only.
 - **Decision / action:** 2026-11-09: the user has sent the question to the interface authors. Draft sections 2 and 6 with the cautious wording; the user notes that upgrading it after the answer is a simple downstream change. **Item stays open** until the authors reply (register L7, open item 3).
+- **2026-11-17 (user):** set aside for now. The user will confirm with the authors and words sections 2 and 6 cautiously; no further action from paper sessions.
 - **Literature (2026-11-13, applied 2026-11-17 with D17):** no public source contradicts this choice. The photon-beam (and, since D16, every-beam) γ-nuclear routing through the interface is a project choice beyond the shipped example, supported in principle by H2 §3.3 (register L7).
 
 ### D4. Photon-beam energy-deposit numbers (K2)
@@ -136,7 +137,7 @@ Recovery would be a read-only recomputation from existing outputs.
   The capture-isotope defect is already #2782: cite it, don't report it.
 - **Recommendation:** not before the paper's numbers are final. The paper states them as observations, with no "regression" claim.
 - **Blocks:** nothing in the draft.
-- **Decision:**
+- **Decision (user, 2026-11-17):** "We don't report G4 issues upstream in the paper." The appendix states the Geant4 issues as observations; it makes no upstream report and claims none. The capture-isotope defect is cited as Bugzilla #2782 / PR #119.
 
 ### D14. Elastic residuals (K26, K27, K28; findings note `w-elastic`, 2026-11-14)
 - **Question:** adopt the later claims of `2026-11-14_w-elastic.md`?
@@ -187,7 +188,7 @@ Recovery would be a read-only recomputation from existing outputs.
 - **Question:** how to word the novelty claim, given one prior Geant4 + interface vs standalone FLUKA transport result (a preliminary ~600-event 20 GeV p on Pb neutron-fluence plot, judged by eye; H3, H4, H13) and an interaction-level "binwise identical" check (H13 slide 5)?
 - **Options:** (a) unqualified "first comparison": not supported; (b) "first systematic, quantitative comparison … in thick-target transport", citing H13, H4, H1; (c) narrower "first published … below 1 GeV for W/BPE".
 - **Decision (user, 2026-11-17):** (b), the addendum wording (literature note §7), with no photonuclear clause in the novelty sentence. Applied: register I3; context-citation rows I4–I10 (literature note §5.2); L7 citations (§5.3).
-- **Still to check before submission:** H7 journal reference; H8 and H9 full texts before citing their content.
+- **Still to check before submission:** H8 and H9 full texts, only if their content is cited. H7 verified 2026-11-17: JINST 16 (2021) P11009.
 - **Blocks:** nothing.
 
 ### D18. Memory-only and stale numbers after the arm switch (2026-11-17)
