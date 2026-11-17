@@ -35,10 +35,10 @@ Outputs in results/paper/ (PDF + PNG; suffix _native with --native):
   spectra_<particle>      exit spectra E dPhi/dE at three beam energies,
                           W and BPE rows, ratio panels below each
   bib_folded.csv          ratios folded with the BIB_v9 in-time neutron
-                          spectrum, energy-weighted (a table for the text;
-                          the folded figure was dropped as too dense)
-  bib_folded_native       (--native only) that figure, count- and energy-
-                          weighted, restored 2026-11-16 to keep on hand
+                          spectrum, energy-weighted (the table the paper uses)
+  bib_folded              the same as a figure, count- and energy-weighted
+                          panels; kept on hand, not a paper figure (restored
+                          2026-11-16 for --native, both modes since 2026-11-17)
 
 All Geant4 arms are prompt-scored, like the FLUKA reference (no RADDECAY).
 An arm may pool campaigns: "v114u+v114u_ext".
@@ -383,8 +383,7 @@ def main():
     ratios_vs_energy(data, arms, suffix)
     spectra(data, arms, suffix)
     bib_folded(data, arms, suffix)
-    if native:   # the figure is kept on hand for the baseline arm only (2026-11-16)
-        bib_folded_plot(data, arms, suffix)
+    bib_folded_plot(data, arms, suffix)   # kept on hand; the paper uses the table
 
 
 if __name__ == "__main__":

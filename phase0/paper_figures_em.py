@@ -28,7 +28,11 @@ Outputs in results/paper/ (PDF + PNG):
 baseline (campaign photonuc_v114b, native_v114p: stock FTFP_BERT_HP and
 Geant4 photonuclear, with NRESP71, the PR #119 capture fix and prompt
 scoring), orange as paper_figures.py's NATIVE, and writes *_native outputs
-(em_summary_native.csv: the baseline's numbers). The photonuclear ladder is
+(em_summary_native.csv: the baseline's numbers).
+
+--mats=W (or --mats=BPE) draws the three figures for that material only and
+adds "_W" ("_BPE") to their names, after the *_native suffix; the default
+draws both materials as before. The summary table always covers both. The photonuclear ladder is
 then baseline -> Geant4 photonuclear with the interface (hadron inelastic
 swapped) -> FLUKA photonuclear through the interface.
 
@@ -56,7 +60,11 @@ SWAP_CAMP, SWAP_CFG = "pnfluka_v114p", "allhad_c0h0_v114p"
 STOCK_CAMP = "photonuc_v114p"
 BASE_CAMP, BASE_CFG = "photonuc_v114b", "native_v114p"
 NATIVE = "--native" in sys.argv
-SUFFIX = "_native" if NATIVE else ""
+_MARG = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mats=")), "W,BPE")
+MATS = tuple(m for m in ("W", "BPE") if m in _MARG.split(","))
+if not MATS:
+    sys.exit("--mats takes W, BPE or W,BPE")
+SUFFIX = ("_native" if NATIVE else "") + ("" if len(MATS) == 2 else "_" + MATS[0])
 FLUKA_CAMP, FLUKA_CFG = "photonuc", "flukapn"
 ENERGIES = (15.0, 50.0, 200.0, 1000.0)
 PROFILE_ENERGIES = (50.0, 200.0, 1000.0)
@@ -77,6 +85,17 @@ DEPTH_MERGE = {"W": ((0, 30, 1), (30, 90, 3), (90, 300, 15)), "BPE": ((0, 300, 3
 LEAK_REBIN = {"W": 2, "BPE": 4}
 LEAK_XLIM = {"W": (1e-7, 1.0), "BPE": (1e-9, 1.0)}
 LEAK_TICKS = {"W": (1e-6, 1e-4, 1e-2), "BPE": (1e-8, 1e-6, 1e-4, 1e-2)}
+
+
+def grid_top():
+    """Top of the panel grid: matplotlib's default for two material rows;
+    lower for one row, so the legend (three lines with the baseline arm)
+    clears the panels. Set (2026-11-17) to leave ~0.1 inch between the legend
+    and the panels of the 3.3 inch single-row figure; was 0.74 / 0.84, which
+    left an empty band."""
+    if len(MATS) == 2:
+        return None
+    return 0.81 if NATIVE else 0.89
 
 
 def arrow_errorbar(ax, x, y, err, lim, st, slot=0):
@@ -121,8 +140,9 @@ def photonuclear_swap():
                                                                    (pn_rows(SWAP_CAMP), SWAP_ST)]
     rows = (("int", "Photonuclear\ninteractions"), ("vn", "Neutrons\nproduced"))
     lims = {"W": (0.72, 1.14), "BPE": (0.84, 1.30)}
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.0), sharex=True)
-    for col, mat in enumerate(("W", "BPE")):
+    fig, axes = plt.subplots(2, len(MATS), figsize=(7.0 if len(MATS) == 2 else 4.6, 4.0), sharex=True,
+                             squeeze=False)
+    for col, mat in enumerate(MATS):
         for row, (q, name) in enumerate(rows):
             ax = axes[row, col]
             for k, (d, st) in enumerate(arms):
@@ -148,9 +168,9 @@ def photonuclear_swap():
 
 # ------------------------------------------------------------ figure 2
 def depth_profiles(g4, fl, base=None):
-    fig = plt.figure(figsize=(7.0, 5.6))
-    outer = fig.add_gridspec(2, len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12)
-    for r, mat in enumerate(("W", "BPE")):
+    fig = plt.figure(figsize=(7.0, 2.8 * len(MATS) + (0.0 if len(MATS) == 2 else 0.5)))
+    outer = fig.add_gridspec(len(MATS), len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12, top=grid_top())
+    for r, mat in enumerate(MATS):
         for c, e in enumerate(PROFILE_ENERGIES):
             inner = outer[r, c].subgridspec(2, 1, height_ratios=[2.2, 1], hspace=0.05)
             ax = fig.add_subplot(inner[0])
@@ -188,6 +208,8 @@ def depth_profiles(g4, fl, base=None):
                 ax.set_ylim(top * 1e-7, top * 8)
             else:
                 ax.set_ylim(0, top * 1.25)
+                # no "0" label: it would sit on the ratio panel's "G4 / FLUKA" (2026-11-17)
+                ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(nbins=5, prune="lower"))
             ax.set_xlim(0, THICK[mat])
             axr.axhline(1.0, color="#555555", linewidth=0.8, linestyle="--")
             axr.set_ylim(*RATIO_LIM)
@@ -202,7 +224,7 @@ def depth_profiles(g4, fl, base=None):
             else:
                 ax.tick_params(labelleft=False)
                 axr.tick_params(labelleft=False)
-            if r == 1:
+            if r == len(MATS) - 1:
                 axr.set_xlabel("Depth [cm]")
     sts = (FLUKA_ST, *((BASE_ST,) if base else ()), SWAP_ST)
     handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in sts]
@@ -236,9 +258,9 @@ def rebin(lo, hi, arr, k):
 def neutron_leakage():
     groups = ap.groups_for(SWAP_CAMP, ref=FLUKA_CAMP)
     bgroups = ap.groups_for(BASE_CAMP, ref=FLUKA_CAMP) if NATIVE else {}
-    fig = plt.figure(figsize=(7.0, 5.6))
-    outer = fig.add_gridspec(2, len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12)
-    for r, mat in enumerate(("W", "BPE")):
+    fig = plt.figure(figsize=(7.0, 2.8 * len(MATS) + (0.0 if len(MATS) == 2 else 0.5)))
+    outer = fig.add_gridspec(len(MATS), len(PROFILE_ENERGIES), hspace=0.24, wspace=0.12, top=grid_top())
+    for r, mat in enumerate(MATS):
         for c, e in enumerate(PROFILE_ENERGIES):
             g = groups[(mat, "gamma", e)]
             inner = outer[r, c].subgridspec(2, 1, height_ratios=[2.2, 1], hspace=0.05)
@@ -287,7 +309,7 @@ def neutron_leakage():
             else:
                 ax.tick_params(labelleft=False)
                 axr.tick_params(labelleft=False)
-            if r == 1:
+            if r == len(MATS) - 1:
                 axr.set_xlabel("Neutron energy [GeV]")
     sts = (FLUKA_ST, *((BASE_ST,) if NATIVE else ()), SWAP_ST)
     handles = [plt.Line2D([], [], color=s["color"], linestyle=s["ls"], linewidth=1.3) for s in sts]
