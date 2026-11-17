@@ -1,6 +1,6 @@
 % Section 2: Simulation setup. Shared workshop copy (user transfers to Overleaf).
 % Every number carries its register ID (paper/notes/_claims_register.md).
-% Status: 2.1 and the first paragraph of 2.2 reviewed by the user 2026-11-17; the rest of 2.2 not yet reviewed.
+% Status: 2.1 and the first paragraph of 2.2 reviewed by the user 2026-11-17; the rest of 2.2 and all of 2.3 not yet reviewed.
 
 \section{Simulation setup}\label{sec:simulation}
 \subsection{Code frameworks and data libraries}
@@ -15,8 +15,8 @@ For tungsten, both codes rely on data derived from \texttt{JEFF-3.3}~\cite{jeff3
 Electromagnetic interactions in Geant4 are simulated with the standard electromagnetic physics constructor (option~0) used by \texttt{FTFP\_BERT\_HP}, with fluorescence and Auger emission enabled and a production cut of 0.1~\si{\milli\meter}. % M15
 % TODO(register): G4EMLOW, PhotonEvaporation and G4PARTICLEXS versions (roadmap B6 only, unverified).
 
-\subsection{Setting a Geant4 baseline with a unified configuration}
-% HEADING (Claude, 2026-11-17): the baseline and the unified configuration are separate arms (D15): the baseline is stock FTFP_BERT_HP, the unified configuration adds the interface. Suggested: "The unified configuration and the Geant4 baseline". User's call.
+\subsection{The unified configuration}\label{sec:unified}
+% Split from "Setting a Geant4 baseline with a unified configuration" into two subsections (user, 2026-11-17).
 This paper aims to elucidate whether Geant4 with the FLUKA.CERN interface can stand in for standalone FLUKA in muon collider machine-detector interface shielding studies.
 To answer this, we define a single Geant4 configuration that takes from FLUKA all of the physics the interface can supply, keeps the remaining Geant4 physics at its standard settings, and is applied unchanged to neutron and photon beams in both materials and to every observable. % D16, D19
 % User's earlier version (flagged "DON'T LOVE THIS"): "This requires a configuration that replaces with FLUKA physics everything the interface is able to supply, leaves the remainder of Geant4 in a standard state, and is used unchanged for all observables."
@@ -38,6 +38,7 @@ Hadron elastic scattering, neutron transport below 20~\si{\mega\electronvolt}, e
 Three further settings are applied on the Geant4 side, namely the NRESP71 treatment of neutron reactions on carbon, the capture cross-section correction proposed in Geant4 pull request~\#119, and radioactive decay with prompt scoring; their motivation is given in Section~\ref{sec:likeforlike}. % M8
 The code required beyond Geant4 itself is small, consisting of a wrapper of about 120 lines that performs the hadronic replacement and about 35 lines that register the photonuclear process. % M14
 
+\subsection{The Geant4 baseline}\label{sec:baseline}
 Since Geant4 is a toolkit rather than a code with a single default, no configuration is uniquely ``out of the box.'' % D15
 As a control, we therefore define a Geant4 baseline: stock \texttt{FTFP\_BERT\_HP} with its own hadronic and photonuclear models, and with the same three Geant4-side settings as the unified configuration. % M12
 Moving from the baseline to the unified configuration then changes only the physics supplied by the interface, so that any difference between the two is attributable to FLUKA hadronic and photonuclear physics alone. % M12, D15
