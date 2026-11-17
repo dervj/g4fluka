@@ -36,21 +36,27 @@ These instructions apply to any session working on the paper: gathering findings
   - Paper 1 may be framed with paper 2 in mind (for example the outlook, or choices that set it up), without stating paper-2 results.
 - **Interface-only scope:** native Geant4 vs FLUKA differences are not investigated or explained. Native appears only as a figure arm.
 
-**Paper-1 section skeleton (headings and one-liners only; no prose yet):**
-1. **Introduction**: the muon-collider BIB, FLUKA's role in MAIA, why move that work into Geant4 (Celeritas), and what the FLUKA.CERN interface is.
-2. **Codes and configurations**: versions and data libraries; the unified configuration, one setting at a time; the default arm; the provenance table.
-3. **Geometry, sources and scoring**: slabs, beams, scorers, the "prompt" definition, fluence vs current, spectrum limits, statistics.
-4. **Neutron beams: results**: ratios to FLUKA vs beam energy, exit spectra, depth profiles.
-5. **Settings that close the gaps**: step table (default interface → +NRESP71 → +capture-isotope fix → prompt scoring; register S13, to be made, use in the paper undecided, D11); the capture-isotope defect (Bugzilla #2782 / PR #119).
-6. **Photon beams: EM showers and photonuclear**: EM agreement; Geant4 photonuclear shortfall (mechanism); FLUKA photonuclear through the interface.
-7. **BIB-weighted summary**: the BIB-weighted table, with its caveats.
-8. **Residuals and attributions**: each remaining difference, with its measured or inferred cause.
-9. **Limitations**: code-to-code only, slabs not MDI, scoring conventions.
-10. **Conclusions and outlook**: what the configuration supports; the hand-off to paper 2.
+**Paper-1 section skeleton (D19, user, 2026-11-17; replaces the 2026-11-09 ten-section skeleton). Headings and one-liners only; no prose yet.**
+
+Spine: the unified configuration reproduces FLUKA for the MDI materials, and every difference that remains comes from Geant4 physics the interface does not replace. There is no standalone residuals section.
+
+1. **Introduction**: the muon-collider BIB, FLUKA's role in MAIA, why move that work into Geant4 (Celeritas, framed for paper 2), what the FLUKA.CERN interface is, and prior work (register I1–I10; novelty wording I3).
+2. **Setup**: codes, versions and data libraries; the unified configuration and the Geant4 baseline (what the interface replaces, M6); geometry, beams, scorers, the "prompt" definition, fluence vs current (e± quoted as current, X3), spectrum limits, statistics. The provenance table.
+3. **Making the comparison like-for-like**: what has to match before comparing: matched FLUKA flags (M7), photonuclear cards on all materials (G8), prompt scoring (G5, G6), NRESP71 (S2), the capture-isotope fix with the Bugzilla #2782 / PR #119 citation (S7–S10). Framed as "what you must match", not "settings that close gaps". The S13 step table fits here in compact form (use still D11).
+4. **Neutron beams**: ratios to FLUKA vs beam energy, exit spectra, depth profiles (N1–N7). A visible difference gets one sentence pointing to section 6.
+5. **Photon beams**: EM agreement (P9–P12); FLUKA photonuclear through the interface removes the Geant4 photonuclear shortfall (P1–P3, P7, P8); the Geant4-photonuclear mechanism arm briefly (P4). O1: cautious wording (D3).
+6. **Differences from Geant4 physics outside the interface**: three subsections, each with the same four parts: what Geant4 does there; the test that isolates it; which observables it moves and by how much; whether it shows in the BIB-weighted numbers.
+   - hadron elastic above 19.5 MeV (CHIPS): W exiting neutrons, BPE protons, BPE 50 MeV energy deposited (X9, X2, X15);
+   - neutron physics below 20 MeV in W (NeutronHP): the capture cascade and the photon-spectrum shape (X4, mechanism only), the dropped level energy (X1);
+   - Geant4 EM: small shower-shape and BPE energy-deposit differences (X7, X11, X12).
+   Small unattributed differences (X5, X6, X8, X13) get **one sentence**, no subsections. Not a verdict on which code is right (the ²⁰⁸Pb data comparison in X9 (c) is the user's call). About 2–3 pages, one or two figures (elastic on/off; possibly the capture-γ spectrum).
+7. **BIB-weighted summary, limitations, conclusions**: the BIB-weighted table with its caveats (B1–B4); limitations (L1–L6); what the configuration supports; the hand-off to paper 2 (no paper-2 results).
 - **Appendices:**
-  - Geant4 issues found (capture-isotope selection, NeutronHP inelastic W level energy, 11.4.2 photonuclear de-excitation, electronuclear cross section);
+  - Geant4 observations (A1–A6): capture-isotope selection, NeutronHP inelastic W level energy, 11.4.2 photonuclear de-excitation (P5, P6), electronuclear cross section. Stated as observations; no upstream reports are made or claimed (D13);
   - supplementary per-point figures;
-  - 11.2 version sensitivity: appendix at most, nothing from 11.2 in the main text (user, 2026-11-09, D9). Working plan: one paragraph, no figure.
+  - 11.2 version sensitivity: appendix at most, nothing from 11.2 in the main text (D9). Working plan: one paragraph, no figure (X14 goes here).
+
+**Writing style (D19):** numbers live in tables and figures, and the text carries only the one or two each paragraph's argument needs; the register is a lookup, not a script. State [M] causes plainly; list open items once. No item-by-item "residual / attribution" vocabulary: write the physics.
 
 ## Rules for findings
 

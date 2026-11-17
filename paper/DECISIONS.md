@@ -200,7 +200,28 @@ Recovery would be a read-only recomputation from existing outputs.
 - **Decision (user, 2026-11-17):** (a), mechanism only. Register X4 updated; K30 resolved.
 - **Blocks:** X4 wording in section 8 only.
 
-## Drafting order once D1–D8 are answered
+### D19. Paper structure: one spine, no standalone residuals section (2026-11-17)
+- **Question (user):** is a separate section listing every residual sensible? Concern: the paper turning into "here's our result, now here's a million gaps and our attributions for them".
+- **Decision (user, 2026-11-17):** "This is the right direction." The paper is organised around one finding: the unified configuration reproduces FLUKA for the MDI materials, and every difference that remains comes from Geant4 physics the interface does not replace. The 2026-11-09 ten-section skeleton is replaced by a seven-section one (`paper/CLAUDE.md`):
+  1. Introduction; 2. Setup (old sections 2 + 3); 3. Making the comparison like-for-like (old section 5, reframed); 4. Neutron beams; 5. Photon beams; 6. Differences from Geant4 physics outside the interface (replaces old section 8); 7. BIB-weighted summary, limitations, conclusions (old sections 7, 9, 10).
+- **Section 6 intention:** explain differences by cause, not by observable, and give interface users a map of what they still inherit from Geant4. Three mechanisms (hadron elastic above 19.5 MeV; NeutronHP below 20 MeV in W; Geant4 EM), each with: what Geant4 does there, the test that isolates it, the observables it moves, and whether it shows in the BIB-weighted numbers. Not a verdict on which code is right; not a catalogue.
+- **Triage of the register's section 8 rows:** X3 → section 2 (scoring convention); X1, X2, X4 (mechanism only, D18), X9, X15 → section 6 elastic / NeutronHP; X7, X11, X12 → section 6 EM; X5, X6, X8, X13 → one sentence, no subsections; X10 out of scope (L1); X14 → 11.2 appendix (D9). The W photon residuals study (`paper/W_PHOTON_RESIDUALS_HANDOFF.md`) is therefore optional for paper 1.
+- **Writing style:** numbers in tables and figures, at most one or two per paragraph in the text; [M] causes stated plainly; open items listed once; no "residual / attribution" vocabulary.
+- **Register:** IDs and sections are unchanged (the register is a lookup, ordered by the old skeleton). The mapping above says where each row lands.
+- **Blocks:** nothing. Supersedes the D6 framing of "register section 8 as the residuals list" for structure only; the D6 wording decisions still apply.
+
+## Drafting order (D19 skeleton, 2026-11-17)
+
+1. **Sections 2 and 3** (setup; making the comparison like-for-like): register M*, G*, S*. Nearly all settled. S13 in section 3 if used (D11).
+2. **Section 5** (photon beams): register P*. Cautious D3 wording for O1.
+3. **Section 4** (neutron beams): register N*.
+4. **Section 6** (differences from Geant4 physics outside the interface): register X* per the D19 triage.
+5. **Section 7** (BIB-weighted summary, limitations, conclusions): register B*, L*.
+6. **Section 1** last (register I*).
+
+Every number in the draft carries its register ID in a comment, so it can be checked against the cited file.
+
+<details><summary>Superseded drafting order (2026-11-09, ten-section skeleton)</summary>
 
 1. **Section 2** (codes, configurations) and **section 3** (geometry, scoring): register M*, G*. Nearly all settled.
 2. **Section 6** (photon beams): register P*. Independent of the FLUKA reference update. Use the cautious D3 wording.
@@ -209,3 +230,5 @@ Recovery would be a read-only recomputation from existing outputs.
 5. **Sections 1, 9, 10** last.
 
 Every number in the draft carries its register ID in a comment, so it can be checked against the cited file.
+
+</details>
