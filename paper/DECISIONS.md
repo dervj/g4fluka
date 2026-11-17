@@ -82,6 +82,7 @@ The FLUKA neutron-beam reference is now `wave2` + `wave2_ext` pooled per cycle (
 - **Recommendation:** "BIB-weighted ratio"; "the unified configuration" in the text (defined once in section 2). Update `paper/CLAUDE.md` wording after the decision.
 - **Blocks:** section 7 title and every mention.
 - **Decision:** 2026-11-09, yes (user). "BIB-weighted ratio" (not "folded ratio"); "the unified configuration", defined once in section 2; never "FLUKA-matched". Applied: `_conflicts.md` K12 resolved; `paper/CLAUDE.md` wording updated.
+- **Amended (user, 2026-11-17):** the paper calls it "the Geant4+FLUKA configuration" ("unified" felt too official). "Unified" stays the internal name in the register, notes and decisions.
 
 ### D9. Geant4 11.2 content (H17, X14)
 - **Question:** does any 11.2 material go in?

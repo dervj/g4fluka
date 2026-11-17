@@ -20,7 +20,7 @@ These instructions apply to any session working on the paper: gathering findings
 - **Neutron beams:** 0.1, 1, 10, 50, 100, 200, 500, 1000 MeV.
 - **Photon beams:** 15, 50, 200, 1000 MeV, with FLUKA photonuclear through the interface. Electron beams appear only as supporting material.
 - **Figure of merit:** the BIB-weighted ratio (slab ratios weighted by the shape of the MAIA BIB_v9 neutron spectrum).
-- **Terminology (user, 2026-11-09, D8):** write "BIB-weighted ratio", not "folded ratio"; "the unified configuration", defined once in section 2; never "FLUKA-matched". File names such as `bib_folded.csv` stay as they are.
+- **Terminology (user, 2026-11-09, D8):** write "BIB-weighted ratio", not "folded ratio"; "the Geant4+FLUKA configuration" in the paper text (user, 2026-11-17, amends D8: "unified" felt too official), defined once in section 2; the register, notes and decisions keep "unified" as the internal name; never "FLUKA-matched". File names such as `bib_folded.csv` stay as they are.
 - **Arms compared:**
   - FLUKA;
   - the **unified** Geant4 + interface configuration;

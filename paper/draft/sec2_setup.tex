@@ -1,6 +1,7 @@
 % Section 2: Simulation setup. Shared workshop copy (user transfers to Overleaf).
 % Every number carries its register ID (paper/notes/_claims_register.md).
-% Order (user, 2026-11-17): 2.1 geometry and beams, 2.2 codes, 2.3 unified, 2.4 baseline, 2.5 scoring; paragraphs moved whole, wording unchanged.
+% Paper term "the Geant4+FLUKA configuration" = "unified" in the register and notes (D8 amended 2026-11-17).
+% Order (user, 2026-11-17): 2.1 geometry and beams, 2.2 codes, 2.3 Geant4+FLUKA, 2.4 baseline, 2.5 scoring; paragraphs moved whole, wording unchanged.
 % Status: user's Overleaf version of 2026-11-17 supersedes the earlier draft. Fixes re-applied from the
 % previous round (typos only): LCG_110a, closing paren after the tag, Battistoni added to the FLUKA cite,
 % JEFF-3.3 cite, \texttt for JEFF-3.3, "inelastic", \label{sec:baseline}. Open suggestions: see the session of
@@ -12,7 +13,7 @@
 \subsection{Geometry and sources}\label{sec:geometry}
 The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\cm and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
 Two materials representative of the muon collider shielding nozzle~\cite{collamati2021_bib} are studied: tungsten, 50~\cm thick, and borated polyethylene (BPE), 10.5~\cm thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1; cite I8 (Collamati Fig. 2: W and borated polyethylene)
-% W density 19.30 g/cm3 in FLUKA and 19.300 g/cm3 in Geant4 (G1). Why 10.5 cm for BPE: open (user thinks a %NIL choice; G1).
+% W density 19.30 g/cm3 in FLUKA and 19.300 g/cm3 in Geant4 (G1). Thickness rationale: "representative of the nozzle" only (user).
 A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
 
 Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
@@ -31,11 +32,11 @@ The G4NDL cross sections and final states are taken from \texttt{JEFF-3.3}, with
 Electromagnetic interactions in Geant4 are simulated with the standard electromagnetic physics constructor (option~0) used by \ftfp, with fluorescence and Auger emission enabled and a production cut of 0.1~\si{\milli\meter}. % M15
 % M17: data sets G4NDL 4.7.1, G4EMLOW 8.8, PhotonEvaporation 6.1.2, RadioactiveDecay 6.1.2, G4PARTICLEXS 4.2, G4ENSDFSTATE 3.0 (verified). Candidate for the provenance table.
 
-\subsection{G4--FLUKA.CERN unified configuration}\label{sec:unified}
-This investigation aims to elucidate whether Geant4 with the FLUKA.CERN interface can stand in for standalone FLUKA in muon collider machine-detector interface shielding studies. To answer this, we define a single Geant4 configuration that takes from FLUKA all of the physics the interface can supply, keeps the remaining Geant4 physics in its standard settings, and is applied unchanged to neutron and photon beams in both materials and to each observable. This is referred to as the unified configuration. Geant4 parameters are not adjusted to improve agreement; rather, all adjustments either substitute FLUKA physics for Geant4 physics, match a FLUKA reference convention, or replace a Geant4 default identified in Section~\ref{sec:likeforlike}. % D16, D19, D8; M7, M8, S2, S7, G5
+\subsection{The Geant4+FLUKA configuration}\label{sec:g4fluka}
+This investigation aims to elucidate whether Geant4 with the FLUKA.CERN interface can stand in for standalone FLUKA in muon collider machine-detector interface shielding studies. To answer this, we define a single Geant4 configuration that takes from FLUKA all of the physics the interface can supply, keeps the remaining Geant4 physics in its standard settings, and is applied unchanged to neutron and photon beams in both materials and to each observable. This is referred to as the Geant4+FLUKA configuration. Geant4 parameters are not adjusted to improve agreement; rather, all adjustments either substitute FLUKA physics for Geant4 physics, match a FLUKA reference convention, or replace a Geant4 default identified in Section~\ref{sec:likeforlike}. % D16, D19, D8; M7, M8, S2, S7, G5
 
 The interface is distributed with an example physics list that combines FLUKA hadron inelastic physics with Livermore electromagnetic physics and Geant4 high-precision neutron transport. This list is not used directly, for two reasons. First, it keeps Geant4 photonuclear physics and enables the interface's coalescence and heavy fragment evaporation options, neither of which matches the FLUKA reference. Second, it differs from the standard Geant4 reference lists in more than the hadronic physics, so comparing it with a standard Geant4 list would not isolate the effects of the interface. % L7, M7, M13, D15
-The unified configuration therefore starts from \ftfp, the standard Geant4 reference physics list with high-precision neutron transport, and replaces only the physics which the interface provides. % M8, M6
+The Geant4+FLUKA configuration therefore starts from \ftfp, the standard Geant4 reference physics list with high-precision neutron transport, and replaces only the physics which the interface provides. % M8, M6
 
 For every hadron, the Geant4 inelastic process is replaced by the FLUKA cross sections and interaction model; for neutrons this applies above the 20-\mev \texttt{NeutronHP} threshold. % M6
 The interface options for coalescence and heavy fragment evaporation are left off, matching the FLUKA input used as reference (Section~\ref{sec:likeforlike}). % M7
@@ -44,8 +45,8 @@ Hadron elastic scattering, neutron transport below 20~\mev, electromagnetic phys
 Three further settings are applied on the Geant4 side, namely the NRESP71 treatment of neutron reactions on carbon, the capture cross section correction proposed in Geant4 pull request~\#119, and radioactive decay with prompt scoring; the motivation for these is provided in Section~\ref{sec:likeforlike}. % M8
 
 \subsection{Geant4 baseline setup}\label{sec:baseline}
-Geant4 is a toolkit rather than a code with a single default, leaving a great deal of decision-making power in the hands of the user; as a result, no configuration is uniquely ``out of the box''. In light of this, we define as a control a Geant4 baseline: \ftfp with its own hadronic and photonuclear models, along with the three adjustments to Geant4 mentioned above for the unified interface configuration. % D15, M12
-Moving from the baseline to the unified interface configuration therefore changes only the physics supplied by the interface, such that any difference between the two is attributable to FLUKA hadronic and photonuclear physics alone. % M12, D15
+Geant4 is a toolkit rather than a code with a single default, leaving a great deal of decision-making power in the hands of the user; as a result, no configuration is uniquely ``out of the box''. In light of this, we define as a control a Geant4 baseline: \ftfp with its own hadronic and photonuclear models, along with the three adjustments to Geant4 mentioned above for the Geant4+FLUKA configuration. % D15, M12
+Moving from the baseline to the Geant4+FLUKA configuration therefore changes only the physics supplied by the interface, such that any difference between the two is attributable to FLUKA hadronic and photonuclear physics alone. % M12, D15
 Both configurations are run from the same executable. % M12 (frozen binary)
 
 % --- 2.5: reviewed by the user 2026-11-17 (typos fixed: "0.5~\gev." -> "0.5~\gev,", "tunsten") ---
@@ -54,7 +55,7 @@ The observables are scored identically in both codes. % G3
 Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\mlev\, to 0.5~\gev\, for neutrons and from 0.1~\mev\, to 0.5~\gev\, for protons, photons, electrons, and positrons. % G3
 Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted in terms of raw number of crossings. % G4, X3
 In addition, the energy deposited in the slab and the neutron track length within it are recorded, both in total and as depth profiles. % G1; FLUKA USRBIN EdepSlab, NeutSlab
-Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where about 88\% of the neutrons leaving the slab are above this limit. % G7 (0.8778 +- 0.0004 above 0.538 GeV), L4. User also changed this in Overleaf; reconcile wording.
+Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where about 88\% of the neutrons leaving the slab are above this limit. % G7 (0.8778 +- 0.0004 above 0.538 GeV), L4. Same wording in the user's Overleaf.
 
 The FLUKA reference does not simulate radioactive decay, so it scores only prompt radiation. % G6
 To ensure comparability, radiation in Geant4 is classified by its origin rather than by a time window: a track is considered delayed if it follows from the radioactive decay of a nucleus in its ground state, and prompt otherwise, so that isomeric transitions remain prompt. % G5
