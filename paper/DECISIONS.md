@@ -156,7 +156,7 @@ Recovery would be a read-only recomputation from existing outputs.
   - The Geant4 arm in **all** figures and tables becomes a baseline: stock FTFP_BERT_HP with Geant4 photonuclear, with the comparison conventions and Geant4-side settings matched to the unified arm (prompt scoring, NRESP71, PR #119 capture fix). Baseline → unified then changes only what the interface replaces.
   - Applies to W and BPE, neutron and photon beams.
 - **Status:** data landed 2026-11-17 (config `native_v114p`; campaigns `v114b` OSPool 43093183, `photonuc_v114b` 43093184). All three validations passed. Findings: `notes/2026-11-17_baseline-arm.md` (manifest row 18). Brief: `paper/BASELINE_ARM_HANDOFF.md`.
-- **When the findings note arrives:** update register M12, N7, B3, P15 (its "no native photon grid is needed" is superseded), P16. Replace `v114n` / `native_v114u` in `paper/CLAUDE.md` with the new campaigns.
+- **When the findings note arrives:** update register M12, N7, B3, P15 (its "no native photon grid is needed" is superseded), P16. Replace `v114n` / `native_v114u` in `paper/CLAUDE.md` with the new campaigns. **Done 2026-11-17** (register rows rewritten; old values H28; `paper/CLAUDE.md` already lists the new campaigns).
 - **Affects:**
   - section 2 (the Geant4 arm is defined as the swap's control);
   - section 4 (NRESP71 and the capture fix become "Geant4 settings applied to every arm");
@@ -173,7 +173,7 @@ Recovery would be a read-only recomputation from existing outputs.
   - `phase0/paper_figures.py` switched (commit `ad9832c`); all neutron-beam figures regenerated; old ones in `phase0/results/paper/archive_v114p_wave2_2026-11-17/`.
   - Findings: `notes/2026-11-17_baseline-arm.md` (claims A1–A6).
 - **Amends:** D2. The interface replaces hadron inelastic (all hadrons) and γ photonuclear for every beam; hadron elastic, NeutronHP <20 MeV, EM and electronuclear stay Geant4.
-- **Register rows to update (paper session):** M6, G8 (now history), M12, N1–N3, N5, N7, B2, B3, P15, P16, and the D10 footnote numbers (W 1 MeV exiting n 0.9933 ± 0.0438, γ 1.1204 ± 0.2138). The full list is in the findings note's "Open questions".
+- **Register rows to update (paper session):** M6, G8 (now history), M12, N1–N3, N5, N7, B2, B3, P15, P16, and the D10 footnote numbers (W 1 MeV exiting n 0.9933 ± 0.0438, γ 1.1204 ± 0.2138). The full list is in the findings note's "Open questions". **Done 2026-11-17** (also M9, G9, N6, S13, B4 and the on-arm numbers in X1, X2, X8, X9, X15; old values H27, H29; conflict log K29).
 - **BIB-weighted W values moved within statistics:**
   - unified W neutrons 1.054 → 1.027 ± 0.007, photons 1.030 → 0.977 ± 0.030;
   - the move is an outlier seed at W 1 MeV in the old `v114p` (findings A6), not photonuclear;
