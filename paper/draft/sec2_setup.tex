@@ -12,11 +12,11 @@
 \subsection{Geometry and sources}\label{sec:geometry}
 The geometry consists of a single slab of material in vacuum, with a transverse extent of 200 by 200~\cm and identical definitions in both codes. % G1; FLUKA template RPP SLAB, DetectorConstruction.cc 93-110
 Two materials representative of the muon collider shielding nozzle~\cite{collamati2021_bib} are studied: tungsten, 50~\cm thick, and borated polyethylene (BPE), 10.5~\cm thick, with a density of 0.95~\si{\gram\per\centi\meter\cubed} and mass fractions of 5.0\% boron, 85.6\% polyethylene, and 9.4\% additional hydrogen. % G1; cite I8 (Collamati Fig. 2: W and borated polyethylene)
-% W density: FLUKA TUNGSTEN 19.30 g/cm3 (M16 evidence, .out line 1326); TODO: Geant4 G4_W not printed in any log (check with /material/g4/printMaterial G4_W). Why 10.5 cm for BPE is not in the register.
+% W density 19.30 g/cm3 in FLUKA and 19.300 g/cm3 in Geant4 (G1). Why 10.5 cm for BPE: open (user thinks a %NIL choice; G1).
 A pencil beam enters the slab along its normal, and particles leaving the world volume are discarded. % G1; FLUKA BLCKHOLE
 
 Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
-Photon beams are simulated at 15, 50, 200, and 1000~\mev, from the giant dipole resonance region of tungsten up to the energies at which photonuclear interactions in the electromagnetic shower dominate the neutron source; electron beams of 2 and 5~\si{\giga\electronvolt} are used only as supporting cases. % G2; P-rows. TODO(register): the "dominate the neutron source" clause needs a register row or should be cut.
+Photon beams are simulated at 15, 50, 200, and 1000~\mev; electron beams of 2 and 5~\si{\giga\electronvolt} are used only as supporting cases. % G2 (clause on the neutron source cut, user, 2026-11-17)
 
 % --- 2.2 to 2.4: reviewed by the user (2026-11-17) ---
 \subsection{Code frameworks and data libraries}
@@ -26,7 +26,7 @@ The interface, distributed as an extended example since Geant4 11.2, wraps the F
 
 Below 20~\si{\mega\electronvolt}, neutrons are transported in Geant4 by the high-precision neutron package (\texttt{NeutronHP}) using the G4NDL~4.7.1 evaluated nuclear data library, and in FLUKA by its pointwise low-energy neutron treatment. % M4
 For tungsten, both codes rely on data derived from \texttt{JEFF-3.3}~\cite{jeff33_plompen2020}: FLUKA uses pointwise \texttt{JEFF-3.3} cross sections at 296~\si{\kelvin}, and the G4NDL and FLUKA tungsten capture cross sections are numerically identical. % M4
-% M5: G4NDL inelastic photon, thermal-scattering and isotope-production files are carried over from G4NDL 4.5 (mainly ENDF/B-VII.1); checked for G4NDL 4.7 only.
+The G4NDL cross sections and final states are taken from \texttt{JEFF-3.3}, with the exception of the photon-production data for inelastic scattering, the isotope-production and fission-fragment data, and the high-energy \texttt{JENDL} files, which are carried over from G4NDL~4.5 and derive mainly from \texttt{ENDF/B-VII.1}. % M5 (corrected 2026-11-17)
 % M16: FLUKA treats H, C, B in BPE pointwise (JEFF-3.3, 296 K) with S(alpha,beta) for H in polyethylene; Geant4 uses free-gas H. Not matched; effect open. Decide where this is stated (section 3 or 6).
 Electromagnetic interactions in Geant4 are simulated with the standard electromagnetic physics constructor (option~0) used by \ftfp, with fluorescence and Auger emission enabled and a production cut of 0.1~\si{\milli\meter}. % M15
 % TODO(register): G4EMLOW, PhotonEvaporation and G4PARTICLEXS versions (roadmap B6 only, unverified).
@@ -39,7 +39,7 @@ The unified configuration therefore starts from \ftfp, the standard Geant4 refer
 
 For every hadron, the Geant4 inelastic process is replaced by the FLUKA cross sections and interaction model; for neutrons this applies above the 20-\mev \texttt{NeutronHP} threshold. % M6
 The interface options for coalescence and heavy fragment evaporation are left off, matching the FLUKA input used as reference (Section~\ref{sec:likeforlike}). % M7
-Photonuclear interactions are also taken from FLUKA: the interface's photonuclear cross section and interaction model are attached to the photon, which requires disabling the combined Geant4 photon general process. % M9
+Photonuclear interactions are also taken from FLUKA: the interface's photonuclear cross section and interaction model are attached to the photon, which requires disabling the combined Geant4 gamma general process (\texttt{G4GammaGeneralProcess}). % M9
 Hadron elastic scattering, neutron transport below 20~\mev, electromagnetic physics, and electronuclear interactions of electrons and positrons are all handled by Geant4's native machinery. % M6
 Three further settings are applied on the Geant4 side, namely the NRESP71 treatment of neutron reactions on carbon, the capture cross section correction proposed in Geant4 pull request~\#119, and radioactive decay with prompt scoring; the motivation for these is provided in Section~\ref{sec:likeforlike}. % M8
 
@@ -54,11 +54,11 @@ The observables are scored identically in both codes. % G3
 Particles crossing the downstream face of the slab are tallied as a boundary-crossing fluence, weighted by $1/\cos\theta$ with respect to the face normal, in 100 logarithmic energy bins from 1~\mlev\, to 0.5~\gev\, for neutrons and from 0.1~\mev\, to 0.5~\gev\, for protons, photons, electrons, and positrons. % G3
 Because the fluence weight diverges for particles crossing at grazing angles, electrons and positrons are instead quoted in terms of raw number of crossings. % G4, X3
 In addition, the energy deposited in the slab and the neutron track length within it are recorded, both in total and as depth profiles. % G1; FLUKA USRBIN EdepSlab, NeutSlab
-Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where the majority of 1~\gev\, neutrons cross the slab without interacting. % G7, L4
+Since the exit spectra end at 0.5~\gev, the 1~\gev\, beams are described by their secondary component only; this matters mostly for BPE, where about 88\% of the neutrons leaving the slab are above this limit. % G7 (0.8778 +- 0.0004 above 0.538 GeV), L4. User also changed this in Overleaf; reconcile wording.
 
 The FLUKA reference does not simulate radioactive decay, so it scores only prompt radiation. % G6
 To ensure comparability, radiation in Geant4 is classified by its origin rather than by a time window: a track is considered delayed if it follows from the radioactive decay of a nucleus in its ground state, and prompt otherwise, so that isomeric transitions remain prompt. % G5
 All Geant4 results shown are prompt; the reasons for this choice are discussed in Section~\ref{sec:likeforlike}. % G5, G6
 
 Each Geant4 point consists of 10 independent runs of $10^5$ primaries, except tungsten at 1~\gev, which uses 20 runs of $5\times10^4$; the FLUKA reference uses 10 cycles per point for tungsten (20 at 1~\gev) and 20 for BPE. Uncertainties are the standard errors of the mean over runs or cycles, propagated to all ratios. % G9, M12
-% TODO(register): FLUKA primaries per cycle for flukapn_ref, and photon-beam statistics (L6: W photon-beam FLUKA 5 cycles at 15/50 MeV).
+% TODO(user): add the photon-beam statistics here (user, 2026-11-17); numbers in register G9.
