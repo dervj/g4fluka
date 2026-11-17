@@ -11,16 +11,20 @@ phase0/ is written. Outputs go next to this script.
 Steps (cumulative; G4 11.4.2 + FLUKA.CERN interface, all hadrons, c0h0):
   S0  interface, Geant4 defaults otherwise      v114  allhad_c0h0_v114        all radiation scored
   S1  + NRESP71 + capture-isotope fix (PR #119)  v114p allhad_c0h0_v114p_total all radiation scored
-  S2  + prompt scoring (= unified configuration) v114p allhad_c0h0_v114p        prompt scorers
+  S2  + prompt scoring                           v114p allhad_c0h0_v114p        prompt scorers
+  S3  + FLUKA photonuclear (= unified configuration, D16)
+                                                 v114f allhad_c0h0_v114f        prompt scorers
   alt NRESP71, radioactive decay switched off    v114m allhad_c0h0_v114m        (the earlier "matched" arm)
 No campaign separates NRESP71 from the capture fix. NRESP71 is a carbon model,
 so it cannot act in W; the capture fix is expected to be negligible in BPE
 (phase0/CAPTURE_ISOTOPE_BUG.md:151, untested).
 
-Reference: FLUKA 4-5.2, wave2 + wave2_ext fluka_none pooled (2026-11-09; BPE 20
-cycles per point, W 10). --ref wave2 gives the earlier 5-cycle reference.
+Reference: FLUKA 4-5.2, flukapn_ref fluka_pn (since 2026-11-17, D16: the
+wave2 + wave2_ext deck with PHOTONUC on all materials; BPE 20 cycles per point,
+W 10). The 2026-11-09 tables used --ref wave2+wave2_ext --ref-cfg fluka_none
+(git 4ffcdf0 has those outputs); S3 did not exist then.
 
-    python3 make_s13_bpe_switch.py [--ref wave2+wave2_ext]
+    python3 make_s13_bpe_switch.py [--ref flukapn_ref --ref-cfg fluka_pn]
 """
 import argparse
 import csv
@@ -63,7 +67,8 @@ aw.pp.run_merge = lambda *a, **k: _fail(f"FLUKA merge needed: {a[2] if len(a) > 
 STEPS = [  # id, label, campaign(s), config
     ("S0", "Interface, Geant4 defaults otherwise (all radiation scored)", "v114", "allhad_c0h0_v114"),
     ("S1", "+ NRESP71 + capture-isotope fix (all radiation scored)", "v114p", "allhad_c0h0_v114p_total"),
-    ("S2", "+ prompt scoring = unified configuration", "v114p", "allhad_c0h0_v114p"),
+    ("S2", "+ prompt scoring", "v114p", "allhad_c0h0_v114p"),
+    ("S3", "+ FLUKA photonuclear = unified configuration", "v114f", "allhad_c0h0_v114f"),
 ]
 ALT = ("alt", "NRESP71, radioactive decay off (earlier matched arm)", "v114m", "allhad_c0h0_v114m")
 OBS = [("BdxNeut", "neutrons exiting"), ("NeutTL_total", "neutron track length"),
@@ -74,7 +79,7 @@ MATS = ("W", "BPE")
 FIG_ARMS = [
     ("S0", "Interface, Geant4 defaults", "#8c8c8c", "-."),
     ("S1", "+ NRESP71 (all radiation scored)", "#8e44ad", (0, (5, 1.5))),
-    ("S2", "+ prompt scoring (unified)", "#2a78d6", "-"),
+    ("S3", "+ prompt scoring, FLUKA photonuclear (unified)", "#2a78d6", "-"),
 ]
 FIG_ENERGIES = (10.0, 200.0, 1000.0)
 RATIO_LIM = (0.5, 2.0)
@@ -108,14 +113,15 @@ def fmt(r, e):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ref", default="wave2+wave2_ext", help='FLUKA campaign(s), e.g. "wave2+wave2_ext"')
+    ap.add_argument("--ref", default="flukapn_ref", help='FLUKA campaign(s), e.g. "wave2+wave2_ext"')
+    ap.add_argument("--ref-cfg", default="fluka_pn", help="FLUKA config (fluka_none for wave2+wave2_ext)")
     args = ap.parse_args()
-    ref = (args.ref, "fluka_none")
+    ref = (args.ref, args.ref_cfg)
     arms = STEPS + [ALT]
     data = Data({c for _, _, cs, _ in arms for c in cs.split("+")} | set(args.ref.split("+")))
 
     energies = sorted({k[1] for camp in args.ref.split("+") for k in data.c[camp]
-                       if k[2] == "fluka_none"})
+                       if k[2] == args.ref_cfg})
     rows = []
     for mat in MATS:
         for e in energies:
@@ -140,14 +146,15 @@ def main():
     idx = {(r["material"], r["energy_MeV"], r["observable"], r["step"]): r for r in rows}
     md = ["# S13: settings step table (interface / FLUKA)", "",
           f"Made by `paper/derived/make_s13_bpe_switch.py` (read-only, existing outputs). "
-          f"FLUKA reference: `{args.ref}` `fluka_none`. Values: ratio ± standard error "
+          f"FLUKA reference: `{args.ref}` `{args.ref_cfg}`. Values: ratio ± standard error "
           "(G4 seeds and FLUKA cycles). Full precision in `s13_settings_steps.csv`.", "",
           "Steps (cumulative):"]
     md += [f"- **{sid}** {lab}: `{camps}` / `{cfg}`" for sid, lab, camps, cfg in STEPS]
     md += [f"- *{ALT[0]}* {ALT[1]}: `{ALT[2]}` / `{ALT[3]}` (not cumulative; shown for comparison)", "",
            "NRESP71 cannot act in W (no carbon). The capture fix is expected to be negligible in BPE "
            "(`phase0/CAPTURE_ISOTOPE_BUG.md:151`, untested). So S0→S1 is the capture fix in W and "
-           "effectively NRESP71 in BPE.", ""]
+           "effectively NRESP71 in BPE. S2→S3 swaps γ photonuclear to FLUKA (D16); "
+           "photonuclear is ≤0.07% of the neutrons leaving the slab in neutron beams (register G8).", ""]
     cols = [s[0] for s in STEPS] + [ALT[0]]
     for mat in MATS:
         for o, oname in OBS:

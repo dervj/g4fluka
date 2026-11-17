@@ -178,8 +178,9 @@ Recovery would be a read-only recomputation from existing outputs.
   - unified W neutrons 1.054 → 1.027 ± 0.007, photons 1.030 → 0.977 ± 0.030;
   - the move is an outlier seed at W 1 MeV in the old `v114p` (findings A6), not photonuclear;
   - D10's footnote still applies.
+- **S13 rerun (user, 2026-11-17):** `paper/derived/make_s13_bpe_switch.py` now defaults to `flukapn_ref` / `fluka_pn` and has a step S3 (+ FLUKA photonuclear, `v114f` / `allhad_c0h0_v114f`) = unified configuration. S2 (`v114p`, prompt scoring) is no longer the unified configuration. S2 → S3 is within statistics everywhere (e.g. BPE photons 0.9941 → 1.0045 at 50 MeV, 1.0351 → 1.0250 at 100 MeV, `s13_settings_steps.md`). `s13_settings_steps.{csv,md}` and `bpe_switch_photons.{pdf,png}` regenerated; register S13 needs the new values (paper session).
+- **Also 2026-11-17:** `phase0/results/paper/bib_folded.{pdf,png}` regenerated (manifest flag F resolved); EM depth-profile layout fixed (no "0" label on the BPE energy axis; tighter legend gap for one-material figures), all 18 EM figure variants regenerated.
 - **Open:**
-  - whether `paper/derived/make_s13_bpe_switch.py` (default reference `wave2+wave2_ext`) is rerun against `flukapn_ref`;
   - whether the FLUKA W photon shift is mentioned in the paper.
 
 ## Drafting order once D1–D8 are answered

@@ -75,4 +75,4 @@ Built 2026-11-05 from the project write-ups, memory notes, git history (`git log
 
 - **C. Commit ranges before 2026-10-12 are sparse.** The repository has commits on 2026-07-07 … 08-10, then nothing until 2026-10-12. The August–September diagnostics (rows 11–13) were committed in bulk in `e2635a8` ("Snapshot diagnostic code…"). So their commit ranges carry little history. The markdown files are the real source.
 - **E. Row 2 vs row 1 overlap.** Memory places the 11.4.2 pilot in the photonuclear session (row 2), but the 11.4.2 production grid and direction-fix A/B are in the main session (row 1). Both may claim parts of the "why 11.4.2" story; expect a conflict entry.
-- **F. Stale figure files.** `phase0/results/paper/bib_folded.{pdf,png}` predate the BIB summary becoming a table. A drafting session should use `bib_folded.csv`.
+- **F. Stale figure files.** `phase0/results/paper/bib_folded.{pdf,png}` predate the BIB summary becoming a table. A drafting session should use `bib_folded.csv`. **Resolved 2026-11-17:** regenerated against the current arms (`paper_figures.py` now draws it in both modes); still on hand only, the paper uses the table.

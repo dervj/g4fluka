@@ -188,8 +188,8 @@ All paths below are relative to `g4fluka/`. "pull" = difference of two means ove
 
 - The W BIB-weighted exiting-neutron and photon values are statistics-limited, through the W 1 MeV point (A6). Seed outliers there moved the unified value by 0.027 (n) and 0.053 (γ) between equivalent arms. D10's footnote numbers become W 1 MeV exiting n 0.9933 ± 0.0438, γ 1.1204 ± 0.2138 (`compare_baseline.txt` lines 168, 192).
 - FLUKA side: 9 of 74 pairs beyond 2σ (A5), more than independent statistics predict. FLUKA cycle errors may be slightly underestimated, or the W photon shift is real physics ([I], A5).
-- `paper_figures_em.py` has an uncommitted `--mats` change that is not this session's. Another session wrote `em_*_W.*`, `em_summary.csv` and `em_summary_native.csv` in `phase0/results/paper/` on 2026-11-17 between 08:31 and 08:41. This session did not regenerate the EM figures; their data (`photonuc`, `pnfluka_v114p`, `photonuc_v114p`, `photonuc_v114b`) are untouched by the switch.
-- `phase0/results/paper/bib_folded.{pdf,png}` (2026-10-28) remain stale (manifest flag F); not regenerated, as the paper uses `bib_folded.csv`.
+- EM figures: another session added the `--mats` option to `paper_figures_em.py` (one-material layouts `_W`, `_BPE`). On 2026-11-17 this session fixed the depth-profile layout (no "0" label on the BPE energy axis, which sat on the ratio panel's label; tighter legend gap for one-material figures), committed the file with the `--mats` change, and regenerated all 18 variants (3 figures × {both, W, BPE} × {plain, `_native`}). `em_summary.csv` and `em_summary_native.csv` came out byte-identical to the earlier ones: the EM data (`photonuc`, `pnfluka_v114p`, `photonuc_v114p`, `photonuc_v114b`) are untouched by the arm switch.
+- `phase0/results/paper/bib_folded.{pdf,png}` were stale (2026-10-28, manifest flag F). Regenerated 2026-11-17 at the user's request; `paper_figures.py` now draws the figure in both modes. The paper uses the table `bib_folded.csv`.
 - Registers not updated by this session (paper sessions do that): see "Open questions".
 
 ## Open questions
@@ -205,7 +205,7 @@ All paths below are relative to `g4fluka/`. "pull" = difference of two means ove
   - P16: baseline EM drafts;
   - the D10 footnote numbers;
   - every pointer to `phase0/results/v114p/compare_v114u.txt` for neutron-beam ratios should become `phase0/results/v114b/compare_baseline.txt` section C (unified column) or `phase0/results/v114f/compare_pnfluka.txt` section C.
-- `paper/derived/make_s13_bpe_switch.py` and `recover_g7_g8.py` default to `wave2+wave2_ext` and `v114p`. Whether S13 should be rerun against `flukapn_ref` is the user's call; not done here (paper-session code).
+- S13 rerun at the user's request (2026-11-17): `paper/derived/make_s13_bpe_switch.py` defaults to `flukapn_ref` / `fluka_pn` and adds step S3 (+ FLUKA photonuclear, `v114f`) = unified configuration; S2 → S3 within statistics (`paper/derived/s13_settings_steps.md`). Register S13 needs the new values. `recover_g7_g8.py` still reads `v114p`: G8 sizes the photonuclear share in the Geant4-photonuclear arm, which is what it should measure, so it is not rerun.
 - Whether to state the W photon shift in FLUKA (A5) in the paper, and whether to test its mechanism.
 
 ## Claim check
