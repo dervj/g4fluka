@@ -180,8 +180,7 @@ Recovery would be a read-only recomputation from existing outputs.
   - D10's footnote still applies.
 - **S13 rerun (user, 2026-11-17):** `paper/derived/make_s13_bpe_switch.py` now defaults to `flukapn_ref` / `fluka_pn` and has a step S3 (+ FLUKA photonuclear, `v114f` / `allhad_c0h0_v114f`) = unified configuration. S2 (`v114p`, prompt scoring) is no longer the unified configuration. S2 → S3 is within statistics everywhere (e.g. BPE photons 0.9941 → 1.0045 at 50 MeV, 1.0351 → 1.0250 at 100 MeV, `s13_settings_steps.md`). `s13_settings_steps.{csv,md}` and `bpe_switch_photons.{pdf,png}` regenerated; register S13 needs the new values (paper session).
 - **Also 2026-11-17:** `phase0/results/paper/bib_folded.{pdf,png}` regenerated (manifest flag F resolved); EM depth-profile layout fixed (no "0" label on the BPE energy axis; tighter legend gap for one-material figures), all 18 EM figure variants regenerated.
-- **Open:**
-  - whether the FLUKA W photon shift is mentioned in the paper.
+- **FLUKA W photon shift in the paper (user, 2026-11-17):** option 2, "a brief mention but I won't go overkill on highlighting it". One methods sentence (section 2/3, FLUKA reference): photonuclear is enabled in all materials, as in the MAIA BIB deck. A PHOTONUC card without a material range reaches only material 3 (hydrogen): FLUKA 4-5.2 manual, `fluka4-5.2/doc/FLUKA_Manual.txt` lines 16539 (default: no photonuclear), 16552 (WHAT(4) default 3), 16561 (WHAT(5) default WHAT(4)); DEFAULTS PRECISIOn activates muon photonuclear only (around line 8460). Optionally a clause: leaving it out changes W exiting photons by about 2% at ≥500 MeV and nothing else beyond statistics (`phase0/results/v114f/compare_pnfluka.txt` section B: 0.9833 ± 0.0067, 0.9809 ± 0.0065). No mechanism stated, no result claim, no rerun. Not a residual and not in section 8.
 
 ## Drafting order once D1–D8 are answered
 

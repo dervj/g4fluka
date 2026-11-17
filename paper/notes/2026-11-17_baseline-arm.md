@@ -206,7 +206,7 @@ All paths below are relative to `g4fluka/`. "pull" = difference of two means ove
   - the D10 footnote numbers;
   - every pointer to `phase0/results/v114p/compare_v114u.txt` for neutron-beam ratios should become `phase0/results/v114b/compare_baseline.txt` section C (unified column) or `phase0/results/v114f/compare_pnfluka.txt` section C.
 - S13 rerun at the user's request (2026-11-17): `paper/derived/make_s13_bpe_switch.py` defaults to `flukapn_ref` / `fluka_pn` and adds step S3 (+ FLUKA photonuclear, `v114f`) = unified configuration; S2 → S3 within statistics (`paper/derived/s13_settings_steps.md`). Register S13 needs the new values. `recover_g7_g8.py` still reads `v114p`: G8 sizes the photonuclear share in the Geant4-photonuclear arm, which is what it should measure, so it is not rerun.
-- Whether to state the W photon shift in FLUKA (A5) in the paper, and whether to test its mechanism.
+- Resolved 2026-11-17 (user): the W photon shift in FLUKA (A5) gets one brief methods sentence (the PHOTONUC material-range note), no mechanism, no test (`paper/DECISIONS.md` D16).
 
 ## Claim check
 - C1: not-my-area — versions unchanged; the binary md5 prefix 14f3acd99cf4 re-checked 2026-11-17.
