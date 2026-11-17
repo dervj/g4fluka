@@ -149,6 +149,39 @@ Recovery would be a read-only recomputation from existing outputs.
   - Whether the correctness experiments (²⁰⁸Pb data comparison, X9 (c); n-p data, X10) are mentioned in the paper is the user's call. The user has their own vision for the residuals wording.
 - **Blocks:** section 8 wording only.
 
+### D15. The Geant4 FTFP_BERT_HP arm becomes a swap-ready baseline (2026-11-16)
+- **Question (paper-outline session):** should the paper show an "out-of-the-box" interface arm (the shipped `G4_HP_CernFLUKAHadronInelastic_PhysicsList`), and what should the Geant4 arm be?
+- **Decision (user, 2026-11-16):**
+  - No out-of-the-box interface arm: Geant4 is a toolkit, so no configuration is meaningfully "Geant4 out of the box".
+  - The Geant4 arm in **all** figures and tables becomes a baseline: stock FTFP_BERT_HP with Geant4 photonuclear, with the comparison conventions and Geant4-side settings matched to the unified arm (prompt scoring, NRESP71, PR #119 capture fix). Baseline → unified then changes only what the interface replaces.
+  - Applies to W and BPE, neutron and photon beams.
+- **Status:** data landed 2026-11-17 (config `native_v114p`; campaigns `v114b` OSPool 43093183, `photonuc_v114b` 43093184). All three validations passed. Findings: `notes/2026-11-17_baseline-arm.md` (manifest row 18). Brief: `paper/BASELINE_ARM_HANDOFF.md`.
+- **When the findings note arrives:** update register M12, N7, B3, P15 (its "no native photon grid is needed" is superseded), P16. Replace `v114n` / `native_v114u` in `paper/CLAUDE.md` with the new campaigns.
+- **Affects:**
+  - section 2 (the Geant4 arm is defined as the swap's control);
+  - section 4 (NRESP71 and the capture fix become "Geant4 settings applied to every arm");
+  - S13's role (D11);
+  - every figure with the orange arm.
+
+### D16. FLUKA photonuclear in the unified configuration for every beam (2026-11-16)
+- **Question (user, during the baseline-arm session):** was there a principled reason to keep Geant4 photonuclear in the neutron-beam unified arm while the photon beams use FLUKA photonuclear through the interface?
+- **Finding:** none on record. The only argument was register G8 (photonuclear ≤0.07% of exiting neutrons in neutron beams), which says the choice barely matters, not that it should be Geant4. The split looked like a gap between sessions, not a decision.
+- **Decision (user, 2026-11-16):** "go with B, and rerun the FLUKA reference too." The unified configuration uses FLUKA photonuclear (`G4FLUKA_PHOTONUC=fluka`) for **every** beam. User's reason: a real BIB run will have both FLUKA hadronics and FLUKA photonuclear on. The FLUKA neutron reference is rerun with the MAIA photonuclear cards in all materials.
+- **Done (2026-11-17):**
+  - Unified `v114f` / `allhad_c0h0_v114f` (OSPool 43097600) and FLUKA `flukapn_ref` / `fluka_pn` (43097601).
+  - Validated against `v114p` / `wave2+wave2_ext`: no change beyond statistics (unified 75 pairs, none beyond 3σ, rms pull 0.99; FLUKA 74 pairs, none beyond 3σ, rms 1.14). Only coherent shift: FLUKA W exiting photons at 500/1000 MeV −1.7/−1.9%, as W photonuclear is newly on in FLUKA.
+  - `phase0/paper_figures.py` switched (commit `ad9832c`); all neutron-beam figures regenerated; old ones in `phase0/results/paper/archive_v114p_wave2_2026-11-17/`.
+  - Findings: `notes/2026-11-17_baseline-arm.md` (claims A1–A6).
+- **Amends:** D2. The interface replaces hadron inelastic (all hadrons) and γ photonuclear for every beam; hadron elastic, NeutronHP <20 MeV, EM and electronuclear stay Geant4.
+- **Register rows to update (paper session):** M6, G8 (now history), M12, N1–N3, N5, N7, B2, B3, P15, P16, and the D10 footnote numbers (W 1 MeV exiting n 0.9933 ± 0.0438, γ 1.1204 ± 0.2138). The full list is in the findings note's "Open questions".
+- **BIB-weighted W values moved within statistics:**
+  - unified W neutrons 1.054 → 1.027 ± 0.007, photons 1.030 → 0.977 ± 0.030;
+  - the move is an outlier seed at W 1 MeV in the old `v114p` (findings A6), not photonuclear;
+  - D10's footnote still applies.
+- **Open:**
+  - whether `paper/derived/make_s13_bpe_switch.py` (default reference `wave2+wave2_ext`) is rerun against `flukapn_ref`;
+  - whether the FLUKA W photon shift is mentioned in the paper.
+
 ## Drafting order once D1–D8 are answered
 
 1. **Section 2** (codes, configurations) and **section 3** (geometry, scoring): register M*, G*. Nearly all settled.

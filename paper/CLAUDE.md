@@ -25,6 +25,8 @@ These instructions apply to any session working on the paper: gathering findings
   - FLUKA;
   - the **unified** Geant4 + interface configuration;
   - Geant4 default (FTFP_BERT_HP), optionally, as context only.
+  - **2026-11-16 (D15):** this Geant4 arm becomes the swap-ready **baseline** in all figures and tables: stock FTFP_BERT_HP and Geant4 photonuclear, with NRESP71, the PR #119 capture fix and prompt scoring. Baseline → unified then changes only what the interface replaces. Data landed 2026-11-17 (`notes/2026-11-17_baseline-arm.md`).
+  - **2026-11-16 (D16):** the unified configuration uses FLUKA photonuclear through the interface for **every** beam, neutron beams included, and the FLUKA neutron reference has photonuclear in all materials. Validated against the previous arms (no change beyond statistics) and live in the figures since 2026-11-17.
 - **Not claimed:**
   - agreement in the real MDI geometry;
   - validation against measured data;
@@ -78,12 +80,13 @@ These instructions apply to any session working on the paper: gathering findings
 - **Main study write-ups:** `phase0/PAPER_SPLIT_ROADMAP.md`, `phase0/PAPER_FRAMING.md`, `phase0/W_DECAY_EDEP.md`, `phase0/BPE_SHARED_EXCESS.md`, `phase0/EM_SHOWER.md`, `phase0/W_PHOTON_SPECTRUM.md`, `phase0/CAPTURE_ISOTOPE_BUG.md`, `phase0/CELERITAS.md`.
 - **Paper-session derived products:** `paper/derived/` (2026-11-09, user-approved exception to the no-analysis rule): `make_s13_bpe_switch.py` reads existing outputs only (guarded against writing under `phase0/`) and makes the S13 table and the BPE per-switch figure. Its default reference is the pooled `wave2+wave2_ext` (rerun 2026-11-09). `recover_g7_g8.py` recomputes the G7/G8 methods numbers from `v114p` outputs (D12).
 - **Paper figure drafts:** `phase0/results/paper/`, made by `phase0/paper_figures.py` and `phase0/paper_figures_em.py`. These are drafts and not all are current: `bib_folded.{pdf,png}` predate the switch of the BIB summary to a table (`bib_folded.csv`).
-- **Figure convention:** FLUKA black, open diamond, dashed; unified blue `#2a78d6`, circle, solid; Geant4 default orange `#eb6834`, square, dotted. No titles in figures. Campaign codes never appear in labels.
-- **The paper's arms and campaigns:**
-  - FLUKA neutron reference: campaigns `wave2` + `wave2_ext` pooled (2026-11-09), config `fluka_none`;
+- **Figure convention:** FLUKA black, open diamond, dashed; unified blue `#2a78d6`, circle, solid; Geant4 baseline orange `#eb6834`, square, dotted; Geant4-photonuclear mechanism arm (photon beams) grey `#8c8b86`. No titles in figures. Campaign codes never appear in labels.
+- **The paper's arms and campaigns (since 2026-11-17, D15 + D16):**
+  - FLUKA neutron reference: campaign `flukapn_ref`, config `fluka_pn` (PHOTONUC cards on all materials; OSPool 43097601);
   - FLUKA photon reference: campaign `photonuc`, config `flukapn`;
-  - unified, neutron beams: `v114p` / `allhad_c0h0_v114p`;
-  - unified, photon beams with FLUKA photonuclear: `pnfluka_v114p`;
+  - unified, neutron beams: `v114f` / `allhad_c0h0_v114f` (FLUKA photonuclear; OSPool 43097600);
+  - unified, photon beams with FLUKA photonuclear: `pnfluka_v114p` (same physics as `allhad_c0h0_v114f`);
   - unified, photon beams with Geant4 photonuclear (the mechanism arm): `photonuc_v114p`;
-  - Geant4 default: `v114n` / `native_v114u`.
+  - Geant4 baseline (FTFP_BERT_HP, D15): neutron beams `v114b`, photon beams `photonuc_v114b`, config `native_v114p`;
+  - superseded, kept on disk: FLUKA `wave2` + `wave2_ext` / `fluka_none`, unified `v114p` / `allhad_c0h0_v114p`, stock `v114n` / `native_v114u`. Neutron-beam ratios: `phase0/results/v114b/compare_baseline.txt` section C (not `v114p/compare_v114u.txt`).
 - **Frozen paper binary:** `phase0/binaries/g4fluka114u` (md5 14f3acd99cf4…).

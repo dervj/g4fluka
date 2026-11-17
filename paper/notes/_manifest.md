@@ -38,6 +38,12 @@ Built 2026-11-05 from the project write-ups, memory notes, git history (`git log
 |---|---|---|---|---|---|---|
 | 17 | w-elastic | `eb81a711` (2026-11-13 → 11-14) | R4 closed: W exiting-neutron excess = Geant4 ≥19.5 MeV neutron elastic (CHIPS), shown by elastic-off A/B in both codes, a thin-W angular test, and a ²⁰⁸Pb 96 MeV data comparison (data between the codes); BPE 100 MeV residual and BPE 50 MeV Edep gap confirmed as CHIPS n-p elastic in the slab (`phase0/W_ELASTIC.md`) | `2026-11-14_w-elastic.md` | — | received |
 
+## Paper 1: arms (added 2026-11-17)
+
+| # | Topic | Source session | What it should cover | Expected file | Route | Status |
+|---|---|---|---|---|---|---|
+| 18 | baseline-arm | `2c166086` (2026-11-16 → 11-17) | D15 baseline arm (`v114b` / `photonuc_v114b`, `native_v114p`) with its three validations; the user decision of 2026-11-16 to put FLUKA photonuclear in the unified configuration for every beam (D16): new unified arm `v114f` / `allhad_c0h0_v114f` and FLUKA reference `flukapn_ref` / `fluka_pn`, validated against `v114p` / `wave2+wave2_ext` (`compare_pnfluka.py`); all neutron-beam figures regenerated | `2026-11-17_baseline-arm.md` | — | received |
+
 ## Paper 2: collect now, keep out of paper-1 context (user, 2026-11-05)
 
 | # | Topic | Source session | What it should cover | Expected file | Route | Status |
