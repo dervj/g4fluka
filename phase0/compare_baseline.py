@@ -8,7 +8,7 @@ frozen g4fluka114u binary. Neutron beams, paper observables (paper_figures.OBS).
     FLUKA_DIR=/scratch/jdervan/flukastudy/fluka4-5.2 python3 compare_baseline.py
 
 Sections (stdout and results/v114b/compare_baseline.txt):
-  A  validation: baseline vs unified (v114p, allhad_c0h0_v114p), Geant4/Geant4,
+  A  validation: baseline vs unified (paper_figures.UNIFIED), Geant4/Geant4,
      every point. Below 20 MeV (0.1, 1, 10 MeV) the swap has nothing to act
      on, so the two must agree within statistics.
   B  Geant4-side corrections on the native arm: baseline vs the stock arm
@@ -30,7 +30,7 @@ import fold_bib as fb
 import paper_figures as pf
 
 BASE = ("v114b", "native_v114p")
-UNI = pf.UNIFIED                     # ("v114p", "allhad_c0h0_v114p")
+UNI = pf.UNIFIED                     # ("v114f", "allhad_c0h0_v114f") since 2026-11-17
 STOCK = ("v114n", "native_v114u")
 THRESH = 20.0                        # MeV, interface threshold
 
@@ -72,12 +72,12 @@ def main():
         sys.exit("set FLUKA_DIR (needed for usxsuw)")
     data = pf.Data([pf.REF, BASE, UNI, STOCK])
     out = g4_vs_g4(data, BASE, UNI, "base", "unified",
-                   "A  baseline (v114b native_v114p) vs unified (v114p allhad_c0h0_v114p)")
+                   f"A  baseline (v114b native_v114p) vs unified ({UNI[0]} {UNI[1]})")
     out += [""] + g4_vs_g4(data, BASE, STOCK, "base", "stock",
                            "B  baseline (v114b native_v114p) vs stock (v114n native_v114u)")
 
     arms = (("baseline", BASE), ("unified", UNI), ("stock", STOCK))
-    out += ["", "C  ratio to FLUKA (wave2+wave2_ext fluka_none)",
+    out += ["", f"C  ratio to FLUKA ({pf.REF[0]} {pf.REF[1]})",
             f"{'point':>13s} {'observable':13s} " + " ".join(f"{n:>18s}" for n, _ in arms)]
     for mat in ("W", "BPE"):
         for o, _ in pf.OBS:

@@ -2,11 +2,17 @@
 """
 paper_figures.py -- publication figures for the slab comparison: standalone
 FLUKA vs Geant4 11.4.2 + FLUKA.CERN interface in the unified configuration
-(allhad_c0h0_v114p: capture isotope by the upstream fix, Geant4 PR #119;
-prompt scorers; campaign v114p, 10 seeds. It supersedes v114u + v114u_ext,
-our CaptureIsoSelectXS, with no difference beyond 2 sigma: compare_capfix.py),
-optionally with the Geant4 11.4.2 baseline as a third arm (--native): stock
-FTFP_BERT_HP with everything outside the interface swap matched to the unified
+(allhad_c0h0_v114f: capture isotope by the upstream fix, Geant4 PR #119;
+prompt scorers; gamma photonNuclear swapped to FLUKA through the interface;
+campaign v114f, 10 seeds). The FLUKA reference has the MAIA photonuclear cards
+in all materials (flukapn_ref, fluka_pn). Both replaced, on 2026-11-17 (user
+decision 2026-11-16: FLUKA photonuclear for every beam), v114p
+allhad_c0h0_v114p (Geant4 photonuclear) and wave2+wave2_ext fluka_none (bare
+PHOTONUC 1, HYDROGEN only), with no difference beyond statistics:
+compare_pnfluka.py. v114p itself superseded v114u + v114u_ext (our
+CaptureIsoSelectXS) with none beyond 2 sigma: compare_capfix.py.
+Optionally the figures carry the Geant4 11.4.2 baseline as a third arm
+(--native): stock FTFP_BERT_HP with everything outside the interface swap matched to the unified
 arm (NRESP71, PR #119 capture fix, prompt scorers; campaign v114b, native_v114p,
 unified binary, 10 seeds; D15, paper/BASELINE_ARM_HANDOFF.md). It replaced the
 plain stock arm (v114n, native_v114u) on 2026-11-16; compare_baseline.py.
@@ -54,10 +60,10 @@ import fold_bib as fb  # noqa: E402
 import plot_wave2 as pw  # noqa: E402
 
 OUT = aw.RESULTS / "paper"
-# wave2: 5 cycles per point (W 1000 MeV: 10); wave2_ext (2026-11-09): same deck,
-# new seeds, 15 more BPE cycles and 5 more W (W 1000 MeV: 10), pooled per cycle.
-REF = ("wave2+wave2_ext", "fluka_none")
-UNIFIED = ("v114p", "allhad_c0h0_v114p")
+# flukapn_ref: the wave2+wave2_ext deck with PHOTONUC on all materials (run_case.sh -P),
+# cycles per point as the pooled wave2+wave2_ext (W 10, W 1000 MeV 20, BPE 20).
+REF = ("flukapn_ref", "fluka_pn")              # was ("wave2+wave2_ext", "fluka_none") before 2026-11-17
+UNIFIED = ("v114f", "allhad_c0h0_v114f")       # was ("v114p", "allhad_c0h0_v114p") before 2026-11-17
 NATIVE = ("v114b", "native_v114p")   # was ("v114n", "native_v114u") before 2026-11-16 (D15)
 STYLE = {  # (campaign, config) -> label, colour, marker, step line style
     REF: dict(label="FLUKA 4-5.2", color="#000000", marker="D", ls="--", mfc="white"),
