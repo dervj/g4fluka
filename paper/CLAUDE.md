@@ -60,8 +60,9 @@ Spine: the unified configuration reproduces FLUKA for the MDI materials, and eve
 
 **Drafting workflow (user, 2026-11-17):**
 - Format: arXiv-targeted LaTeX first; reformat for a journal later.
-- The user keeps the LaTeX document. Text is workshopped in chat as LaTeX snippets; sessions don't write a draft file unless asked.
+- **Shared draft in the repo (user, 2026-11-17):** `paper/draft/sec<N>_<name>.tex` and `paper/draft/refs.bib`, committed on every change. The user transfers text to their own Overleaf. Each file's header says which parts the user has reviewed; text the user edited is kept as the user wrote it (fix only typos, and say so). Sessions may write these files; they still don't touch `phase0/`.
 - Voice: seed every section from the user's own writing, `paper/style/voice_sample_2024_proceedings.tex`. Long declarative sentences, topic-first paragraphs moving from context to specifics, exact numbers with `\si{}` units, acronyms defined at first use, semicolons for parallel facts, no hedging, a closing summary sentence per paragraph. American spelling. "We" only for the paper's own choices.
+- **Voice lessons from the user's edits (2026-11-17, section 2):** no buzzwords ("meaningful" removed) and no rhetorical set-ups ("It is unified in two senses" removed); plain connectors ("Here,", "rather,"); explicit aims ("This paper aims to elucidate…"); terms spelled out ("muon collider machine-detector interface"); code, package, list and library names in `\texttt{}`; "dataset" as one word; "injects … into Geant4". The user's own motivation goes in the introduction, not in methods.
 - Every number in a snippet carries its register ID in a LaTeX comment (`% N1`). Facts missing from the register become `% TODO(register): …`, never prose. Citation keys are placeholders (`\cite{fluka_ahdida2022}`) until the `.bib` exists.
 - Order: section 2 first, reviewed by the user before section 3, so later sections start from the user's corrected voice.
 
