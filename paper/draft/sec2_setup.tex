@@ -18,6 +18,7 @@ A pencil beam enters the slab along its normal, and particles leaving the world 
 Neutron beams are simulated at 0.1, 1, 10, 50, 100, 200, 500, and 1000~\mev, spanning the in-time BIB neutron spectrum, which peaks near 0.9~\mev while the 7.2\% of neutrons above 20~\mev carry 76\% of the neutron energy. % G2, I2
 Photon beams are simulated at 15, 50, 200, and 1000~\mev, from the giant dipole resonance region of tungsten up to the energies at which photonuclear interactions in the electromagnetic shower dominate the neutron source; electron beams of 2 and 5~\si{\giga\electronvolt} are used only as supporting cases. % G2; P-rows. TODO(register): the "dominate the neutron source" clause needs a register row or should be cut.
 
+% --- 2.2 to 2.4: reviewed by the user (2026-11-17) ---
 \subsection{Code frameworks and data libraries}
 The reference for this study is standalone FLUKA.CERN version 4-5.2~\cite{fluka_ahdida2022, fluka_battistoni2015}, run with the \texttt{DEFAULTS PRECISIOn} physics defaults recommended for precision shielding calculations. % M3, I5
 The comparison code is Geant4 version 11.4.2~\cite{geant4_2003, geant4_2016} from the LCG\_110a software stack, together with the FLUKA.CERN hadronic interface distributed with this release (tag \texttt{FlukaCern-V11-03-04})~\cite{hugo2024_epjn}. % M1, M2
