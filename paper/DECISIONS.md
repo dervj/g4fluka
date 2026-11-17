@@ -196,6 +196,7 @@ Recovery would be a read-only recomputation from existing outputs.
   - **B6:** recompute read-only. Done: `paper/derived/recompute_n4_b6.py` → `n4_b6_recomputed.{txt,csv}`: 16 pairs, none beyond 2σ, rms pull 0.86 (register P15).
   - **N4:** recompute the W photon band ratios read-only on the paper arms (`v114f` vs `flukapn_ref`). Done, same script; its check pair reproduces `wphotsrc/analysis.txt` exactly. Register N4 updated, old values H30.
 - **Open question for the user (K30):** some N4 bands moved by more than their old errors (W 50 MeV 0.5–1 MeV 1.005 → 0.852; 200 MeV 0.5–1 MeV 0.937 → 0.997), so X4's "the fold reproduces 1–2 MeV within 1.3σ, 2–4 MeV within 1σ" was made against superseded values. Options: (a) state the mechanism only (the capture cascade makes the 1–2 MeV dip and 2–4 MeV excess) and drop the σ closure; (b) ask for the fold comparison to be redone against the recomputed N4 (a `phase0` analysis step, outside a paper session).
+- **Decision (user, 2026-11-17):** (a), mechanism only. Register X4 updated; K30 resolved.
 - **Blocks:** X4 wording in section 8 only.
 
 ## Drafting order once D1–D8 are answered
