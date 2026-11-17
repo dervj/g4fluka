@@ -44,6 +44,7 @@ Built 2026-11-05 from the project write-ups, memory notes, git history (`git log
 |---|---|---|---|---|---|---|
 | 18 | baseline-arm | `2c166086` (2026-11-16 → 11-17) | D15 baseline arm (`v114b` / `photonuc_v114b`, `native_v114p`) with its three validations; the user decision of 2026-11-16 to put FLUKA photonuclear in the unified configuration for every beam (D16): new unified arm `v114f` / `allhad_c0h0_v114f` and FLUKA reference `flukapn_ref` / `fluka_pn`, validated against `v114p` / `wave2+wave2_ext` (`compare_pnfluka.py`); all neutron-beam figures regenerated | `2026-11-17_baseline-arm.md` | — | received |
 | 19 | o2-photonuc-settings | paper session (2026-11-17), reading only | O2 closed: the interface hard-codes photonuclear code 1111 (all four mechanisms) for every FLUKA material; both FLUKA references store the MAIA `PHOTONUC 1.0` card as code 1111 in all media (W and BPE included). Other `PHNCCM` settings (mechanism weights, E2, virtual photons) are not comparable from outputs [O] | `2026-11-17_o2-photonuc-settings.md` | — | received |
+| 20 | w-photon-residuals | (to be started from `paper/W_PHOTON_RESIDUALS_HANDOFF.md`, written 2026-11-17) | Register X5, X6, X8: class definitions of "inelastic <20 MeV" in both codes; W 200 MeV low-energy energy budget from existing `LowENeutronBudget` and `captally3` outputs (e± lead); where the W energy-deposit gap goes | `2026-11-DD_w-photon-residuals.md` | new session | pending |
 
 ## Paper 2: collect now, keep out of paper-1 context (user, 2026-11-05)
 

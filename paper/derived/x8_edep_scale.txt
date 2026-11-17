@@ -1,0 +1,5 @@
+# x8_edep_scale.py (paper/derived; read-only). W Edep_total per primary [GeV], prompt
+ E [MeV]          unified v114f      FLUKA flukapn_ref   gap G4-FLUKA [MeV/primary]
+      50 0.0329891±8.5e-06 (n=10) 0.0335671±4.3e-06 (n=10) -0.578±0.009
+     200 0.140799±4e-05 (n=10)   0.142868±3.2e-05 (n=10) -2.069±0.051
+    1000 0.745716±0.00012 (n=20) 0.751898±0.00015 (n=20) -6.182±0.191
