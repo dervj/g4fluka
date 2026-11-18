@@ -55,6 +55,7 @@ for spec in ${PASSES//[,+]/ }; do
     *) fail "unknown pass kind $kind" 2 ;;
   esac
   name=${kind}_pe${pe}; [[ $spec == *:*:*:* ]] && name+=_s${slots}
+  [[ -d $TOP/work/$name ]] && name+=_n${nev}   # same KIND/PEREVENT/SLOTS twice
   D=$TOP/work/$name; mkdir -p "$D"; cd "$D"
   cat > run.mac <<MAC
 /control/verbose 2

@@ -213,3 +213,28 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
   - The GPU is slower than Celeritas on the node's own CPU, as expected with one primary per event: each flush has only ~10^3 tracks, so the H100 is idle and kernel-launch latency dominates.
   - Init: ~57 s for G4 data from a cold CVMFS cache in the first pass.
 - **Next:** multi-primary events (≥ 10^5 tracks per flush) before any GPU timing means anything.
+
+## 2026-11-18: multi-primary GPU scan (campaign gpuscan, cluster 43162257)
+- **Change:** `/beam/perEvent N` puts N identical primaries in one event. Tallies are divided by events × N (`NumPrimaries`, RunTagUtil), so they stay per primary.
+- **Check (local CPU, N = 1 vs 100):** the Geant4-side tallies and router counts are identical, because Celeritas never returns tracks to Geant4. Only Celeritas's per-event seeding differs.
+- **Jobs:** one job per beam runs a whole KIND:PEREVENT:NEVENTS[:SLOTS] scan on one node (`run_gpu_job.sh`, `analyze_gpuscan.py results/gpuscan/*`). W 50 cm, v114f, router on, default thresholds.
+- **Warm wall time per primary,** with the speed-up over the plain-G4 pass on the same node in brackets:
+
+  | Beam (node) | G4 | host, 1/ev | host, best | GPU, 1/ev | GPU, 100/ev | GPU, 1000/ev | GPU, 10^4/ev |
+  |---|---|---|---|---|---|---|---|
+  | γ 100 MeV (V100, Xeon 6226) | 3.97 ms | 1.08 (×3.7) | 0.55 (×7.2, 1000/ev) | 2.96 (×1.3) | 0.364 (×10.9) | 0.346 (×11.5) | 0.342 (×11.6) |
+  | γ 10 MeV (H100 NVL, Xeon 6438Y+) | 0.369 ms | 0.368 (×1.0) | 0.059 (×6.3, 1000/ev) | 1.54 (×0.24) | 0.063 (×5.9) | 0.035 (×10.6) | 0.029 (×12.8) |
+  | n 200 MeV (V100, Xeon 6226) | 41.4 ms | — | 33.0 (×1.25, 100/ev) | 36.0 (×1.15) | 32.4 (×1.27) | 32.0 (×1.29) | — |
+
+  - 262144 slots instead of 65536 changes nothing (< 1%).
+  - Host passes use 2024 slots unless marked; the 1/ev host passes use 64.
+- **Reading:**
+  - The GPU saturates at 100–1000 primaries per event. There it reaches the router's Amdahl bound: ×13 for EM beams and ×1.27 for neutrons, from the EM timing above. What's left is Geant4: e±/γ above threshold, hadronics and neutron HP.
+  - Against single-core Celeritas, the GPU gains only ×1.6 (γ 100 MeV) and ×2.0 (γ 10 MeV).
+  - So with this routing, GPU speed is set by the thresholds, not by the device.
+  - Celeritas on the CPU itself has a large per-flush cost when flushes are small. At 2024 slots it is 10.3 ms/primary at 1/ev against 0.50 at 100/ev (γ 100 MeV, local), so batching matters on the CPU too.
+- **Physics:** energy deposition and prompt energy deposition are 0.997–1.000 of G4 in every pass.
+  - Neutron flux, and exit tallies in photon beams, scatter within statistics (rare photonuclear neutrons; 1–2 exit photons in total).
+  - The γ-beam exit photons that G4 scores as zero are ≥ 1.8 MeV, so G4 tracks them in every pass. They are random-sequence noise, not Celeritas.
+- **Next lever (not done):** higher photon/e⁻ thresholds. 1.8 MeV is where W photonuclear data starts in G4PARTICLEXS, which is conservative next to the physical (γ,n) thresholds.
+  - It needs a check of how much photonuclear cross-section lies below a candidate threshold, or material-dependent thresholds.
