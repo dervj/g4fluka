@@ -4,6 +4,7 @@
 #include "DetectorConstruction.hh"
 #include "PrimaryGeneratorAction.hh"
 
+#include "G4Run.hh"
 #include "G4RunManager.hh"
 #include "G4SDManager.hh"
 #include "G4UserSteppingAction.hh"
@@ -42,4 +43,14 @@ std::string BuildRunTag()
     // Neutron-beam tags stay as they were; other beams carry the particle.
     if (gen && gen->GetBeamParticleName() != "neutron") tag << "_" << gen->GetBeamParticleName();
     return tag.str();
+}
+
+double NumPrimaries(long nevents)
+{
+    return double(nevents) * PrimaryGeneratorAction::PerEvent();
+}
+
+double NumPrimaries(const G4Run* run)
+{
+    return run ? NumPrimaries(long(run->GetNumberOfEvent())) : 1.;
 }

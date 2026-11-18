@@ -33,8 +33,21 @@ PrimaryGeneratorAction::~PrimaryGeneratorAction()
     delete fMessenger;
 }
 
+int PrimaryGeneratorAction::sPerEvent = 1;
+
+void PrimaryGeneratorAction::SetPerEvent(int n)
+{
+    if (n < 1) {
+        G4Exception("PrimaryGeneratorAction::SetPerEvent", "BadPerEvent", FatalException,
+                    "primaries per event must be >= 1");
+        return;
+    }
+    sPerEvent = n;
+}
+
 void PrimaryGeneratorAction::GeneratePrimaries(G4Event* event)
 {
+    fGun->SetNumberOfParticles(sPerEvent);
     fGun->GeneratePrimaryVertex(event);
 }
 

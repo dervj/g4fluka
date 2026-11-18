@@ -2,7 +2,8 @@
 # configuration (run_gpu_job.sh; phase0/CELERITAS.md). Submit from
 # g4fluka/phase0/:
 #   condor_submit gpu.sub JOBLIST=jobs/<campaign>_gpu.txt
-# Job-list columns: CAMPAIGN TAG PART EMEV NEV SEED1 SEED2 GSLOTS PASSES COMMIT
+# Job-list columns: CAMPAIGN TAG PART EMEV SEED1 SEED2 PASSES COMMIT
+# (PASSES = KIND:PEREVENT:NEVENTS[:SLOTS] joined by '+'; see run_gpu_job.sh)
 #
 # Inputs from OSDF, staged from celeritas/gpu_pkg/ (names carry md5 prefixes
 # because OSDF caches by name):
@@ -20,13 +21,15 @@ RUNTIME = $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
 
 universe   = vanilla
 executable = run_gpu_job.sh
-arguments  = $(TAG) $(PART) $(EMEV) $(NEV) $(SEED1) $(SEED2) $(GSLOTS) $(PASSES)
+arguments  = $(TAG) $(PART) $(EMEV) $(SEED1) $(SEED2) $(PASSES)
 environment = "G4FLUKA_COMMIT=$(COMMIT)"
 +SingularityImage = "/cvmfs/singularity.opensciencegrid.org/htc/rocky:9-cuda-12.6.0"
 
 request_gpus = 1
 requirements = (HAS_CVMFS_sft_cern_ch =?= true) && (HAS_SINGULARITY =?= true) \
                && regexp("V100|A100|H100", TARGET.GPUs_DeviceName)
+# Prefer H100 so scans from different jobs share a card type.
+rank = regexp("H100", TARGET.GPUs_DeviceName)
 
 # Site problems (wrapper exit 99) are retried on other machines.
 job_machine_attrs = Machine
@@ -46,7 +49,7 @@ error  = job.err
 log    = job.log
 
 request_cpus   = 1
-request_memory = 8GB
+request_memory = 12GB
 request_disk   = 4GB
 
-queue CAMPAIGN,TAG,PART,EMEV,NEV,SEED1,SEED2,GSLOTS,PASSES,COMMIT from $(JOBLIST)
+queue CAMPAIGN,TAG,PART,EMEV,SEED1,SEED2,PASSES,COMMIT from $(JOBLIST)

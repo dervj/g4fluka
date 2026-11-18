@@ -1,4 +1,5 @@
 #include "SteppingAction.hh"
+#include "RunTagUtil.hh"
 #include "TimingBreakdown.hh"
 #include "TrackingAction.hh"
 #include "DetectorConstruction.hh"
@@ -884,7 +885,7 @@ void SteppingAction::Save(const std::string& tag)
 {
     // Get number of events from run manager
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     double area_cm2 = 40000.;   // 200×200 cm² (FLUKA USRBDX Area)
 
     WriteCSV("BdxNeut_" + tag + ".csv", fNeutBins, fBdxNeut, N * area_cm2);
@@ -979,7 +980,8 @@ void SteppingAction::Save(const std::string& tag)
 void SteppingAction::WritePhotoNuclearCSVs(const std::string& tag) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    const long nev = run ? run->GetNumberOfEvent() : 0;
+    // "# events" = primaries (events x /beam/perEvent): readers normalise by it
+    const long nev = run ? long(NumPrimaries(run)) : 0;
     auto openCsv = [&](const std::string& stem, const char* columns) {
         auto f = std::make_unique<std::ofstream>(stem + "_" + tag + ".csv");
         *f << "# events " << nev << "\n# " << columns << "\n"
@@ -1267,7 +1269,7 @@ void SteppingAction::WriteNeutronKESplitCSV(const std::string& fname) const
 void SteppingAction::WriteStatCSVs(const std::string& tag) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     {
         std::ofstream f("BdxPhotStat_" + tag + ".csv");
         f << "# Elow_GeV,Ehigh_GeV,rawCount,dPhi_dE,err_dPhi_dE (err = sqrt(sum w^2)/(N*area*dE), w = 1/cosTheta weight)\n";
@@ -1325,7 +1327,7 @@ void SteppingAction::WriteInventoryCSVs(const std::string& tag) const
     }
     {
         const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-        double N = run ? (double)run->GetNumberOfEvent() : 1.;
+        double N = NumPrimaries(run);  // events x /beam/perEvent
         std::ofstream f("PhotOriginByEnergy_" + tag + ".csv");
         f << "# process,Elow_GeV,Ehigh_GeV,dPhi_dE (BdxPhot normalization), boundary photons by creator process\n";
         for (const auto& kv : fPhotOriginByEnergy)
@@ -1360,7 +1362,7 @@ void SteppingAction::WriteProdGammaPerCollisionCSV(const std::string& fname) con
 void SteppingAction::WritePhotByKEandZCSV(const std::string& fname) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     double norm = N * 40000.;
     std::ofstream f(fname);
     f << "# key,Elow_GeV,Ehigh_GeV,dPhi_dE (BdxPhot normalization), boundary photons, neutronInelastic-tagged\n";
@@ -1380,7 +1382,7 @@ void SteppingAction::WritePhotByKEandZCSV(const std::string& fname) const
 void SteppingAction::WriteGammaProdByTargetCSV(const std::string& fname) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     std::ofstream f(fname);
     f << "# Gamma production (>=5 MeV at creation, NOT boundary-gated) by creator process\n"
          "# and target Z. key,Elow_GeV,Ehigh_GeV,gammas_per_primary_per_bin\n";
@@ -1405,7 +1407,7 @@ void SteppingAction::WriteGammaProdByTargetCSV(const std::string& fname) const
 void SteppingAction::WriteNeutronKESplitByEnergyCSV(const std::string& fname) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     double area_cm2 = 40000.;
     double norm = N * area_cm2;
 
@@ -1608,7 +1610,7 @@ void SteppingAction::WriteCaptureGammaEnergeticsCSV(const std::string& fname) co
     if (it != fPhotOrigin.end()) captureGammaRawCount = it->second.first;
 
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
 
     double meanGammasPerCapture = (fCaptureReactionCount > 0)
         ? captureGammaRawCount / fCaptureReactionCount : 0.;
@@ -1664,7 +1666,7 @@ void SteppingAction::WriteCaptureGammaEnergeticsCSV(const std::string& fname) co
 void SteppingAction::WriteNeutronYieldCSV(const std::string& fname) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     std::ofstream f(fname);
     f << "# Neutron yield per hadronic-inelastic collision (Handoff 4 offset study).\n"
          "# key = creatorProcess|parentKEband (parent KE at the collision). neutrons_per_collision =\n"
@@ -1688,7 +1690,7 @@ void SteppingAction::WriteNeutronYieldCSV(const std::string& fname) const
 void SteppingAction::WriteNeutronElasticCSV(const std::string& fname) const
 {
     const G4Run* run = G4RunManager::GetRunManager()->GetCurrentRun();
-    double N = run ? (double)run->GetNumberOfEvent() : 1.;
+    double N = NumPrimaries(run);  // events x /beam/perEvent
     std::ofstream f(fname);
     f << "# Neutron elastic collisions with pre-step KE >= 20 MeV (Handoff 4)\n"
          "# band,collisions,sumKEin_MeV,sumKEout_MeV,collisions_per_primary,meanKEin_MeV,meanFracEnergyLoss\n";

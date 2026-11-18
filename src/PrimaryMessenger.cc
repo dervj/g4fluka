@@ -4,6 +4,7 @@
 #include "G4UIdirectory.hh"
 #include "G4UIcmdWithADoubleAndUnit.hh"
 #include "G4UIcmdWithAString.hh"
+#include "G4UIcmdWithAnInteger.hh"
 
 PrimaryMessenger::PrimaryMessenger(PrimaryGeneratorAction* gun) : fGun(gun)
 {
@@ -21,12 +22,19 @@ PrimaryMessenger::PrimaryMessenger(PrimaryGeneratorAction* gun) : fGun(gun)
     fParticleCmd->SetGuidance("Set beam particle (G4 name, e.g. neutron, gamma, e-)");
     fParticleCmd->SetParameterName("particle", false);
     fParticleCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
+    fPerEventCmd = new G4UIcmdWithAnInteger("/beam/perEvent", this);
+    fPerEventCmd->SetGuidance("Primaries per event (identical copies; tallies stay per primary)");
+    fPerEventCmd->SetParameterName("n", false);
+    fPerEventCmd->SetRange("n>=1");
+    fPerEventCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 }
 
 PrimaryMessenger::~PrimaryMessenger()
 {
     delete fEnergyCmd;
     delete fParticleCmd;
+    delete fPerEventCmd;
     delete fBeamDir;
 }
 
@@ -36,4 +44,6 @@ void PrimaryMessenger::SetNewValue(G4UIcommand* cmd, G4String val)
         fGun->SetBeamEnergy(fEnergyCmd->GetNewDoubleValue(val));
     else if (cmd == fParticleCmd)
         fGun->SetBeamParticle(val);
+    else if (cmd == fPerEventCmd)
+        PrimaryGeneratorAction::SetPerEvent(fPerEventCmd->GetNewIntValue(val));
 }

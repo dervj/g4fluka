@@ -74,7 +74,7 @@ public:
 
     void Reset();
     // Write Z-projections (XY-integrated) of both grids to CSV
-    void Save(const std::string& tag, int nevents) const;
+    void Save(const std::string& tag, double nprimaries) const;  // NumPrimaries()
 
 private:
     struct Grid {

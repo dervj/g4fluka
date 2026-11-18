@@ -1,4 +1,5 @@
 #include "TimingBreakdown.hh"
+#include "PrimaryGeneratorAction.hh"
 
 #include "G4Step.hh"
 #include "G4Track.hh"
@@ -64,12 +65,14 @@ void RunTimer::EndRun(const std::string& tag, int nevents) const
 
     G4cout << "[timing] event_loop nevents=" << nevents << " cpu_s=" << cpu
            << " wall_s=" << wall << " warm_nevents=" << nWarm << " warm_cpu_s=" << cpuWarm
-           << " warm_wall_s=" << wallWarm << G4endl;
+           << " warm_wall_s=" << wallWarm << " primaries_per_event=" << PrimaryGeneratorAction::PerEvent()
+           << G4endl;
     std::ofstream f("RunTiming_" + tag + ".csv");
     f << "# event-loop timing (BeginOfRunAction -> EndOfRunAction; init excluded)\n"
-      << "nevents,cpu_s,wall_s,warm_nevents,warm_cpu_s,warm_wall_s,breakdown_enabled\n"
+      << "nevents,cpu_s,wall_s,warm_nevents,warm_cpu_s,warm_wall_s,breakdown_enabled,primaries_per_event\n"
       << std::setprecision(9) << nevents << "," << cpu << "," << wall << "," << nWarm << ","
-      << cpuWarm << "," << wallWarm << "," << (TimingBreakdown::Enabled() ? 1 : 0) << "\n";
+      << cpuWarm << "," << wallWarm << "," << (TimingBreakdown::Enabled() ? 1 : 0) << ","
+      << PrimaryGeneratorAction::PerEvent() << "\n";
 }
 
 // ── TimingBreakdown ──────────────────────────────────────────────

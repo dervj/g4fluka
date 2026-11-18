@@ -19,10 +19,12 @@ void EventAction::EndOfEventAction(const G4Event* event)
 {
     if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().EndEvent();
 
-    // CPU-timing benchmark: warm-rate mark after the first 10% of events.
+    // CPU-timing benchmark: warm-rate mark after the first 10% of events (at
+    // least one event: runs with many primaries per event have few events).
     G4int evtNo = event->GetEventID();
     const G4int nToBeProcessed = G4RunManager::GetRunManager()->GetNumberOfEventsToBeProcessed();
-    if (evtNo + 1 == nToBeProcessed / 10) RunTimer::Instance().MarkWarm(evtNo + 1);
+    const G4int nMark = nToBeProcessed / 10 > 0 ? nToBeProcessed / 10 : 1;
+    if (evtNo + 1 == nMark && nToBeProcessed > 1) RunTimer::Instance().MarkWarm(evtNo + 1);
 
     // Progress printout + checkpoint every 50k events.
     if (evtNo > 0 && evtNo % 50000 == 0) {
@@ -53,7 +55,7 @@ void EventAction::EndOfEventAction(const G4Event* event)
         if (sa || sdSlab) {
             std::string tag = BuildRunTag();
             if (sa) sa->Save(tag);
-            if (sdSlab) sdSlab->Save(tag, evtNo);
+            if (sdSlab) sdSlab->Save(tag, NumPrimaries(long(evtNo)));
         }
     }
 }

@@ -203,9 +203,9 @@ G4bool MeshSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     return true;
 }
 
-void MeshSD::Save(const std::string& tag, int nevents) const
+void MeshSD::Save(const std::string& tag, double nprimaries) const
 {
-    double N = (nevents > 0) ? nevents : 1.;
+    double N = (nprimaries > 0) ? nprimaries : 1.;
     fEdep.SaveZProjection("Edep_Zproj_" + tag + ".csv", "Edep", N);
     fNeut.SaveZProjection("NeutFlux_Zproj_" + tag + ".csv", "NeutFlux", N);
     fEdepPrompt.SaveZProjection("EdepPrompt_Zproj_" + tag + ".csv", "Edep", N);

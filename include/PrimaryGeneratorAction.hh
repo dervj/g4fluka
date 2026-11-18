@@ -23,7 +23,16 @@ public:
     G4String GetBeamParticleName() const;
     void     SetBeamParticle(const G4String& name);
 
+    // Primaries per event (/beam/perEvent, default 1): identical copies of the
+    // beam particle in one vertex. Every tally is normalised per PRIMARY
+    // (events x PerEvent(), see NumPrimaries in RunTagUtil), so results don't
+    // depend on the setting. For GPU runs: one primary per event leaves each
+    // Celeritas flush ~1e3 tracks; many primaries per event fill the buffer.
+    static int  PerEvent() { return sPerEvent; }
+    static void SetPerEvent(int n);
+
 private:
     G4ParticleGun* fGun;
     PrimaryMessenger* fMessenger = nullptr;
+    static int sPerEvent;
 };

@@ -38,7 +38,7 @@ VG=/cvmfs/sft.cern.ch/lcg/releases/LCG_108a/VecGeom/1.2.9/x86_64-el9-gcc13-opt
 [[ -f $FI/env_FLUKA_G4_interface.sh ]] || { echo "no built FlukaInterface_v114" >&2; exit 1; }
 [[ -f $CEL/include/accel/TrackingManagerIntegration.hh ]] || { echo "no Celeritas install at $CEL" >&2; exit 1; }
 if [[ ${CELER:-1} == 1 ]]; then
-  OUT=build_g4v114u_celer$([[ $KIND == cuda ]] && echo _cuda)
+  OUT=build_g4v114u_celer; [[ $KIND == cuda ]] && OUT+=_cuda
   CELDEFS="-DG4FLUKA_CELERITAS -DG4FLUKA_BOUNDARY_SD -DG4FLUKA_LEAN -I$CEL/include"
   [[ $KIND == cuda ]] && CELDEFS+=" -I/usr/local/cuda-12.6/include"
 else

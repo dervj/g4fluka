@@ -53,7 +53,6 @@ void RunAction::EndOfRunAction(const G4Run* run)
     if (sa) sa->Save(tag);
 
     // Save mesh SD (scores both Edep and NeutFlux grids)
-    int nev = run->GetNumberOfEvent();
     MeshSD* sdSlab = GetSlabMeshSD();
-    if (sdSlab) sdSlab->Save(tag, nev);
+    if (sdSlab) sdSlab->Save(tag, NumPrimaries(run));  // events x /beam/perEvent
 }
