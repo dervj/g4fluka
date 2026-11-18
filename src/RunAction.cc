@@ -5,6 +5,9 @@
 #include "TimingBreakdown.hh"
 
 #include "G4Run.hh"
+#ifdef G4FLUKA_CELERITAS
+#include "CelerRouter.hh"
+#endif
 #include "G4UImanager.hh"
 
 // GetSteppingAction()/GetSlabMeshSD()/BuildRunTag() live in RunTagUtil.cc,
@@ -28,12 +31,19 @@ void RunAction::BeginOfRunAction(const G4Run*)
     // CPU-timing benchmark: physics tables are built by now, so the
     // event-loop clock starts here (see TimingBreakdown.hh).
     if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Reset();
+#ifdef G4FLUKA_CELERITAS
+    // After Celeritas's begin-of-run tracking-manager check (CelerRouter.hh)
+    CelerRouter::Install();
+#endif
     RunTimer::Instance().BeginRun();
 }
 
 void RunAction::EndOfRunAction(const G4Run* run)
 {
     std::string tag = BuildRunTag();
+#ifdef G4FLUKA_CELERITAS
+    CelerRouter::Uninstall();
+#endif
 
     // Stop the event-loop clock before any CSV writing.
     RunTimer::Instance().EndRun(tag, run->GetNumberOfEvent());

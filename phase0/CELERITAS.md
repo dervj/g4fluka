@@ -85,3 +85,90 @@ Status as of 2026-10-27. Written to prepare a conversation with a Celeritas expe
 
 **Performance**
 12. CPU mode: recommended `max_num_tracks` and initializer settings for validation runs, given that run time scales with slots? Typical GPU throughput for thick-W EM showers from neutron or photon sources? Memory per GPU for the MDI geometry? How does it combine with multi-threaded Geant4?
+
+## Status 2026-11-17: unified configuration on Geant4 11.4.2
+
+### Celeritas build
+- **Recipe:** Celeritas 0.7.0, CPU, built against LCG_110a Geant4 11.4.2 in the OSPool EL9 image: `celeritas/build_celeritas_v114.sh`, install in `install-0.7.0-g4v1142-cpu`.
+- **Geometry:** core geometry is ORANGE. VecGeom 1.2.9 comes from LCG_108a, because LCG_110a's 2.1.1 is rejected by 0.7.
+- **Workarounds:**
+  - CMake stubs for Motif and EXPAT (not in the image).
+  - The bundled GTest, because LCG's libgtest.a is not PIC.
+  - G4VG's own tests switched off.
+- **Tests:** 425/425 pass. The two app/celer-geo tests time out only under `-j32` load. The 11.2.0 complex-solid failures are gone.
+
+### g4fluka build and checks
+- **Build:** `g4fluka/build_g4v114u_celer.sh` builds the unified binary with Celeritas compiled in. `CELER=0` builds the matching lean reference.
+- **Bug fixed:** in BoundarySD builds, `SteppingAction::ScoreExit` never filled the Bdx*Prompt arrays.
+- **Identity:** with `CELER_DISABLE=1`, all 16 physics CSVs are bit-identical to the lean reference (W 50 cm, n 200 MeV and γ 100 MeV, config v114f). Scripts are in `celeritas/validation/`.
+- **Offload on** (CPU, 64 slots), 5 seeds × 3000 events, n 200 MeV on W (`analyze_seeds.py offload/seeds`):
+
+  | Quantity | Celeritas/G4 |
+  |---|---|
+  | Edep | 1.001 ± 0.004 |
+  | Depth bins | within 2σ |
+  | In-slab n flux | 1.005 ± 0.007 |
+  | Exit spectra | consistent (5–10% errors) |
+  | Prompt Edep | **0.894 ± 0.003** |
+  | CPU | 28.5 vs 35.4 ms/event (loaded node) |
+
+  - The prompt Edep deficit is the delayed-tag gap: offloaded e±/γ hits read a stale `TrackingAction` flag.
+  - G4 with photonNuclear inactivated equals G4 (1.000 ± 0.007): photonuclear is negligible for neutron beams.
+- **γ 100 MeV on W:** Edep 1.002, but the neutron flux is exactly 0. The FLUKA-interface photonuclear is dropped on offload, as the Geant4 one was on 11.2.
+
+### Geometry (repaired lattice GDML, `g4_neutrinocomparison/lattice_fix/`)
+- **ORANGE:** converts and traces the full lattice in ~4 s. Against Geant4 navigation on 8 planes (IR, nozzle, quads, dipole, beamline, hall), every mismatch is a boundary pixel. The one exception is a plane exactly on an internal zone plane (z = −42.80 m), where Geant4 locates pyg4ometry's ~1e-6 mm world-vacuum sliver. Tools: `celeritas/geocheck/` (`geotrace.py`, `compare_dirs.py`, `run_g4ref_parallel.sh`).
+- **VecGeom (G4VG 1.0.5): not usable.** G4MultiUnion is unsupported, and 121 LVs are silently replaced by spheres.
+- **Geant4's own navigation is very slow on this file:** G4MultiUnion of nested booleans, `Inside()` recursion.
+- **Five degenerate CENTRAL zone solids** (black hole) give "Bad bounding box" warnings. This is a GDML cleanup item.
+
+### Next
+A routing tracking manager that keeps decay-descended (delayed) e±/γ and photons above ~1.8 MeV in Geant4. It closes both the tagging gap and the photonuclear loss. After that: γ-beam validation, then GPU.
+
+## 2026-11-18: per-track router (CelerRouter) built and validated
+
+### Code
+- **Files:** `include/CelerRouter.hh` and `src/CelerRouter.cc` (G4FLUKA_CELERITAS only). Smaller changes in TrackingAction (`WouldBeDelayed`, current flag cleared after each track), RunAction (install/uninstall) and g4fluka.cc (report).
+- **Routing rule:**
+  - A prompt e-/e+/gamma below its threshold goes to Celeritas: γ and e- below 1.8 MeV, e+ below 0.8 MeV.
+  - Everything else is stepped by Geant4 inside the router: the RE07 loop, with user tracking and stepping actions.
+  - A prompt G4-tracked particle that falls below its threshold is set to fSuspend and pushed back on the stack, so it is handed to Celeritas.
+  - Delayed tracks never go to Celeritas.
+- **Why it is installed in BeginOfRunAction:** Celeritas's begin-of-run check rejects any tracking manager that is not its own final class.
+- **Switches:** `G4FLUKA_CELER_ROUTE=off` sends everything to Celeritas, as before. `G4FLUKA_CELER_ROUTE_MEV=g,e-,e+` changes the thresholds.
+
+### Why these thresholds
+EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of e±/γ CPU time is above threshold. The Amdahl bound for γ 1 GeV / e- 5 GeV goes from ×76 / ×39 (all EM) to ×13 / ×12.5 (split). Neutron beams are unchanged (×1.27).
+
+### Validation (5 seeds for γ, 20 seeds for n; `analyze_seeds.py`)
+- **γ 100 MeV W:**
+
+  | Quantity | Router/G4 | No router/G4 |
+  |---|---|---|
+  | n flux | 1.16 ± 0.12 | 0 |
+  | Edep | 1.000 | — |
+
+- **n 200 MeV W:**
+
+  | Quantity | Router/G4 | No router/G4 |
+  |---|---|---|
+  | Edep | 1.000 ± 0.002 | — |
+  | Prompt Edep | 1.000 ± 0.002 | 0.895 |
+  | n flux | 1.003 ± 0.003 | — |
+  | n exit | 1.05 ± 0.05 | — |
+  | γ exit | 1.04 ± 0.07 | — |
+
+  The exit tallies are heavy-tailed: 5 seeds badly underestimate their error.
+- **Identity:** `CELER_DISABLE=1` stays bit-identical to the lean reference.
+- **CPU, shared node, indicative:**
+
+  | Beam | Router | All to Celeritas | G4 |
+  |---|---|---|---|
+  | γ 100 MeV (ms/event) | 0.76 | 0.64 | 3.30 |
+  | n 200 MeV (ms/event) | 27.3 | 28.5 | 35.4 |
+
+### Still open
+- Electronuclear below 1.8 MeV is dropped; this is below threshold and negligible.
+- e±/γ born inside Celeritas cannot come back to G4. The thresholds make that harmless for photonuclear.
+- GPU build.
+- The lattice-geometry run.

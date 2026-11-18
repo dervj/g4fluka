@@ -208,6 +208,7 @@ public:
 #include <accel/SetupOptions.hh>
 #include <accel/TrackingManagerConstructor.hh>
 #include <accel/TrackingManagerIntegration.hh>
+#include "CelerRouter.hh"
 
 namespace
 {
@@ -376,6 +377,9 @@ int main(int argc, char** argv)
 #endif
     }
 
+#ifdef G4FLUKA_CELERITAS
+    if (CelerRouter::Enabled()) CelerRouter::Report();
+#endif
     delete runMgr;
     return 0;
 }

@@ -7,6 +7,15 @@
 #include "G4SystemOfUnits.hh"
 
 bool TrackingAction::fCurrentDelayed = false;
+std::unordered_map<int, bool> TrackingAction::fChildDelayed;
+
+bool TrackingAction::WouldBeDelayed(const G4Track* track)
+{
+    const int parent = track->GetParentID();
+    if (parent == 0) return false;
+    auto it = fChildDelayed.find(parent);
+    return it != fChildDelayed.end() && it->second;
+}
 
 void TrackingAction::PreUserTrackingAction(const G4Track* track)
 {
@@ -35,4 +44,8 @@ void TrackingAction::PostUserTrackingAction(const G4Track* track)
         }
     }
     fChildDelayed[track->GetTrackID()] = child;
+    // Between tracks nothing is "current". Hits that Celeritas reports when it
+    // flushes (between Geant4 tracks) are then prompt, which they are when
+    // the router keeps delayed tracks in Geant4 (CelerRouter.hh).
+    fCurrentDelayed = false;
 }

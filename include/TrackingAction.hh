@@ -26,10 +26,14 @@ public:
 
     // Is the track currently being stepped delayed?
     static bool CurrentTrackDelayed() { return fCurrentDelayed; }
+    // Would this (not yet tracked) track be delayed? Same rule as
+    // PreUserTrackingAction; used by the Celeritas router, which decides
+    // before tracking starts.
+    static bool WouldBeDelayed(const G4Track* track);
 
 private:
     // track ID -> whether its secondaries are delayed
-    std::unordered_map<int, bool> fChildDelayed;
+    static std::unordered_map<int, bool> fChildDelayed;
     static bool fCurrentDelayed;
 };
 
