@@ -78,6 +78,9 @@ const bool TimingBreakdown::fEnabled = [] {
     return env && std::strcmp(env, "1") == 0;
 }();
 
+const double TimingBreakdown::kEmEdgesMeV[TimingBreakdown::kNEmBins + 1]
+    = {0., 0.1, 0.3, 0.5, 0.8, 1.0, 1.5, 1.8, 2.2, 3., 5., 10., 30., 100., 1.e30};
+
 TimingBreakdown& TimingBreakdown::Instance()
 {
     static TimingBreakdown instance;
@@ -89,6 +92,8 @@ void TimingBreakdown::Reset()
     fSeconds.fill(0.);
     fSteps.fill(0);
     fTracks.fill(0);
+    for (auto& a : fEmSeconds) a.fill(0.);
+    for (auto& a : fEmSteps) a.fill(0);
     fEventWall = 0.;
 }
 
@@ -120,8 +125,16 @@ void TimingBreakdown::Step(const G4Step* step)
 {
     const auto now = Clock::now();
     const Cat c = Classify(step);
-    fSeconds[c] += Seconds(now - fLast);
+    const double dt = Seconds(now - fLast);
+    fSeconds[c] += dt;
     ++fSteps[c];
+    if (c == kGamma || c == kElectron || c == kPositron) {
+        const double ke = step->GetPreStepPoint()->GetKineticEnergy() / MeV;
+        int b = 0;
+        while (b < kNEmBins - 1 && ke >= kEmEdgesMeV[b + 1]) ++b;
+        fEmSeconds[c][b] += dt;
+        ++fEmSteps[c][b];
+    }
     if (step->GetTrack()->GetCurrentStepNumber() == 1) ++fTracks[c];
     fLast = now;
 }
@@ -146,5 +159,12 @@ void TimingBreakdown::Save(const std::string& tag, int nevents) const
           << fSteps[c] << "," << fTracks[c] << ","
           << (fSteps[c] > 0 ? 1.e9 * fSeconds[c] / fSteps[c] : 0.) << "\n";
     }
+    std::ofstream g("TimeBreakdownEM_" + tag + ".csv");
+    g << "# e-/e+/gamma step time by pre-step kinetic energy; nevents=" << nevents << "\n"
+      << "particle,e_lo_MeV,e_hi_MeV,seconds,steps\n";
+    for (int c : {int(kGamma), int(kElectron), int(kPositron)})
+        for (int b = 0; b < kNEmBins; ++b)
+            g << kCatNames[c] << "," << kEmEdgesMeV[b] << "," << kEmEdgesMeV[b + 1] << ","
+              << fEmSeconds[c][b] << "," << fEmSteps[c][b] << "\n";
     G4cout << "[timing] breakdown written: TimeBreakdown_" << tag << ".csv" << G4endl;
 }

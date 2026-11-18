@@ -843,10 +843,16 @@ void SteppingAction::ScoreExit(const G4ParticleDefinition* pdef, G4double ekin,
     constexpr G4double kMinCos = 1.e-3;
     G4double w = 1. / std::max(cosTheta, kMinCos);
 
+    // Prompt-only copies (Bdx<X>Prompt), as in the lean path of
+    // UserSteppingAction. CurrentTrackDelayed() is valid here only for tracks
+    // Geant4 itself steps (all of them with CELER_DISABLE=1); for tracks
+    // offloaded to Celeritas it still refers to the last Geant4 track.
+    const bool prompt = !TrackingAction::CurrentTrackDelayed();
     if (pdef == G4Neutron::Definition()) {
         int ib = FindBin(fNeutBins, eGeV);
         if (ib >= 0) {
             fBdxNeut[ib] += w;
+            if (prompt) fBdxNeutP[ib] += w;
             int ia = FindBin(fAnglBins, theta_deg);
             if (ia >= 0) fYldNeut[ia][ib] += 1.;
             FillFwd(eGeV, theta_deg);
@@ -854,18 +860,23 @@ void SteppingAction::ScoreExit(const G4ParticleDefinition* pdef, G4double ekin,
         return;
     }
     std::vector<double>* bdx = nullptr;
-    if (pdef == G4Proton::Definition())
-        bdx = &fBdxProt;
-    else if (pdef == G4Gamma::Definition())
-        bdx = &fBdxPhot;
-    else if (pdef->GetPDGCharge() != 0 && (pdef->GetParticleType() == "baryon"
-                                           || pdef->GetParticleType() == "meson"))
-        bdx = &fBdxCHad;
-    else if (pdef == G4Electron::Definition() || pdef == G4Positron::Definition())
-        bdx = &fBdxElec;
+    std::vector<double>* bdxP = nullptr;
+    if (pdef == G4Proton::Definition()) {
+        bdx = &fBdxProt; bdxP = &fBdxProtP;
+    } else if (pdef == G4Gamma::Definition()) {
+        bdx = &fBdxPhot; bdxP = &fBdxPhotP;
+    } else if (pdef->GetPDGCharge() != 0 && (pdef->GetParticleType() == "baryon"
+                                             || pdef->GetParticleType() == "meson")) {
+        bdx = &fBdxCHad; bdxP = &fBdxCHadP;
+    } else if (pdef == G4Electron::Definition() || pdef == G4Positron::Definition()) {
+        bdx = &fBdxElec; bdxP = &fBdxElecP;
+    }
     if (!bdx) return;
     int ib = FindBin(fCharBins, eGeV);
-    if (ib >= 0) (*bdx)[ib] += w;
+    if (ib >= 0) {
+        (*bdx)[ib] += w;
+        if (prompt) (*bdxP)[ib] += w;
+    }
 }
 #endif
 

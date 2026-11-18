@@ -69,6 +69,14 @@ private:
     static const bool fEnabled;
     static Cat Classify(const G4Step* step);
 
+    // e-/e+/gamma time and steps by pre-step kinetic energy (Celeritas
+    // routing study: what fraction of EM time is below a photonuclear-safe
+    // offload threshold). Written to TimeBreakdownEM_<tag>.csv.
+    static constexpr int kNEmBins = 14;
+    static const double kEmEdgesMeV[kNEmBins + 1];
+    std::array<std::array<double, kNEmBins>, 3> fEmSeconds{};
+    std::array<std::array<long long, kNEmBins>, 3> fEmSteps{};
+
     Clock::time_point fLast, fEventStart;
     std::array<double, kNCat> fSeconds{};
     std::array<long long, kNCat> fSteps{};
