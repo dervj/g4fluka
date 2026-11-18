@@ -187,3 +187,29 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
   - A GPU submit file (request_gpus, CUDACapability >= 7.0, the image).
   - GPU-sized /celer/maxNumTracks.
   - Multi-primary events.
+
+## 2026-11-18: first GPU run (campaign gputest, cluster 43159355, NVIDIA H100 80GB)
+- **Setup:** `gpu.sub` / `run_gpu_job.sh`. Passes g4, host (Celeritas on CPU) and gpu, back to back on one node. W 50 cm, v114f, router on, 65536 GPU track slots, one primary per event.
+- **Physics:**
+
+  | Beam | Quantity | GPU/host | GPU/G4 |
+  |---|---|---|---|
+  | γ 100 MeV (2000 ev) | Edep | 1.000 | 0.999 |
+  | γ 100 MeV | n flux | 1.000 | 0.88 |
+  | n 200 MeV (3000 ev) | Edep | 1.000 | 1.016 |
+  | n 200 MeV | n flux | 1.000 | 1.03 |
+  | n 200 MeV | n exit | 1.000 | — |
+  | n 200 MeV | γ exit | 1.07 | 1.25 |
+
+  - GPU/G4 differences are within single-seed scatter (seed studies above). Exit spectra are heavy-tailed.
+  - The γ-beam neutrons come back on the GPU too, so the router works on the device.
+- **Warm event-loop wall time:**
+
+  | Beam | G4 | Celeritas host | Celeritas GPU |
+  |---|---|---|---|
+  | γ 100 MeV | 6.65 s | 1.39 s | 4.13 s |
+  | n 200 MeV | 104.6 s | 89.1 s | 92.7 s |
+
+  - The GPU is slower than Celeritas on the node's own CPU, as expected with one primary per event: each flush has only ~10^3 tracks, so the H100 is idle and kernel-launch latency dominates.
+  - Init: ~57 s for G4 data from a cold CVMFS cache in the first pass.
+- **Next:** multi-primary events (≥ 10^5 tracks per flush) before any GPU timing means anything.
