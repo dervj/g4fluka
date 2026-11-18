@@ -1,0 +1,2 @@
+gputest g100_router gamma 100 2000 3001 4001 65536 g4+host+gpu cc0a9f3
+gputest n200_router neutron 200 3000 1001 2001 65536 g4+host+gpu cc0a9f3

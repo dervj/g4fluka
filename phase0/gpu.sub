@@ -1,0 +1,52 @@
+# gpu.sub -- GPU test jobs for the Celeritas build of the unified
+# configuration (run_gpu_job.sh; phase0/CELERITAS.md). Submit from
+# g4fluka/phase0/:
+#   condor_submit gpu.sub JOBLIST=jobs/<campaign>_gpu.txt
+# Job-list columns: CAMPAIGN TAG PART EMEV NEV SEED1 SEED2 GSLOTS PASSES COMMIT
+#
+# Inputs from OSDF, staged from celeritas/gpu_pkg/ (names carry md5 prefixes
+# because OSDF caches by name):
+#   g4fluka114uc_<md5>  KIND=cuda bash build_g4v114u_celer.sh
+#   celeritas_0.7.0_g4v1142_cuda_<md5>.tar.gz  install-0.7.0-g4v1142-cuda/lib64
+# The binary runs in the image it was built in (htc/rocky:9-cuda-12.6.0,
+# CUDA 12.6) with LCG_110a from CVMFS.
+#
+# GPUs: Celeritas runs in double precision, so only the FP64 cards (V100,
+# A100, H100; the build has sm_70/80/90).
+OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
+G4BIN = $(OSDF)/g4fluka114uc_db9268cd5cd9
+CELLIB = $(OSDF)/celeritas_0.7.0_g4v1142_cuda_c770a5c04591.tar.gz
+RUNTIME = $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
+
+universe   = vanilla
+executable = run_gpu_job.sh
+arguments  = $(TAG) $(PART) $(EMEV) $(NEV) $(SEED1) $(SEED2) $(GSLOTS) $(PASSES)
+environment = "G4FLUKA_COMMIT=$(COMMIT)"
++SingularityImage = "/cvmfs/singularity.opensciencegrid.org/htc/rocky:9-cuda-12.6.0"
+
+request_gpus = 1
+requirements = (HAS_CVMFS_sft_cern_ch =?= true) && (HAS_SINGULARITY =?= true) \
+               && regexp("V100|A100|H100", TARGET.GPUs_DeviceName)
+
+# Site problems (wrapper exit 99) are retried on other machines.
+job_machine_attrs = Machine
+job_machine_attrs_history_length = 4
+max_retries = 2
+retry_until = (ExitCode =!= 99)
+periodic_release = (NumJobStarts < 3) && ((HoldReasonCode == 12) || (HoldReasonCode == 13))
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(G4BIN), $(CELLIB), $(RUNTIME)
+transfer_output_files   = out_$(TAG).tar.gz
+
+initialdir = results/$(CAMPAIGN)/$(TAG)
+output = job.out
+error  = job.err
+log    = job.log
+
+request_cpus   = 1
+request_memory = 8GB
+request_disk   = 4GB
+
+queue CAMPAIGN,TAG,PART,EMEV,NEV,SEED1,SEED2,GSLOTS,PASSES,COMMIT from $(JOBLIST)
