@@ -172,3 +172,18 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
 - e±/γ born inside Celeritas cannot come back to G4. The thresholds make that harmless for photonuclear.
 - GPU build.
 - The lattice-geometry run.
+
+## 2026-11-18: CUDA build
+- **Celeritas:** 0.7.0 with CUDA via `celeritas/build_celeritas_v114_cuda.sh`.
+  - Image `htc/rocky:9-cuda-12.6.0` (CUDA 12.6.85). LCG's CUDA lives on the CERN-restricted `/cvmfs/projects.cern.ch`, which is not mounted here or on OSPool.
+  - Host compiler LCG_110a gcc 13.1, Geant4 11.4.2.
+  - Architectures sm_70/80/90 (V100/A100/H100, the FP64 cards).
+  - ORANGE only; the CUDA runtime is static.
+  - 363/363 non-GPU tests pass on the CPU (no GPU on the build node).
+- **g4fluka:** `KIND=cuda bash build_g4v114u_celer.sh` produces `build_g4v114u_celer_cuda/g4fluka`. Run it in the same image.
+- **Host-mode check** (`CELER_DISABLE_DEVICE=1`): γ 100 MeV W with the router, 300 events. Edep and n flux are bit-identical to the CPU build at the same seed.
+- **Not yet run on a GPU.** Still needed:
+  - Packaging for OSPool: Celeritas libs, the FLUKA runtime and the binary (scratch is not visible on workers).
+  - A GPU submit file (request_gpus, CUDACapability >= 7.0, the image).
+  - GPU-sized /celer/maxNumTracks.
+  - Multi-primary events.

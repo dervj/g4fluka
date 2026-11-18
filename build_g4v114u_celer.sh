@@ -15,21 +15,32 @@
 # G4FLUKA_LEAN, no Celeritas, into build_g4v114u_lean/ (for the CELER_DISABLE=1
 # identity check).
 #
+# KIND=cuda links the CUDA build of Celeritas (../celeritas/
+# build_celeritas_v114_cuda.sh: ORANGE only, no VecGeom/G4VG) inside the
+# htc/rocky:9-cuda-12.6.0 image, into build_g4v114u_celer_cuda/. GPU jobs must
+# run in that image. The CUDA runtime is linked statically into Celeritas.
+#
 # Runs inside the OSPool EL9 image -- the same one the jobs run in:
-#   bash build_g4v114u_celer.sh          # or CELER=0 bash build_g4v114u_celer.sh
+#   bash build_g4v114u_celer.sh          # or CELER=0 / KIND=cuda bash build_g4v114u_celer.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 TOP=$(cd .. && pwd)
 IMAGE=/cvmfs/singularity.opensciencegrid.org/opensciencegrid/osgvo-el9:latest
 VIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_110a/x86_64-el9-gcc13-opt
 FI=$TOP/FlukaInterface_v114
-CEL=$TOP/celeritas/install-0.7.0-g4v1142-cpu
+KIND=${KIND:-cpu}
+CEL=$TOP/celeritas/install-0.7.0-g4v1142-$KIND
+if [[ $KIND == cuda ]]; then
+  IMAGE=/cvmfs/singularity.opensciencegrid.org/htc/rocky:9-cuda-12.6.0
+  [[ ${CELER:-1} == 1 ]] || { echo "KIND=cuda needs CELER=1" >&2; exit 2; }
+fi
 VG=/cvmfs/sft.cern.ch/lcg/releases/LCG_108a/VecGeom/1.2.9/x86_64-el9-gcc13-opt
 [[ -f $FI/env_FLUKA_G4_interface.sh ]] || { echo "no built FlukaInterface_v114" >&2; exit 1; }
 [[ -f $CEL/include/accel/TrackingManagerIntegration.hh ]] || { echo "no Celeritas install at $CEL" >&2; exit 1; }
 if [[ ${CELER:-1} == 1 ]]; then
-  OUT=build_g4v114u_celer
+  OUT=build_g4v114u_celer$([[ $KIND == cuda ]] && echo _cuda)
   CELDEFS="-DG4FLUKA_CELERITAS -DG4FLUKA_BOUNDARY_SD -DG4FLUKA_LEAN -I$CEL/include"
+  [[ $KIND == cuda ]] && CELDEFS+=" -I/usr/local/cuda-12.6/include"
 else
   OUT=build_g4v114u_lean
   CELDEFS="-DG4FLUKA_LEAN"
@@ -38,6 +49,7 @@ mkdir -p $OUT
 
 # Celeritas shared libraries, dependency order (accel on top)
 CELLIBS="-laccel -lceleritas -lorange -lgeocel -lg4vg -lcorecel"
+[[ $KIND == cuda ]] && CELLIBS="-laccel -lceleritas -lorange -lgeocel -lcorecel"  # no VecGeom/G4VG
 for l in $CELLIBS; do
   [[ -f $CEL/lib64/lib${l#-l}.so ]] || { echo "missing $CEL/lib64/lib${l#-l}.so" >&2; exit 1; }
 done
