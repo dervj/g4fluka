@@ -34,3 +34,7 @@ Placeholder keys used in the draft; sources still to be pinned:
 ## Labels introduced
 
 `sec:conventions`, `sec:prompt`, `sec:nresp71`, `sec:capture`, `sec:thermal`, `sec:steps`, `tab:steps`; commented-out `fig:bpe_switch`. Placeholder reference to `sec:app_g4obs` (appendix, not drafted).
+
+## Decisions made in this session
+
+- **Section title (user, 2026-11-18):** "Harmonization of simulation settings" replaces "Making the comparison like-for-like" (too AI-sounding). The label `sec:likeforlike` is kept so section 2's reference still works. Coordinating session: update the D19 skeleton title in `paper/CLAUDE.md`, `DECISIONS.md` and `DRAFTING_HANDOFF.md`.

@@ -1,4 +1,4 @@
-% Section 3: Making the comparison like-for-like. Shared workshop copy (user transfers to Overleaf).
+% Section 3: Harmonization of simulation settings. Shared workshop copy (user transfers to Overleaf).
 % Every number carries its register ID (paper/notes/_claims_register.md).
 % Paper term "the Geant4+FLUKA configuration" = "unified" in the register and notes (D8 amended 2026-11-17).
 % Framing (D19, handoff): "what you must match", not "settings that close gaps".
@@ -6,7 +6,8 @@
 % Open points for the user are listed in paper/draft/sec3_notes.md (M7 numbers are 11.2-only; S13 table use, D11;
 % the BPE per-switch figure; M13/S14 cross-check; NRESP71 citation).
 
-\section{Making the comparison like-for-like}\label{sec:likeforlike}
+\section{Harmonization of simulation settings}\label{sec:likeforlike}
+% Title changed by the user, 2026-11-18 (was "Making the comparison like-for-like"). Label kept: section 2 references it.
 % --- intro: not yet reviewed ---
 A comparison between two codes tests their physics only if both simulate the same problem and score the same quantities. Between the FLUKA reference and Geant4, several defaults differ in ways that have nothing to do with the hadronic and photonuclear physics the interface supplies, and each of them changes the observables of this study by more than their statistical uncertainties. They fall into two groups: conventions of the FLUKA reference, which Geant4 must reproduce, namely the interface options, the photonuclear cards, and the absence of radioactive decay; and Geant4 defaults which do not apply the evaluated data as intended, namely the treatment of carbon break-up and the selection of the capturing isotope in \texttt{NeutronHP}. % M7, G8, G6, S2, S7
 This section describes each item, how it is matched, and how much it matters; one known difference in the low-energy neutron treatment of BPE is left unmatched and is stated as such. % M16
