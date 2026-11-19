@@ -61,3 +61,26 @@ Still not fully backed (need a decision or a check):
 - **S2 data and source reading** (LR=23 break-up flags in G4NDL 4.7.1 natural carbon, (n,α) with no final state, `G4ParticleHPInelasticCompFS` ignoring LR): the effect is [M], but the register says the reading "has no saved listing". A read-only grep of the G4NDL file and the Geant4 source would make it durable. Needs the user's OK.
 - **MAIA citation for the PHOTONUC cards:** removed from the sentence. The cards come from the MAIA BIB deck (`fluka_reference/scripts/run_case.sh` lines 22–25); whether Bell et al. publish them is unchecked. Either find a citable source for the deck or leave the sentence uncited.
 - NRESP71 citation (open item 10), #2782 / PR #119 bib entries, and the M11 "no released version" re-check before submission: unchanged from above.
+
+## NRESP71 source check (2026-11-19, user-approved; read-only)
+
+Done at the user's request. Files: G4NDL 4.7.1 on cvmfs (decompressed copies only in the session scratchpad); Geant4 11.4.2 headers from the LCG install; three `.cc` files fetched from the public GitHub tag `v11.4.2` (`G4ParticleHPInelasticCompFS.cc`, `G4ParticleHPManager.cc`, `G4ParticleHPMessenger.cc`). Proposed as the saved evidence for register S2, replacing "no saved listing".
+
+| Claim in S2 / the draft | Result | Evidence |
+|---|---|---|
+| natC (n,n') levels from 7.65 MeV and the continuum carry LR=23 | **confirmed** | `Inelastic/F01/6_nat_Carbon.z`: MT 52–62 (Q −7.653 … −18.08 MeV) and MT 91 (Q −7.275 MeV) LR=23; MT 4 and MT 51 (Q −4.439 MeV) LR=0 |
+| (n,α) to ⁹Be has a cross section but no final state | **confirmed** | `Inelastic/F27/6_nat_Carbon.z`: MT 107 (Q −5.702 MeV), MF3 section only |
+| photon data cover only the 4.439 MeV line | **confirmed** | MF12/MF14 sections in F01 exist only for MT 51 |
+| by default `G4ParticleHPInelasticCompFS` ignores LR and emits γ from `Inelastic/Gammas` | **confirmed** | `G4ParticleHPInelasticCompFS.cc`: LR read at line 187, used only inside `use_nresp71_model` (lines 793, 836), which is called only if `GetUseNRESP71Model()` and E < 20 MeV and Z = 6 (lines 325–329); level tables from `Inelastic/Gammas/` (line 133); `z6.a12` and `z4.a9` exist in G4NDL 4.7.1 |
+| NRESP71 off by default | **confirmed** | `G4ParticleHPManager.hh` line 250, `USE_NRESP71_MODEL{false}` |
+| the command works only after `/run/initialize` ("post-init only") | **not confirmed as stated** | the messenger accepts PreInit and Idle (`G4ParticleHPMessenger.cc` line 97). Our script issues it post-init (`run_g4_job.sh` line 176) and checks the log (line 232); both paper arms show `Use NRESP71Model 1` (`v114f`, `v114b` BPE 200 MeV s01 `g4.log`). Pre-init failure in our application (`W_DECAY_EDEP_HANDOFF.md` line 150) may be real, e.g. if the messenger doesn't exist yet, but it isn't documented. Removed from the draft |
+
+NRESP71 citation lead: the source credits A. R. Garcia (CIEMAT) for the implementation (lines 791, 834), with no reference. The "PTB NRESP7" provenance is still from memory only.
+
+## Decision (user, 2026-11-19): PHOTONUC sentence has no citation
+
+The MAIA BIB FLUKA inputs are not published, and Bell et al. don't describe the FLUKA setup in detail (the user is an author). The sentence stays uncited ("follows the FLUKA input of the MAIA BIB simulation"). Register G8 / M3: note that the deck is unpublished, so no citation is possible.
+
+## Fix (2026-11-19)
+
+An audit comment had been inserted mid-line in the section intro, which commented out "They fall into two groups: …" in the LaTeX. Moved to the end of the line; the rest of the file checked for the same problem (none).
