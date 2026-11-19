@@ -38,3 +38,26 @@ Placeholder keys used in the draft; sources still to be pinned:
 ## Decisions made in this session
 
 - **Section title (user, 2026-11-18):** "Harmonization of simulation settings" replaces "Making the comparison like-for-like" (too AI-sounding). The label `sec:likeforlike` is kept so section 2's reference still works. Coordinating session: update the D19 skeleton title in `paper/CLAUDE.md`, `DECISIONS.md` and `DRAFTING_HANDOFF.md`.
+
+## Claim audit (2026-11-19, at the user's request)
+
+Every factual sentence checked against the register and the files it cites. Corrections made in the draft:
+- 0.0875 MeV/primary decay energy (G6) is **stock** Geant4; the paper's arms carry the capture fix, so the text now quotes 0.0640.
+- "Switching decay off would also match the reference for most observables" had no source; replaced by "is not equivalent" (S12).
+- "Reported independently" implied we reported #2782; now "had already been reported" (D13, M11).
+- PR #119 copy "differs only in naming": M10 also lists a type tag (no effect) and a provenance comment; wording now includes the type declaration.
+- Thermal scattering: G4NDL provides the scattering law, not the material (the `TS_H_of_Polyethylene` material is Geant4's); sentence corrected (M16, M5).
+- "Capture correction matters only in tungsten": BPE is untested (`CAPTURE_ISOTOPE_BUG.md:151`); now "expected to be negligible in BPE".
+- "Each of them changes the observables beyond statistics": the flag effect is measured on 11.2.0 only (M7); now "most of them".
+- "Where the capture cross sections of the stable isotopes differ widely": not in the register; removed.
+- "Agrees with FLUKA at 0.1 MeV" for S0 W Edep (1.0123 ± 0.0021, ~6σ): now "lies close to".
+
+Verified read-only from files this session (no runs; proposed as register evidence):
+- Shipped example list enables both interface flags: `G4_HP_CernFLUKAHadronInelastic_PhysicsList.cc` lines 101–102 and `FLUKAHadronInelasticPhysicsConstructor.cc` lines 203–204 (Geant4 11.4.2 cvmfs install, `examples/extended/hadronic/FlukaCern/FlukaInterface/source/fluka_G4_physics_list/`). Proposed addition to M13 or L7.
+- Stock FTFP_BERT_HP registers radioactive decay with a 1 y threshold, without our code: `v114b` BPE 200 MeV s01 `g4.log` lines 257–271; no radioactive-decay code in `g4fluka.cc` or `src/PhysicsListFluka.cc`. Proposed addition to S4/G6.
+- The ¹⁸³ᵐW/¹⁸⁵ᵐW isomers come from Geant4's capture cascade and must stay prompt: `W_DECAY_EDEP.md` lines 14, 78, 100, 106, 173 (supports G5).
+
+Still not fully backed (need a decision or a check):
+- **S2 data and source reading** (LR=23 break-up flags in G4NDL 4.7.1 natural carbon, (n,α) with no final state, `G4ParticleHPInelasticCompFS` ignoring LR): the effect is [M], but the register says the reading "has no saved listing". A read-only grep of the G4NDL file and the Geant4 source would make it durable. Needs the user's OK.
+- **MAIA citation for the PHOTONUC cards:** removed from the sentence. The cards come from the MAIA BIB deck (`fluka_reference/scripts/run_case.sh` lines 22–25); whether Bell et al. publish them is unchecked. Either find a citable source for the deck or leave the sentence uncited.
+- NRESP71 citation (open item 10), #2782 / PR #119 bib entries, and the M11 "no released version" re-check before submission: unchanged from above.
