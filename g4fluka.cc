@@ -16,6 +16,7 @@
 // Physics list – FTFP_BERT_HP is the standard for neutron work
 // (HP = high-precision thermal neutrons; analogous to FLUKA PRECISIO + LOW-PWXS)
 #include "FTFP_BERT_HP.hh"
+#include "FTFP_BERT.hh"   // G4FLUKA_NOHP=1 only (paper illustration, no NeutronHP)
 #include "G4HadronicParameters.hh"
 #ifdef G4_USE_FLUKA
 // FLUKA.CERN-interface variant (neutronInelastic, optionally protonInelastic
@@ -273,7 +274,17 @@ int main(int argc, char** argv)
         flukaShipped = (val == "interface_shipped");
     }
 #endif
-    if (!usingFlukaInterface) {
+    // G4FLUKA_NOHP=1 (native only): stock FTFP_BERT instead of FTFP_BERT_HP,
+    // i.e. no NeutronHP below 20 MeV (paper-1 illustration of the baseline
+    // choices). NRESP71 and the capture-isotope fix are NeutronHP-only, so
+    // they have nothing to act on in this list.
+    const char* nohpEnv = std::getenv("G4FLUKA_NOHP");
+    const G4bool noHP = nohpEnv && G4String(nohpEnv) == "1";
+    if (noHP && usingFlukaInterface)
+        G4Exception("g4fluka", "nohp001", FatalException, "G4FLUKA_NOHP=1 is native only");
+    if (noHP) {
+        G4cout << "\n*** g4fluka: G4FLUKA_NOHP=1 -- running STOCK FTFP_BERT (no NeutronHP, no FLUKA physics) ***\n" << G4endl;
+    } else if (!usingFlukaInterface) {
         // Stock FTFP_BERT_HP -- legitimate for native runs, but with the
         // interface build previously easy to hit by accident (forgotten
         // G4FLUKA_PHYSLIST), so say so loudly. Non-interface builds print it
@@ -290,6 +301,8 @@ int main(int argc, char** argv)
             G4Exception("g4fluka", "shipped001", FatalException, "interface_shipped needs build_shipped.sh");
         if (!physicsList) physicsList = new PhysicsListFluka(1, true, flukaXSOnly, flukaAllHadrons);
 #endif
+    } else if (noHP) {
+        physicsList = new FTFP_BERT();
     } else {
         physicsList = new FTFP_BERT_HP();
     }

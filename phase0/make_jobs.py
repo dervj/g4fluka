@@ -42,6 +42,7 @@ LEAN_SRC = G4REPO / "build_lean" / "g4fluka"
 V114_SRC = G4REPO / "build_g4v114_fluka" / "g4fluka"   # build_g4v114_fluka.sh (Geant4 11.4.2)
 V114U_SRC = G4REPO / "build_g4v114u" / "g4fluka"   # build_g4v114u.sh (11.4.2 + prompt tagging + CAPXS)
 DIRFIX_SRC = G4REPO / "build_dirfix" / "g4fluka"  # build_dirfix.sh (interface direction fix)
+NOHP_SRC = G4REPO / "build_nohp" / "g4fluka"   # build_nohp.sh (v114u sources + G4FLUKA_NOHP)
 ELOFF_SRC = G4REPO / "build_eloff" / "g4fluka"   # build_eloff.sh (v114u sources + G4FLUKA_ELASTIC_OFF)
 FLUKAPN_SRC = FLUKAREF / "user" / "photonuc" / "flukapn"
 OSDF_DIR = Path("/ospool/uc-shared/project/futurecolliders/jdervan/flukastudy")
@@ -97,6 +98,10 @@ G4_CONFIGS = {
     # hadronic/photonuclear swap matched to the unified arm: NRESP71, PR #119
     # capture fix, prompt scorers. Baseline -> allhad_c0h0_v114p = the swap only.
     "native_v114p":      ("native", 0, 0, 0, "g4v114,v114u,nresp71,capxs119"),
+    # Paper-1 illustration (2026-11-19): stock FTFP_BERT, no NeutronHP, so
+    # no NRESP71 / capture fix (HP-only); all-time scorers are used for it.
+    # build_nohp.sh binary; run locally (run_v114m_local.py), not staged.
+    "native_v114_nohp":  ("native", 0, 0, 0, "g4v114,v114u,nohp"),
     # 11.2.0 with the FLUKA interface's projectile-direction fix
     # (FlukaCern-V11-02-01) backported; compare with wave2 allhad_c0h0
     "allhad_c0h0_dirfix": ("interface_allhad", 0, 0, 0, "dirfix"),
@@ -321,6 +326,11 @@ CAMPAIGNS["eloff_bpe"] = [
 CAMPAIGNS["smoke_eloff"] = [("g4", "allhad_c0h0_v114p_eloff", "W", 50, 1, 500, 1),
                             ("fluka", "fluka_eloff", "W", 50, 1, 300, 2)]
 CAMPAIGNS["smoke_v114p"] = [("g4", "allhad_c0h0_v114p", "W", 0.1, 1, 2000, 1)]
+# Paper-1 auxiliary figure (2026-11-19): why the baseline is FTFP_BERT_HP +
+# NRESP71 + prompt scoring. One point, chosen before running: BPE 10 MeV
+# exiting photons (below the interface threshold, so baseline = unified there;
+# NRESP71 alone moves it 1.19 -> 0.98 of FLUKA). Same size as v114b.
+CAMPAIGNS["nohp_illus"] = [("g4", "native_v114_nohp", "BPE", 10, 10, 100000, 1)]
 CAMPAIGNS["smoke_v114b"] = [("g4", "native_v114p", "W", 0.1, 1, 2000, 1),
                             ("g4", "native_v114p", "W", 50, 1, 2000, 1, "gamma"),
                             ("g4", "native_v114p", "BPE", 200, 1, 2000, 1, "gamma")]
@@ -437,6 +447,8 @@ def main():
     if len(sys.argv) != 2 or sys.argv[1] not in CAMPAIGNS:
         sys.exit(f"usage: make_jobs.py <{'|'.join(CAMPAIGNS)}>")
     campaign = sys.argv[1]
+    if any(job[0] == "g4" and "nohp" in G4_CONFIGS[job[1]][4].split(",") for job in CAMPAIGNS[campaign]):
+        sys.exit("nohp configs run locally only (run_v114m_local.py, build_nohp.sh binary)")
     g4_commit = require_clean(G4REPO)
     fr_commit = require_clean(FLUKAREF)
 

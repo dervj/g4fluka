@@ -77,7 +77,7 @@ set -euo pipefail
 
 TAG=$1 MODE=$2 COAL=$3 HEAVY=$4 MAT=$5 E_MEV=$6 NEV=$7 SEED1=$8 SEED2=$9 PHOTEVAP=${10:-0}
 PART=${11:-neutron} G4OPTS=${12:--}
-NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0 ELOFF=0 THIN=0 YFWD=0 NELM= PNF=0
+NOGP=0 PNXS=0 G4V114=0 NRESP=0 NORDM=0 CAPXS=0 ELOFF=0 THIN=0 YFWD=0 NELM= PNF=0 NOHP=0
 for o in ${G4OPTS//,/ }; do
   case "$o" in
     -) ;;
@@ -94,6 +94,7 @@ for o in ${G4OPTS//,/ }; do
     eldiff) NELM=diffuse ;;
     ellhep) NELM=lhep ;;
     pnfluka) PNF=1 NOGP=1 ;;
+    nohp) NOHP=1 ;;
     v114u) ;;
     dirfix) ;;
     *) echo "unknown g4opt $o" >&2; exit 2 ;;
@@ -140,6 +141,14 @@ else
   export G4FLUKA_PHYSLIST=$MODE G4FLUKA_COALESCE=$COAL G4FLUKA_HEAVYFRAG=$HEAVY
 fi
 
+# nohp: stock FTFP_BERT (G4FLUKA_NOHP=1, build_nohp.sh binary); native only.
+# NRESP71 and the capture XS sets are NeutronHP-only, so they are refused.
+if [[ "$NOHP" == 1 ]]; then
+  [[ "$MODE" == native && "$NRESP" == 0 && "$CAPXS" == 0 ]] || { echo "nohp is native only, without nresp71/capxs" >&2; exit 2; }
+  export G4FLUKA_NOHP=1
+else
+  unset G4FLUKA_NOHP
+fi
 case "$CAPXS" in
   1) export G4FLUKA_CAPXS=hp ;;
   2) export G4FLUKA_CAPXS=pr119 ;;
@@ -216,10 +225,18 @@ if [[ "$PNF" == 1 ]]; then
 else
   ! grep -q "G4FLUKA_PHOTONUC=fluka" g4.log || fail "pnfluka unexpectedly active" 4
 fi
-grep -q "Use NRESP71Model  *$NRESP\$" g4.log || fail "NRESP71 check failed (want $NRESP)" 4
+if [[ "$NOHP" == 1 ]]; then
+  # no ParticleHP anywhere: neither the HP parameter dump nor any HP model/XS
+  ! grep -v "G4FLUKA_NOHP=1" g4.log | grep -q "NeutronHP\|ParticleHP" || fail "nohp check failed (HP present)" 4
+else
+  grep -q "Use NRESP71Model  *$NRESP\$" g4.log || fail "NRESP71 check failed (want $NRESP)" 4
+fi
 if [[ "$NORDM" == 1 ]]; then
   grep -q "^/process/inactivate RadioactiveDecay\$" g4.log || fail "RadioactiveDecay inactivation check failed" 4
   ! grep -q -i "illegal process" g4.log || fail "RadioactiveDecay inactivation rejected" 4
+elif [[ "$NOHP" == 1 ]]; then
+  # stock FTFP_BERT registers no RadioactiveDecay (only the _HP lists do)
+  ! grep -q "Process: RadioactiveDecay" g4.log || fail "RadioactiveDecay unexpectedly registered (nohp)" 4
 else
   grep -q "Process: RadioactiveDecay" g4.log || fail "RadioactiveDecay not registered" 4
 fi
@@ -255,7 +272,11 @@ case "$NELM" in
   *)       ! grep -q "NeutronElasticModel:" g4.log || fail "neutron elastic model unexpectedly replaced" 4 ;;
 esac
 if [[ "$MODE" == native ]]; then
-  grep -q "running STOCK FTFP_BERT_HP" g4.log || fail "native check failed" 4
+  if [[ "$NOHP" == 1 ]]; then
+    grep -q "G4FLUKA_NOHP=1 -- running STOCK FTFP_BERT (no NeutronHP" g4.log || fail "native nohp check failed" 4
+  else
+    grep -q "running STOCK FTFP_BERT_HP" g4.log && ! grep -q "G4FLUKA_NOHP=1" g4.log || fail "native check failed" 4
+  fi
 else
   want_c=$([[ $COAL == 1 ]] && echo ON || echo OFF)
   want_h=$([[ $HEAVY == 1 ]] && echo ON || echo OFF)

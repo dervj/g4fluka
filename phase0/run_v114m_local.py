@@ -31,7 +31,8 @@ def run(campaign, tag, line_args):
     jobdir.mkdir(parents=True, exist_ok=True)
     if list(jobdir.glob("out_*.tar.gz")):
         return tag, "exists"
-    binary = mj.V114U_SRC if "v114u" in line_args[-1].split(",") else mj.V114_SRC
+    opts = line_args[-1].split(",")
+    binary = mj.NOHP_SRC if "nohp" in opts else mj.V114U_SRC if "v114u" in opts else mj.V114_SRC
     for name, src in (("g4fluka", binary), (RUNTIME.name, RUNTIME)):
         link = jobdir / name
         if not link.exists():
