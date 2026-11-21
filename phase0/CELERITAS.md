@@ -250,3 +250,20 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
 - **Cause:** the earlier G4 reference (gpuscan/g10 g4_pe1, one run of 10^5) was the outlier: 0.87 of the 20-seed mean in front, 2.8× at the back. Against the 20-seed mean, the 9×10^5-primary H100 run is 1.03 / 0.93 / 0.86 / 0.85, total 0.986.
 - **Conclusion:** there is no γ-beam neutron discrepancy, as expected, because every photon above 1.8 MeV stays in G4 in both arms.
 - **Lesson:** use multi-seed references for photonuclear-neutron profiles; single runs of 10^5 are too sparse at depth.
+
+## 2026-11-21: energy split between Celeritas and Geant4 (router on)
+- **Method:** CelerRouter now tallies the kinetic energy handed to Celeritas (`energy_to_celeritas_MeV` in `[celer-router]`), plus 1.022 MeV per e+ for its annihilation, which happens in Celeritas. Nothing comes back, so this is what Celeritas deposits or lets escape: an upper bound on its share of Edep.
+- **Runs:** local CPU, 100 primaries/event, `celeritas/validation/offload/esplit`.
+
+  | Case | Edep/primary | to Celeritas | % of Edep | γ / e- / e+ share | EM tracks to Celeritas |
+  |---|---|---|---|---|---|
+  | W 50 cm, n 200 MeV | 143.8 MeV | 80.9 MeV | 56% | 64 / 30 / 6 | 52% |
+  | W 50 cm, n 1 GeV | 760 MeV | 310 MeV | 41% | 63 / 32 / 6 | 53% |
+  | W 50 cm, γ 10 MeV | 9.78 MeV | 4.38 MeV | 45% | 43 / 42 / 15 | 83% |
+  | W 50 cm, γ 100 MeV | 98.8 MeV | 41.6 MeV | 42% | 50 / 40 / 11 | 88% |
+  | BPE 10.5 cm, n 200 MeV | 6.70 MeV | 0.15 MeV | 2% | 18 / 82 / 0 | 90% |
+  | BPE 10.5 cm, n 1 GeV | 9.34 MeV | 0.50 MeV | 5% | 9 / 89 / 2 | 91% |
+  | BPE 10.5 cm, γ 10 MeV | 1.26 MeV | 0.52 MeV | 41% | 16 / 75 / 9 | 47% |
+
+- **Energy is not time.** In W γ beams Celeritas takes ~85% of the EM tracks and ~94% of the EM CPU time (TimeBreakdownEM), but only ~43% of the energy. Electrons above 1.8 MeV lose most of their energy by ionisation in G4 before they are demoted.
+- **BPE n beams:** Edep is almost all recoil protons and other hadronic products, so Celeritas's energy share is small, consistent with the 2–12% EM CPU fraction there.

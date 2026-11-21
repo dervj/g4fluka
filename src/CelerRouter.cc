@@ -27,6 +27,9 @@ namespace
 {
 // [particle][celeritas, geant4, demoted]; serial run manager only
 std::array<std::array<long long, 3>, 3> gCount{};
+// [particle] kinetic energy (MeV) handed to Celeritas (fresh + demoted); it
+// never comes back, so this is what Celeritas deposits or lets escape
+std::array<double, 3> gEnergyToCeler{};
 const char* const kNames[3] = {"gamma", "e-", "e+"};
 
 int Index(const G4ParticleDefinition* pd)
@@ -58,6 +61,7 @@ void CelerRouter::HandOverOneTrack(G4Track* track)
     const int ip = Index(track->GetParticleDefinition());
     if (!delayed && track->GetKineticEnergy() < fThreshold) {
         ++gCount[ip][0];
+        gEnergyToCeler[ip] += track->GetKineticEnergy() / MeV;
         fCeler->HandOverOneTrack(track);  // Celeritas takes ownership
         return;
     }
@@ -115,7 +119,8 @@ void CelerRouter::Report()
            << G4endl;
     for (int i = 0; i < 3; ++i)
         G4cout << "[celer-router] " << kNames[i] << ": to_celeritas " << gCount[i][0]
-               << " geant4_tracked " << gCount[i][1] << " demoted " << gCount[i][2] << G4endl;
+               << " geant4_tracked " << gCount[i][1] << " demoted " << gCount[i][2]
+               << " energy_to_celeritas_MeV " << gEnergyToCeler[i] << G4endl;
 }
 
 bool CelerRouter::Enabled()
