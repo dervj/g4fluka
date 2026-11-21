@@ -238,3 +238,15 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
   - The γ-beam exit photons that G4 scores as zero are ≥ 1.8 MeV, so G4 tracks them in every pass. They are random-sequence noise, not Celeritas.
 - **Next lever (not done):** higher photon/e⁻ thresholds. 1.8 MeV is where W photonuclear data starts in G4PARTICLEXS, which is conservative next to the physical (γ,n) thresholds.
   - It needs a check of how much photonuclear cross-section lies below a candidate threshold, or material-dependent thresholds.
+
+## 2026-11-21: distributions, and the γ-beam neutron depth profile settled
+- **Plots** (`celeritas/validation/plot_distributions.py` → `offload/plots/dist_*.png`): Edep(z), n flux(z), exiting-n and exiting-γ spectra, each with a Celeritas/G4 ratio panel.
+  - **n 200 MeV,** 20 seeds and the multi-primary GPU passes: agree bin by bin.
+- **Open question from the single-run GPU plots:** the γ-beam n flux(z) looked different in shape (Celeritas 1.2–1.35× in front, low at depth).
+- **Check:** γ 10 MeV, 20 seeds × 2×10^5 primaries (100/ev), G4 vs Celeritas CPU + router (`offload/g10_seeds`).
+  - **n flux by depth slice, front → back:** 0.992±0.014, 1.002±0.033, 1.002±0.057, 1.11±0.17, 1.34±0.43. χ²/ndf over all bins 70/105. Total 0.998±0.020.
+  - **Edep:** 1.000; χ²/ndf 331/300.
+  - **CPU time per event of 100 primaries:** G4 35.5 ms, Celeritas 14.8 ms.
+- **Cause:** the earlier G4 reference (gpuscan/g10 g4_pe1, one run of 10^5) was the outlier: 0.87 of the 20-seed mean in front, 2.8× at the back. Against the 20-seed mean, the 9×10^5-primary H100 run is 1.03 / 0.93 / 0.86 / 0.85, total 0.986.
+- **Conclusion:** there is no γ-beam neutron discrepancy, as expected, because every photon above 1.8 MeV stays in G4 in both arms.
+- **Lesson:** use multi-seed references for photonuclear-neutron profiles; single runs of 10^5 are too sparse at depth.
