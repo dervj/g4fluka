@@ -2,7 +2,7 @@
 # configuration (run_gpu_job.sh; phase0/CELERITAS.md). Submit from
 # g4fluka/phase0/:
 #   condor_submit gpu.sub JOBLIST=jobs/<campaign>_gpu.txt
-# Job-list columns: CAMPAIGN TAG PART EMEV SEED1 SEED2 PASSES COMMIT
+# Job-list columns: CAMPAIGN TAG PART EMEV SEED1 SEED2 PASSES COMMIT [MAT THICK]
 # (PASSES = KIND:PEREVENT:NEVENTS[:SLOTS] joined by '+'; see run_gpu_job.sh)
 #
 # Inputs from OSDF, staged from celeritas/gpu_pkg/ (names carry md5 prefixes
@@ -15,13 +15,13 @@
 # GPUs: Celeritas runs in double precision, so only the FP64 cards (V100,
 # A100, H100; the build has sm_70/80/90).
 OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
-G4BIN = $(OSDF)/g4fluka114uc_8e37a03fd104
+G4BIN = $(OSDF)/g4fluka114uc_d5af10e7ab25
 CELLIB = $(OSDF)/celeritas_0.7.0_g4v1142_cuda_c770a5c04591.tar.gz
 RUNTIME = $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
 
 universe   = vanilla
 executable = run_gpu_job.sh
-arguments  = $(TAG) $(PART) $(EMEV) $(SEED1) $(SEED2) $(PASSES)
+arguments  = $(TAG) $(PART) $(EMEV) $(SEED1) $(SEED2) $(PASSES) $(MAT) $(THICK)
 environment = "G4FLUKA_COMMIT=$(COMMIT)"
 +SingularityImage = "/cvmfs/singularity.opensciencegrid.org/htc/rocky:9-cuda-12.6.0"
 
@@ -52,4 +52,4 @@ request_cpus   = 1
 request_memory = 12GB
 request_disk   = 4GB
 
-queue CAMPAIGN,TAG,PART,EMEV,SEED1,SEED2,PASSES,COMMIT from $(JOBLIST)
+queue CAMPAIGN,TAG,PART,EMEV,SEED1,SEED2,PASSES,COMMIT,MAT,THICK from $(JOBLIST)

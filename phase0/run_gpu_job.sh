@@ -2,19 +2,23 @@
 # run_gpu_job.sh -- GPU test job for the Celeritas build of the unified
 # configuration (phase0/CELERITAS.md). Runs in htc/rocky:9-cuda-12.6.0 (gpu.sub).
 #
-# Usage: run_gpu_job.sh <tag> <particle> <E_MeV> <seed1> <seed2> <passes>
+# Usage: run_gpu_job.sh <tag> <particle> <E_MeV> <seed1> <seed2> <passes> [material [thick_cm]]
+#   material/thick: slab (default Tungsten 50).
 #   passes: list joined by "+" (HTCondor job lists split on commas) of
-#     KIND:PEREVENT:NEVENTS[:SLOTS], KIND one of
+#     KIND:PEREVENT:NEVENTS[:SLOTS[:ROUTE]], KIND one of
 #       g4    plain Geant4 (CELER_DISABLE=1)
 #       host  Celeritas on this node's CPU (CELER_DISABLE_DEVICE=1; default 2024 slots)
 #       gpu   Celeritas on the GPU (default 65536 slots)
 #     PEREVENT = /beam/perEvent (primaries per event; tallies stay per primary).
-#     e.g. g4:1:2000+host:100:20+gpu:1:2000+gpu:1000:10:262144
-#   Every pass: W 50 cm, unified config v114f (interface_allhad c0h0,
-#   NRESP71, capture XS pr119, FLUKA photonuclear, general gamma process
-#   off), CelerRouter on (default thresholds), same seeds. Passes run back to
-#   back on the same node so their timings compare. Output directory per pass:
-#   work/<KIND>_pe<PEREVENT>[_s<SLOTS>].
+#     ROUTE = CelerRouter threshold T in MeV (gamma and e- below T, e+ below
+#     T-1, to Celeritas; "inf" = no energy rule); empty = router default (1.8).
+#     SLOTS may be empty to keep the default, e.g. gpu:1000:100::6.
+#     e.g. g4:1:2000+host:100:20+gpu:1:2000+gpu:1000:10:262144+gpu:1000:100::6
+#   Every pass: unified config v114f (interface_allhad c0h0, NRESP71, capture
+#   XS pr119, FLUKA photonuclear, general gamma process off), CelerRouter on,
+#   same seeds. Passes run back to back on the same node so their timings
+#   compare. Output directory per pass:
+#   work/<KIND>_pe<PEREVENT>[_s<SLOTS>][_r<ROUTE>].
 #
 # Inputs (gpu.sub): g4fluka binary (build_g4v114u_celer_cuda), the Celeritas
 # CUDA libraries tarball, fluka_runtime_*_core.tar.gz.
@@ -22,7 +26,7 @@
 # celeritas.out.json) plus nvidia-smi output and a provenance record.
 set -uo pipefail
 
-TAG=$1 PART=$2 E=$3 S1=$4 S2=$5 PASSES=$6
+TAG=$1 PART=$2 E=$3 S1=$4 S2=$5 PASSES=$6 MAT=${7:-Tungsten} THICK=${8:-50}
 TOP=$PWD
 LCGVIEW=/cvmfs/sft.cern.ch/lcg/views/LCG_110a/x86_64-el9-gcc13-opt
 
@@ -46,22 +50,29 @@ export G4FLUKA_CAPXS=pr119 G4FLUKA_PHOTONUC=fluka
 
 TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 for spec in ${PASSES//[,+]/ }; do
-  IFS=: read -r kind pe nev slots <<< "$spec"
+  IFS=: read -r kind pe nev slots route <<< "$spec"
   [[ -n $pe && -n $nev ]] || fail "bad pass spec $spec" 2
+  slotset=$slots
   case $kind in
     g4)   ENV=(CELER_DISABLE=1); slots=${slots:-64} ;;
     host) ENV=(CELER_DISABLE_DEVICE=1); slots=${slots:-2024} ;;
     gpu)  ENV=(); slots=${slots:-65536} ;;
     *) fail "unknown pass kind $kind" 2 ;;
   esac
-  name=${kind}_pe${pe}; [[ $spec == *:*:*:* ]] && name+=_s${slots}
+  name=${kind}_pe${pe}; [[ -n $slotset ]] && name+=_s${slots}
+  if [[ -n $route ]]; then
+    name+=_r${route}
+    [[ $route == inf ]] && rmev="1e+09,1e+09,1e+09" \
+      || rmev=$(awk -v t="$route" 'BEGIN{e=t-1; if (e<0) e=0; printf "%g,%g,%g", t, t, e}')
+    ENV+=(G4FLUKA_CELER_ROUTE_MEV=$rmev)
+  fi
   [[ -d $TOP/work/$name ]] && name+=_n${nev}   # same KIND/PEREVENT/SLOTS twice
   D=$TOP/work/$name; mkdir -p "$D"; cd "$D"
   cat > run.mac <<MAC
 /control/verbose 2
 /process/em/UseGeneralProcess false
-/det/setMaterial Tungsten
-/det/setThickness 50 cm
+/det/setMaterial $MAT
+/det/setThickness $THICK cm
 /random/setSeeds $S1 $S2
 /celer/maxNumTracks $slots
 /celer/maxInitializers $((slots*8))
@@ -89,6 +100,9 @@ MAC
             || { grep -i activating g4.err; fail "pass $name: Celeritas not on the GPU" 4; }
           grep -q "celer-router active" g4.log || fail "pass $name: router not active" 4 ;;
   esac
+  if [[ -n $route && $kind != g4 ]]; then
+    grep -q "celer-router\] thresholds (MeV): gamma ${rmev%%,*}," g4.log || fail "pass $name: route $rmev not applied" 4
+  fi
   grep "\[timing\]" g4.log
   cd "$TOP"
 done
