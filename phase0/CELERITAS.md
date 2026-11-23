@@ -267,3 +267,40 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
 
 - **Energy is not time.** In W γ beams Celeritas takes ~85% of the EM tracks and ~94% of the EM CPU time (TimeBreakdownEM), but only ~43% of the energy. Electrons above 1.8 MeV lose most of their energy by ionisation in G4 before they are demoted.
 - **BPE n beams:** Edep is almost all recoil protons and other hadronic products, so Celeritas's energy share is small, consistent with the 2–12% EM CPU fraction there.
+
+## 2026-11-23: router threshold scan; default moved to 6 MeV (γ, e⁻) / 5 MeV (e⁺)
+- **Question:** where does the photoneutron loss from offloading (Celeritas has no photonuclear) cross the speed-up gain, and was 1.8 MeV justified?
+- **Figure:** `celeritas/validation/plot_threshold.py` → `offload/plots/router_threshold.png`.
+  - (a) Photon energy at each FLUKA photonuclear vertex (PNVertex class 0, paper-grid runs pnfluka_v114p and v114f).
+  - (b) Predicted loss vs T (cumulative of (a)) with the measured points.
+  - (c) Amdahl cap from TimeBreakdownEM with the measured H100 speed-ups.
+- **Where photoneutrons come from:** no FLUKA photonuclear vertex below 6.31 MeV in any W or BPE case (W (γ,n) threshold 6.2 MeV, ¹⁸³W). Fraction from photons below T:
+
+  | T (MeV) | 6.31 | 7.94 | 10 | 12.6 | 15.8 | 20 | 25.1 |
+  |---|---|---|---|---|---|---|---|
+  | W (γ 50 MeV–1 GeV, n 1 GeV) | 0 | 0.28–0.33% | 4.3–4.5% | ~24% | ~56% | ~75% | ~81% |
+  | BPE | 0 | — | ≤0.02% | | | 0.6–1.3% | |
+
+  (An earlier version of this table was shifted by one bin; these are the corrected values.)
+- **Local physics scan** (`celeritas/validation/run_thrscan.sh`, `analyze_thrscan.py`, `offload/thrscan/`; Celeritas on CPU, 100 primaries/event, T for γ and e⁻, T−1 for e⁺, "inf" = only the delayed rule):
+  - **γ 200 MeV, W 50 cm** (20 G4 seeds, 10 per T): n flux / G4 = 0.989±0.032 (1.8), 0.996±0.019 (4), **0.989±0.025 (6)**, 0.995±0.022 (8), 0.967±0.018 (10), 0.271±0.010 (20), 0 (inf). Measured loss follows the prediction (8 MeV: 0.5±2.2% vs 0.3%; 10: 3.3±1.8% vs 4.5%; 20: 72.9±1.0% vs 75%). Edep 1.000 up to 10 MeV, 1.002–1.003 above. Energy to Celeritas: 42 / 61 / 69 / 75 / 78 / 88 / 100% of Edep.
+  - **γ 200 MeV, BPE 10.5 cm** (20 seeds per arm): Edep 0.996–1.001 for T ≤ 10, 0.993 at 20, 0.981±0.003 with no energy rule (¹²C→3α photonuclear energy deposited locally in G4). A first 3-seed run suggested a 2–4% deficit at every T; that was noise.
+  - **n 1 GeV, W 50 cm** (3 seeds): every observable 0.99–1.01 at every T.
+- **GPU timing** (campaign thrscan, cluster 43232584, binary g4fluka114uc_d5af10e7ab25; one job per case, all passes back to back on one node; warm wall time per primary vs that node's Geant4 pass; `analyze_gpuscan.py results/thrscan/*`):
+
+  | Case (node) | G4 ms/p | T=1.8 | 4 | **6** | 8 | 10 | 20 | inf |
+  |---|---|---|---|---|---|---|---|---|
+  | γ 200 MeV W 50 cm, GPU 1000/ev (H100 80GB, Xeon 8452Y) | 7.26 | ×13.6 | ×17.3 | **×19.3** | ×20.5 | ×22.5 | ×33.7 | ×61.4 |
+  | same, host Celeritas 1 core, 100/ev | | ×7.2 | ×7.5 | ×7.9 | ×8.0 | ×8.0 | ×8.7 | ×9.7 |
+  | n 1 GeV W 50 cm, GPU 100/ev (same node type) | 145 | ×1.30 | ×1.33 | ×1.17 | ×1.33 | ×1.24 | ×1.29 | ×1.35 |
+  | γ 200 MeV BPE 10.5 cm, GPU 1000/ev (H100 NVL, Xeon 6438Y+) | 0.016 | ×0.88 | ×0.89 | ×0.88 | ×0.86 | ×0.86 | ×0.82 | ×1.30 |
+  | same, host 1 core | | ×0.63 | ×0.65 | ×0.64 | ×0.64 | ×0.63 | ×0.62 | ×0.80 |
+
+  - Physics in these single-run passes agrees with G4 within single-run scatter (Edep 0.994–1.003 for T ≤ 20; n flux and W exit tallies scatter by 5–25% around 1 because each pass shares one G4 reference of 18000 or 270 primaries). The multi-seed local scan above is the physics result.
+- **Reading:**
+  - γ beams in W: 6 MeV gives ×19.3 against ×13.6 at 1.8 MeV (+42% throughput) at no measurable photoneutron cost. 10 MeV adds another 17% but loses 3–4% of photoneutrons. Above that the loss grows quickly.
+  - n beams in W: the speed-up is ×1.3 at every threshold (hadronics and neutron HP dominate), as the cap predicted, and the GPU is no faster than one host core.
+  - Thin BPE γ: Celeritas is slower than G4 at every threshold that keeps photonuclear (×0.86–0.89 GPU, ×0.63 host). Each event is very cheap in G4 (16 µs/primary), so offload overhead dominates. Only routing everything (×1.30, with −2% Edep and no photoneutrons) is faster. For BPE-only geometries Celeritas is not worth enabling.
+- **Decision:** CelerRouter default thresholds are now γ 6, e⁻ 6, e⁺ 5 MeV (`src/CelerRouter.cc` `Thresholds()`; reasoning in `include/CelerRouter.hh`). 6 MeV sits below the lowest FLUKA photonuclear vertex seen (6.31 MeV), so the loss is zero by construction, not just within errors. `G4FLUKA_CELER_ROUTE_MEV` still overrides it.
+  - Rebuilt the CPU and CUDA binaries; the CUDA binary is staged as g4fluka114uc_7dee5d4d35cf (gpu.sub). Smoke test (γ 200 MeV W, CPU): `[celer-router] thresholds (MeV): gamma 6, e- 6, e+ 5`.
+- **Caveat for the lattice:** the 6.31 MeV floor is for W and BPE. Materials with lower photonuclear thresholds (e.g. ⁹Be 1.67 MeV, deuterium 2.2 MeV) would need a lower T, or a material-dependent rule, if they matter for the neutron yield.

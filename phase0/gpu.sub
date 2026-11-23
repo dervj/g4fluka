@@ -15,7 +15,7 @@
 # GPUs: Celeritas runs in double precision, so only the FP64 cards (V100,
 # A100, H100; the build has sm_70/80/90).
 OSDF = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
-G4BIN = $(OSDF)/g4fluka114uc_d5af10e7ab25
+G4BIN = $(OSDF)/g4fluka114uc_7dee5d4d35cf
 CELLIB = $(OSDF)/celeritas_0.7.0_g4v1142_cuda_c770a5c04591.tar.gz
 RUNTIME = $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
 

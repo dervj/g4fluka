@@ -14,11 +14,14 @@
 // again and it then goes to Celeritas. Delayed tracks (TrackingAction.hh)
 // never go to Celeritas, so every hit Celeritas reports is prompt.
 //
-// Default thresholds keep every photon that could reach the lowest
-// photonuclear threshold in our materials (W, 1.8 MeV) in Geant4:
-//   gamma < 1.8 MeV, e- < 1.8 MeV (bremsstrahlung photons stay below the
-//   electron energy), e+ < 0.8 MeV (in-flight annihilation photons stay
-//   below about T + 1 MeV).
+// Default thresholds (threshold scan, CELERITAS.md 2026-11-23): gamma and
+// e- < 6 MeV, e+ < 5 MeV. FLUKA photonuclear made no photoneutron from a
+// photon below 6.31 MeV in any paper-grid W or BPE run (W (gamma,n)
+// threshold 6.2 MeV), so no photon Celeritas receives could have made one;
+// bremsstrahlung photons stay below the electron energy and in-flight
+// annihilation photons below about T + 1 MeV. Measured on gamma 200 MeV, W
+// 50 cm: n flux 0.989 +- 0.025 of Geant4, Edep 1.000; H100 speed-up x19.3
+// vs x13.6 at the earlier 1.8/1.8/0.8 MeV default.
 // Installation: Celeritas checks at the start of each run (GeomClosed state
 // change, before the user BeginOfRunAction) that every offloaded particle's
 // tracking manager is its own final TrackingManager class, so the router is

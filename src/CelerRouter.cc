@@ -41,7 +41,7 @@ int Index(const G4ParticleDefinition* pd)
 
 std::array<double, 3> Thresholds()
 {
-    std::array<double, 3> t{1.8, 1.8, 0.8};
+    std::array<double, 3> t{6.0, 6.0, 5.0};  // CelerRouter.hh
     if (const char* env = std::getenv("G4FLUKA_CELER_ROUTE_MEV")) {
         double g, e, p;
         if (std::sscanf(env, "%lf,%lf,%lf", &g, &e, &p) == 3) t = {g, e, p};

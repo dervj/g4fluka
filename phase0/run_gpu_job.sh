@@ -11,7 +11,7 @@
 #       gpu   Celeritas on the GPU (default 65536 slots)
 #     PEREVENT = /beam/perEvent (primaries per event; tallies stay per primary).
 #     ROUTE = CelerRouter threshold T in MeV (gamma and e- below T, e+ below
-#     T-1, to Celeritas; "inf" = no energy rule); empty = router default (1.8).
+#     T-1, to Celeritas; "inf" = no energy rule); empty = router default (6 MeV).
 #     SLOTS may be empty to keep the default, e.g. gpu:1000:100::6.
 #     e.g. g4:1:2000+host:100:20+gpu:1:2000+gpu:1000:10:262144+gpu:1000:100::6
 #   Every pass: unified config v114f (interface_allhad c0h0, NRESP71, capture
