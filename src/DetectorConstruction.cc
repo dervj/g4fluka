@@ -172,6 +172,11 @@ void DetectorConstruction::SetSlabMaterial(const G4String& name)
         fSlabMat = fMatLH2;
     } else if (name == "Pb208") {
         fSlabMat = fMatPb208;
+    } else if (name.rfind("G4_", 0) == 0) {  // any NIST material, e.g. G4_Be
+        auto* m = G4NistManager::Instance()->FindOrBuildMaterial(name);
+        if (!m) G4Exception("DetectorConstruction::SetSlabMaterial", "Det001", FatalException,
+                            ("unknown NIST material " + name).c_str());
+        fSlabMat = m;
     } else {
         fSlabMat = fMatTungsten;
     }

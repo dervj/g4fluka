@@ -303,4 +303,20 @@ EM time by energy, plain G4 on W (`analyze_emtime.py offload/tb/*`). Only ~6% of
   - Thin BPE γ: Celeritas is slower than G4 at every threshold that keeps photonuclear (×0.86–0.89 GPU, ×0.63 host). Each event is very cheap in G4 (16 µs/primary), so offload overhead dominates. Only routing everything (×1.30, with −2% Edep and no photoneutrons) is faster. For BPE-only geometries Celeritas is not worth enabling.
 - **Decision:** CelerRouter default thresholds are now γ 6, e⁻ 6, e⁺ 5 MeV (`src/CelerRouter.cc` `Thresholds()`; reasoning in `include/CelerRouter.hh`). 6 MeV sits below the lowest FLUKA photonuclear vertex seen (6.31 MeV), so the loss is zero by construction, not just within errors. `G4FLUKA_CELER_ROUTE_MEV` still overrides it.
   - Rebuilt the CPU and CUDA binaries; the CUDA binary is staged as g4fluka114uc_7dee5d4d35cf (gpu.sub). Smoke test (γ 200 MeV W, CPU): `[celer-router] thresholds (MeV): gamma 6, e- 6, e+ 5`.
-- **Caveat for the lattice:** the 6.31 MeV floor is for W and BPE. Materials with lower photonuclear thresholds (e.g. ⁹Be 1.67 MeV, deuterium 2.2 MeV) would need a lower T, or a material-dependent rule, if they matter for the neutron yield.
+- **Materials with (γ,n) thresholds below 6 MeV** (checked 2026-11-23):
+  - **Inventory.** Lattice GDML: 17 materials are used by volumes (`lattice_fix/mucoll_mdi_lattice_v0p8.gdml`). MAIA_v0: all subdetector compacts from k4geo MuColl/MAIA (key4hep/k4geo main, 2b05f9d).
+  - **Isotopes below 6 MeV in either geometry:** ⁹Be 1.67 MeV, ²H 2.22 MeV (0.0115% of H), ¹⁷O 4.14 MeV (0.038% of O), ¹³C 4.95 MeV (1.07% of C). Everything else is ≥ 6.19 MeV (¹⁸³W). Next lowest: ¹¹⁹Sn 6.48 (Nb₃Sn coils), ²⁰⁷Pb 6.74 (trace in concrete), Ba 6.9, Zn 7.05, Mg 7.33, Ta 7.58, ⁵⁷Fe 7.65, ⁶¹Ni 7.82.
+  - **Beryllium appears only as the beam pipe:** 1 mm wall, r = 2.3–2.4 cm, between the nozzle tips (lattice region DET_CHAM; MAIA Beampipe_o1_v01_02, the same dimensions). The lattice detector region DET_LAT is a black hole, so MAIA materials enter only a later detector simulation.
+  - **Slab test** (CPU, plain G4 + interface + FLUKA photonuclear, 10 cm slab, 10⁶ γ; `celeritas/validation/offload/lowthr`; `/det/setMaterial` now accepts any G4_ NIST name). Escaping neutrons per photon:
+
+    | Beam | Result |
+    |---|---|
+    | Be, γ 2.5 MeV | 2.0×10⁻⁴ |
+    | Be, γ 4 MeV | 1.5×10⁻⁴ |
+    | Be, γ 5.9 MeV | 6.1×10⁻⁴ (≈0.2–0.5 mb) |
+    | graphite, water, W at 5.9 MeV | 0 (< 3×10⁻⁶) |
+    | W, γ 7 MeV | 1.1×10⁻⁵ |
+
+    So ⁹Be(γ,n) is in the model, and ¹³C, ²H and ¹⁷O give nothing measurable.
+  - **Size of the Be effect:** a 2–6 MeV photon crossing the 1 mm pipe makes about 2×10⁻⁶ neutrons at normal incidence, and about 10⁻⁵ at the ~10° grazing angles of nozzle-born photons. Handing those photons to Celeritas therefore loses ~10⁻⁶–10⁻⁵ neutrons per sub-6 MeV photon crossing the pipe. That is negligible next to the BIB neutron field entering the detector, which is of the same order as the photon count.
+  - **Conclusion:** no material-dependent rule is needed for the lattice or MAIA. Revisit only if a design adds bulk Be (or heavy water / deuterated material) where many sub-6 MeV photons are absorbed.
