@@ -1,0 +1,176 @@
+diff -ru src-0.7.0/src/orange/detail/UnitInserter.cc src-0.7.0-safety/src/orange/detail/UnitInserter.cc
+--- src-0.7.0/src/orange/detail/UnitInserter.cc	2026-10-23 13:46:30.321607761 -0500
++++ src-0.7.0-safety/src/orange/detail/UnitInserter.cc	2026-12-02 09:09:55.563226073 -0600
+@@ -573,6 +573,21 @@
+     // Simple safety if all volumes provide support, excluding the external
+     // volume, which appears first in the list
+     static_assert(orange_exterior_volume == LocalVolumeId{0});
++    {
++        // g4fluka patch: report volumes whose safety stays zero (unsupported
++        // surface types)
++        size_type nzero = 0;
++        for (auto vi : range(vol_records.size()))
++        {
++            if (vi > 0 && !(vol_records[vi].flags & (LocalVolumeRecord::simple_safety | LocalVolumeRecord::implicit_vol)))
++            {
++                ++nzero;
++            }
++        }
++        CELER_LOG(info) << "Universe '" << inp.label << "': " << nzero << " of "
++                        << vol_records.size() - 1
++                        << " volumes without a safety distance";
++    }
+     unit.simple_safety = std::all_of(vol_records.begin() + 1,
+                                      vol_records.end(),
+                                      [](LocalVolumeRecord const& v) {
+diff -ru src-0.7.0/src/orange/surf/ConeAligned.hh src-0.7.0-safety/src/orange/surf/ConeAligned.hh
+--- src-0.7.0/src/orange/surf/ConeAligned.hh	2026-10-23 13:46:30.360607261 -0500
++++ src-0.7.0-safety/src/orange/surf/ConeAligned.hh	2026-12-02 09:09:55.563226073 -0600
+@@ -65,7 +65,7 @@
+     static CELER_CONSTEXPR_FUNCTION SurfaceType surface_type();
+ 
+     //! Safety is intersection along surface normal
+-    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return false; }
++    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }  // g4fluka patch: exact/lower-bound safety in CalcSafetyDistance
+ 
+     //!@{
+     //! Axes
+diff -ru src-0.7.0/src/orange/surf/CylAligned.hh src-0.7.0-safety/src/orange/surf/CylAligned.hh
+--- src-0.7.0/src/orange/surf/CylAligned.hh	2026-10-23 13:46:30.361607248 -0500
++++ src-0.7.0-safety/src/orange/surf/CylAligned.hh	2026-12-02 09:09:55.562226085 -0600
+@@ -85,7 +85,7 @@
+     static CELER_CONSTEXPR_FUNCTION SurfaceType surface_type();
+ 
+     //! Safety is intersection along surface normal
+-    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return false; }
++    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }  // g4fluka patch: exact/lower-bound safety in CalcSafetyDistance
+ 
+     //!@{
+     //! Axes
+diff -ru src-0.7.0/src/orange/surf/GeneralQuadric.hh src-0.7.0-safety/src/orange/surf/GeneralQuadric.hh
+--- src-0.7.0/src/orange/surf/GeneralQuadric.hh	2026-10-23 13:46:30.362607236 -0500
++++ src-0.7.0-safety/src/orange/surf/GeneralQuadric.hh	2026-12-02 10:50:26.774683739 -0600
+@@ -56,7 +56,7 @@
+     }
+ 
+     //! Safety is *not* the nearest intersection along the surface "normal"
+-    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return false; }
++    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }  // g4fluka patch: quadric lower-bound safety in CalcSafetyDistance
+ 
+   public:
+     //// CONSTRUCTORS ////
+diff -ru src-0.7.0/src/orange/surf/SimpleQuadric.hh src-0.7.0-safety/src/orange/surf/SimpleQuadric.hh
+--- src-0.7.0/src/orange/surf/SimpleQuadric.hh	2026-10-23 13:46:30.364607210 -0500
++++ src-0.7.0-safety/src/orange/surf/SimpleQuadric.hh	2026-12-02 10:50:26.774683739 -0600
+@@ -66,7 +66,7 @@
+     }
+ 
+     //! Safety is *not* the intersection along surface normal
+-    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return false; }
++    static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }  // g4fluka patch: quadric lower-bound safety in CalcSafetyDistance
+ 
+   public:
+     //// CONSTRUCTORS ////
+diff -ru src-0.7.0/src/orange/univ/detail/SurfaceFunctors.hh src-0.7.0-safety/src/orange/univ/detail/SurfaceFunctors.hh
+--- src-0.7.0/src/orange/univ/detail/SurfaceFunctors.hh	2026-10-23 13:46:30.378607031 -0500
++++ src-0.7.0-safety/src/orange/univ/detail/SurfaceFunctors.hh	2026-12-02 10:50:26.792683504 -0600
+@@ -6,12 +6,15 @@
+ //---------------------------------------------------------------------------//
+ #pragma once
+ 
++#include <cmath>
++
+ #include "corecel/Assert.hh"
+ #include "corecel/cont/Array.hh"
+ #include "corecel/math/Algorithms.hh"
+ #include "corecel/math/ArrayUtils.hh"
+ #include "corecel/math/NumericLimits.hh"
+ 
++#include "orange/OrangeTypes.hh"
+ #include "Types.hh"
+ #include "Utils.hh"
+ 
+@@ -73,6 +76,83 @@
+     template<class S>
+     CELER_FUNCTION real_type operator()(S const& surf)
+     {
++        // g4fluka patch (phase0/CELERITAS_BIB_LOG.md Q31): aligned cylinders and
++        // cones get an explicit safety instead of zero.
++        constexpr SurfaceType st = S::surface_type();
++        if constexpr (st == SurfaceType::cx || st == SurfaceType::cy
++                      || st == SurfaceType::cz)
++        {
++            // Exact: | distance to the axis - radius |
++            real_type du = this->pos[to_int(S::u_axis())] - surf.origin_u();
++            real_type dv = this->pos[to_int(S::v_axis())] - surf.origin_v();
++            return std::fabs(std::sqrt(du * du + dv * dv)
++                             - std::sqrt(surf.radius_sq()));
++        }
++        else if constexpr (st == SurfaceType::kx || st == SurfaceType::ky
++                           || st == SurfaceType::kz)
++        {
++            // Lower bound: in the meridian half-plane (rho >= 0, t along the
++            // axis from the vanishing point) the cone is the two rays
++            // rho = +-tan(a) t; the distance to either full line,
++            // |rho -+ tan(a) t| / sqrt(1 + tan^2 a), bounds the distance to
++            // that ray from below.
++            Real3 const& o = surf.origin();
++            real_type dt = this->pos[to_int(S::t_axis())] - o[to_int(S::t_axis())];
++            real_type du = this->pos[to_int(S::u_axis())] - o[to_int(S::u_axis())];
++            real_type dv = this->pos[to_int(S::v_axis())] - o[to_int(S::v_axis())];
++            real_type rho = std::sqrt(du * du + dv * dv);
++            real_type tsq = surf.tangent_sq();
++            real_type tan_a = std::sqrt(tsq);
++            real_type inv_norm = 1 / std::sqrt(1 + tsq);
++            return celeritas::min(std::fabs(rho - tan_a * dt),
++                                  std::fabs(rho + tan_a * dt))
++                   * inv_norm;
++        }
++        else if constexpr (st == SurfaceType::gq || st == SurfaceType::sq)
++        {
++            // Lower bound for any quadric f(x) = x^T A x + b.x + c: for a
++            // surface point y at distance t, 0 = f(y) = f(x) + grad f(x).(y-x)
++            // + (y-x)^T A (y-x), so |f| <= |grad f| t + |A| t^2 with |A| the
++            // Frobenius norm (>= spectral norm); solve for t.
++            real_type x = this->pos[0], y = this->pos[1], z = this->pos[2];
++            real_type fval, nA;
++            Real3 grad;
++            if constexpr (st == SurfaceType::gq)
++            {
++                auto s2 = surf.second();  // a b c
++                auto cr = surf.cross();  // d e f: xy yz zx
++                auto s1 = surf.first();  // g h i
++                fval = (s2[0] * x + cr[0] * y + cr[2] * z + s1[0]) * x
++                       + (s2[1] * y + cr[1] * z + s1[1]) * y
++                       + (s2[2] * z + s1[2]) * z + surf.zeroth();
++                grad = {2 * s2[0] * x + cr[0] * y + cr[2] * z + s1[0],
++                        2 * s2[1] * y + cr[0] * x + cr[1] * z + s1[1],
++                        2 * s2[2] * z + cr[1] * y + cr[2] * x + s1[2]};
++                nA = std::sqrt(s2[0] * s2[0] + s2[1] * s2[1] + s2[2] * s2[2]
++                               + (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2])
++                                     / 2);
++            }
++            else
++            {
++                auto s2 = surf.second();  // a b c
++                auto s1 = surf.first();  // d e f
++                fval = s2[0] * x * x + s2[1] * y * y + s2[2] * z * z
++                       + s1[0] * x + s1[1] * y + s1[2] * z + surf.zeroth();
++                grad = {2 * s2[0] * x + s1[0], 2 * s2[1] * y + s1[1],
++                        2 * s2[2] * z + s1[2]};
++                nA = std::sqrt(s2[0] * s2[0] + s2[1] * s2[1] + s2[2] * s2[2]);
++            }
++            real_type af = std::fabs(fval);
++            real_type g = std::sqrt(grad[0] * grad[0] + grad[1] * grad[1]
++                                    + grad[2] * grad[2]);
++            real_type denom = g + std::sqrt(g * g + 4 * nA * af);
++            if (!(denom > 0))
++            {
++                return af == 0 ? real_type(0)
++                               : numeric_limits<real_type>::infinity();
++            }
++            return 2 * af / denom;
++        }
+         if (!S::simple_safety())
+         {
+             // Not a surface that satisfies our simplifying constraints: return

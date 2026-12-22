@@ -69,3 +69,9 @@ beamline/**/TRAJb.dat
 # FLUKA run outputs of the source reference
 beamline/fluka_src_ref/bibsrc0*
 beamline/fluka_src_ref/ranbibsrc*
+
+# Celeritas source, build and install trees (see celeritas/README.md)
+celeritas/src-*/
+celeritas/build-*/
+celeritas/install-*/
+celeritas/*.log

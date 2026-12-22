@@ -1,0 +1,53 @@
+diff --git a/src/geocel/GeantGeoParams.cc b/src/geocel/GeantGeoParams.cc
+index 7697022..32e83b5 100644
+--- a/src/geocel/GeantGeoParams.cc
++++ b/src/geocel/GeantGeoParams.cc
+@@ -9,6 +9,7 @@
+ #include <map>
+ #include <memory>
+ #include <unordered_map>
++#include <type_traits>
+ #include <unordered_set>
+ #include <vector>
+ #include <G4GeometryManager.hh>
+@@ -102,21 +103,32 @@ void append_skin_surfaces(GeantGeoParams const& geo,
+     auto const* table = G4Surface::GetSurfaceTable();
+     CELER_ASSERT(table);
+     size_type num_null_surfaces{0};
+-#if G4VERSION_NUMBER >= 1120
+-    for (auto&& [lv, surf] : *table)
+-#else
+-    for (auto const* surf : *table)
+-#endif
++    // The table became a map<LV, surface> after Geant4 11.2.0 (11.2.0 still
++    // has a vector), so dispatch on the entry type rather than the version.
++    // Generic lambdas, so the branch not taken is never instantiated.
++    auto get_surf = [](auto const& entry) -> G4Surface const* {
++        if constexpr (std::is_pointer_v<std::decay_t<decltype(entry)>>)
++            return entry;
++        else
++            return entry.second;
++    };
++    auto get_lv = [](auto const& entry,
++                     G4Surface const* surf) -> G4LogicalVolume const* {
++        if constexpr (std::is_pointer_v<std::decay_t<decltype(entry)>>)
++            return surf->GetLogicalVolume();
++        else
++            return entry.first;
++    };
++    for (auto&& entry : *table)
+     {
++        G4Surface const* surf = get_surf(entry);
+         if (!surf)
+         {
+             ++num_null_surfaces;
+             continue;
+         }
+ 
+-#if G4VERSION_NUMBER < 1120
+-        auto* lv = surf->GetLogicalVolume();
+-#endif
++        G4LogicalVolume const* lv = get_lv(entry, surf);
+         if (!lv)
+         {
+             CELER_LOG(warning) << "G4 skin surface '" << surf->GetName()
