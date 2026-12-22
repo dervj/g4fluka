@@ -3,6 +3,7 @@
 #include "SteppingAction.hh"
 #include "MeshSD.hh"
 #include "TimingBreakdown.hh"
+#include "BeamlineMode.hh"
 
 #include "G4Run.hh"
 #ifdef G4FLUKA_CELERITAS
@@ -35,6 +36,7 @@ void RunAction::BeginOfRunAction(const G4Run*)
     // After Celeritas's begin-of-run tracking-manager check (CelerRouter.hh)
     CelerRouter::Install();
 #endif
+    if (BeamlineMode::Enabled()) BeamlineMode::BeginRun();
     RunTimer::Instance().BeginRun();
 }
 
@@ -48,6 +50,7 @@ void RunAction::EndOfRunAction(const G4Run* run)
     // Stop the event-loop clock before any CSV writing.
     RunTimer::Instance().EndRun(tag, run->GetNumberOfEvent());
     if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Save(tag, run->GetNumberOfEvent());
+    if (BeamlineMode::Enabled()) BeamlineMode::EndRun(tag);
 
     SteppingAction* sa = GetSteppingAction();
     if (sa) sa->Save(tag);

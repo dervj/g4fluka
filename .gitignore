@@ -42,3 +42,30 @@ phase0/binaries/
 phase0/results/
 phase0/capsel/capsel
 phase0/capsel/*.err
+
+# Beamline mode: run outputs, staged binaries, compiled FLUKA/G4 executables,
+# large decay lists (regenerate via beamline/yieldgap/make_inputs.py, build.sh,
+# ospool/stage_bibval.sh)
+build_g4v114u*/
+beamline/**/runs/
+beamline/runs/
+beamline/yieldgap/ospool/stage/
+beamline/yieldgap/ospool/results/
+beamline/**/*.x
+beamline/**/*.o
+beamline/orbit_test
+beamline/source_test
+beamline/solid_probe
+beamline/yieldgap/src_all.csv
+beamline/**/*.log
+beamline/**/fort.*
+# Verbatim copies from Daniele Calzolari's mucoll-mdi-simulation-lattice-0.8
+# package (src/exe_decay_and_scoring/, run_test/TRAJb.dat): not ours to
+# redistribute; copy them in from that package before building the FLUKA side.
+beamline/**/source_linopt_muondec_v0.f
+beamline/**/usrglo.f
+beamline/**/part_info.inc
+beamline/**/TRAJb.dat
+# FLUKA run outputs of the source reference
+beamline/fluka_src_ref/bibsrc0*
+beamline/fluka_src_ref/ranbibsrc*

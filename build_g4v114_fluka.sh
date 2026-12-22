@@ -32,7 +32,7 @@ apptainer exec -B /cvmfs -B "$TOP" "$IMAGE" bash -c "
   [[ \"\$FLUKAInterface_LIBRARIES\" == *FlukaInterface_v114/* ]] || { echo 'interface env not from FlukaInterface_v114' >&2; exit 1; }
   INC=\$(for d in \$FLUKAInterface_INCLUDE_DIR; do printf -- ' -I%s' \$d; done)
   CXXFLAGS=\"\$(geant4-config --cflags) -std=c++17 -O2 -DG4FLUKA_BATCH -DG4_USE_FLUKA -Iinclude \$INC\"
-  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//')\"
+  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//') \$(ls \$(dirname \$(command -v geant4-config))/../lib/libxerces-c-3*.so | head -1)\"  # xerces: GDML (beamline mode)
   for f in src/*.cc g4fluka.cc; do
     o=build_g4v114_fluka/\$(basename \${f%.cc}).o
     g++ \$CXXFLAGS -c \$f -o \$o &

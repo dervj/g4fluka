@@ -1,6 +1,7 @@
 #include "SteppingAction.hh"
 #include "RunTagUtil.hh"
 #include "TimingBreakdown.hh"
+#include "KillBelow.hh"
 #include "TrackingAction.hh"
 #include "DetectorConstruction.hh"
 #include "PrimaryGeneratorAction.hh"
@@ -212,6 +213,26 @@ void SteppingAction::UserSteppingAction(const G4Step* step)
     // CPU-timing benchmark: per-step wall-clock attribution by particle
     // type (runtime opt-in, G4FLUKA_TIMEBREAKDOWN=1) -- see TimingBreakdown.hh.
     if (TimingBreakdown::Enabled()) TimingBreakdown::Instance().Step(step);
+
+    // FLUKA-like photon transport cut (timing diagnostic, runtime opt-in):
+    // G4FLUKA_GAMMACUT_KEV=<E> kills photons once they are below E (FLUKA BIB
+    // production: EMFCUT 100 keV). Geant4 has no macro for a photon tracking
+    // cut; e+- use /process/em/lowestElectronEnergy. The killed photon's
+    // energy is not added to Edep, so use for timing only.
+    static const G4double kGammaCut = [] {
+        const char* e = std::getenv("G4FLUKA_GAMMACUT_KEV");
+        return e ? std::atof(e) * keV : 0.;
+    }();
+    if (kGammaCut > 0.) {
+        G4Track* gt = step->GetTrack();
+        if (gt->GetDefinition() == G4Gamma::Definition() && gt->GetTrackStatus() == fAlive
+            && gt->GetKineticEnergy() < kGammaCut)
+            gt->SetTrackStatus(fStopAndKill);
+    }
+    // Router-mimic timing diagnostic (KillBelow.hh): kill after the step that
+    // takes a gamma/e-/e+ below its threshold.
+    if (KillBelow::Get().on && step->GetTrack()->GetTrackStatus() == fAlive && KillBelow::Below(step->GetTrack()))
+        step->GetTrack()->SetTrackStatus(fStopAndKill);
 
 #ifndef G4FLUKA_LEAN
     // ── Sub-20 MeV cascade fraction diagnostic (pass 1/2): tag

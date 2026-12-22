@@ -22,7 +22,7 @@ apptainer exec -B /cvmfs -B "$PWD" "$IMAGE" bash -c "
   set -euo pipefail
   [[ \$(geant4-config --version) == 11.4.2 ]] || { echo 'not Geant4 11.4.2' >&2; exit 1; }
   CXXFLAGS=\"\$(geant4-config --cflags) -std=c++17 -O2 -DG4FLUKA_BATCH -Iinclude\"
-  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//')\"
+  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//') \$(ls \$(dirname \$(command -v geant4-config))/../lib/libxerces-c-3*.so | head -1)\"  # xerces: GDML (beamline mode)
   for f in src/*.cc g4fluka.cc probe/gnxsprobe.cc; do
     o=build_g4v114/\$(basename \${f%.cc}).o
     g++ \$CXXFLAGS -c \$f -o \$o &

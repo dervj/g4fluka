@@ -12,6 +12,9 @@
 #include "EventAction.hh"
 #include "SteppingAction.hh"
 #include "TrackingAction.hh"
+#include "KillBelow.hh"
+#include "BeamlineMode.hh"
+#include "BeamlineSynRad.hh"
 
 // Physics list – FTFP_BERT_HP is the standard for neutron work
 // (HP = high-precision thermal neutrons; analogous to FLUKA PRECISIO + LOW-PWXS)
@@ -209,7 +212,10 @@ public:
 #include <accel/SetupOptions.hh>
 #include <accel/TrackingManagerConstructor.hh>
 #include <accel/TrackingManagerIntegration.hh>
+#include <celeritas/inp/Field.hh>
+#include "CelerBeamline.hh"
 #include "CelerRouter.hh"
+#include "G4LogicalVolume.hh"
 
 namespace
 {
@@ -229,6 +235,47 @@ celeritas::SetupOptions MakeCelerOptions()
     // BoundarySD scores the slab exit in vacuum, where nothing is deposited
     opts.sd.ignore_zero_deposition = false;
     opts.output_file = "celeritas.out.json";
+    if (BeamlineMode::Enabled()) {
+        // Beamline mode (CelerBeamline.hh). Solenoid: uniform field over its
+        // volumes, read lazily (Celeritas setup runs after the geometry and
+        // field are built); quads/dipoles: none (field-free in Celeritas).
+        // Two-argument form: both the to_inp path and the factory's own
+        // operator() read the volumes from it.
+        opts.make_along_step = celeritas::UniformAlongStepFactory(
+            [] {
+                celeritas::inp::UniformField f;  // tesla
+                G4ThreeVector b;
+                std::vector<const G4LogicalVolume*> lvs;
+                // G4FLUKA_CELER_NOFIELD=1: no field in Celeritas (timing diagnostic)
+                const char* nf = std::getenv("G4FLUKA_CELER_NOFIELD");
+                if (!(nf && G4String(nf) == "1") && BeamlineMode::SolenoidForCeleritas(b, lvs))
+                    f.strength = {b.x(), b.y(), b.z()};
+                return f;
+            },
+            [] {
+                G4ThreeVector b;
+                std::vector<const G4LogicalVolume*> lvs;
+                if (!BeamlineMode::SolenoidForCeleritas(b, lvs)) {
+                    G4cout << "[celer-beamline] no field in Celeritas" << G4endl;
+                    return lvs;
+                }
+                G4cout << "[celer-beamline] uniform field (" << b.x() << ", " << b.y() << ", " << b.z() << ") T in";
+                for (auto* lv : lvs) G4cout << " " << lv->GetName();
+                G4cout << "; quad/dipole volumes field-free in Celeritas" << G4endl;
+                return lvs;
+            });
+        // SR (BeamlineSynRad.hh) acts on e+- above 0.5 GeV, which stay in Geant4
+        opts.ignore_processes.push_back("SynRad");
+        // Entry SD (BeamlineMode.cc) reads the pre-step point and the particle;
+        // the track is killed in that step (zero length, so no deposition)
+        opts.sd.ignore_zero_deposition = false;
+        opts.sd.locate_touchable = false;
+        opts.sd.locate_touchable_post = false;
+        opts.sd.post = {false, false, false, false};
+        opts.sd.step_length = false;
+        // black holes: kill Celeritas tracks inside them
+        opts.add_user_actions = CelerBeamline::AddUserActions;
+    }
     return opts;
 }
 }  // namespace
@@ -241,8 +288,16 @@ int main(int argc, char** argv)
         G4RunManagerType::SerialOnly);
 
     // ── Detector ─────────────────────────────────────────────────
-    auto* det = new DetectorConstruction();
-    runMgr->SetUserInitialization(det);
+    // Beamline mode (G4FLUKA_BEAMLINE_GDML, BeamlineMode.hh): lattice GDML +
+    // fields + BIB source instead of the slab.
+    const bool beamline = BeamlineMode::Enabled();
+    DetectorConstruction* det = nullptr;
+    if (beamline) {
+        runMgr->SetUserInitialization(new BeamlineDetector());
+    } else {
+        det = new DetectorConstruction();
+        runMgr->SetUserInitialization(det);
+    }
 
     // ── Physics list ──────────────────────────────────────────────
     // FTFP_BERT_HP:
@@ -333,6 +388,10 @@ int main(int argc, char** argv)
         physicsList->RegisterPhysics(new FlukaPhotoNuclear);
     }
 #endif
+    // G4FLUKA_BEAMLINE_SYNRAD=1 (beamline mode): FLUKA SYRASTEP-like synchrotron
+    // radiation for e+- in vacuum with a field (BeamlineSynRad.hh)
+    if (beamline)
+        if (G4VPhysicsConstructor* sr = BeamlineSynRad::MakeIfEnabled()) physicsList->RegisterPhysics(sr);
 #ifdef G4FLUKA_CELERITAS
     auto& celerTmi = celeritas::TrackingManagerIntegration::Instance();
     physicsList->RegisterPhysics(new celeritas::TrackingManagerConstructor(&celerTmi));
@@ -350,8 +409,8 @@ int main(int argc, char** argv)
 #endif
 
     // ── User actions ─────────────────────────────────────────────
-    auto* primaryGen = new PrimaryGeneratorAction();
-    runMgr->SetUserAction(primaryGen);
+    if (beamline) runMgr->SetUserAction(new BeamlinePrimaryGenerator());
+    else runMgr->SetUserAction(new PrimaryGeneratorAction());
 
     auto* runAction = new RunAction();
     runMgr->SetUserAction(runAction);
@@ -359,12 +418,23 @@ int main(int argc, char** argv)
     auto* eventAction = new EventAction();
     runMgr->SetUserAction(eventAction);
 
-    // SteppingAction needs the detector for geometry queries
-    auto* steppingAction = new SteppingAction(det);
-    runMgr->SetUserAction(steppingAction);
+    if (beamline) {
+        runMgr->SetUserAction(new BeamlineSteppingAction());
+        runMgr->SetUserAction(new BeamlineTrackingAction());  // + prompt/delayed tagging
+    } else {
+        // SteppingAction needs the detector for geometry queries
+        auto* steppingAction = new SteppingAction(det);
+        runMgr->SetUserAction(steppingAction);
 
-    // Prompt/delayed tagging for the scorers' *Prompt_*.csv copies
-    runMgr->SetUserAction(new TrackingAction());
+        // Prompt/delayed tagging for the scorers' *Prompt_*.csv copies
+        runMgr->SetUserAction(new TrackingAction());
+    }
+
+    // Timing diagnostic: G4FLUKA_KILLBELOW_MEV="g,e-,e+" (KillBelow.hh)
+    if (KillBelow::Get().on) {
+        runMgr->SetUserAction(new KillBelow::StackingAction());
+        G4cout << "*** g4fluka: G4FLUKA_KILLBELOW_MEV -- e-/e+/gamma killed below threshold (timing only) ***" << G4endl;
+    }
 
     // ── UI/Vis or batch ──────────────────────────────────────────
     G4UImanager* UI = G4UImanager::GetUIpointer();
@@ -392,6 +462,7 @@ int main(int argc, char** argv)
 
 #ifdef G4FLUKA_CELERITAS
     if (CelerRouter::Enabled()) CelerRouter::Report();
+    if (CelerBeamline::Active()) CelerBeamline::Report();
 #endif
     delete runMgr;
     return 0;

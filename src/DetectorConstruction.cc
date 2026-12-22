@@ -18,6 +18,7 @@
 #include "G4RunManager.hh"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 
 // ─── Constructor ──────────────────────────────────────────────────
@@ -150,9 +151,18 @@ void DetectorConstruction::ConstructSDandField()
     MeshSD::GridSpec neutSpec{-100.*cm, 100.*cm, 100,
                                -100.*cm, 100.*cm, 100,
                                -fSlabThick, 0.*cm, 105};
-    auto* sdSlab = new MeshSD("SlabMesh_SD", edepSpec, neutSpec);
-    sdMgr->AddNewDetector(sdSlab);
-    fSlabLV->SetSensitiveDetector(sdSlab);
+    // G4FLUKA_NOMESH=1 (timing diagnostic, CELERITAS_BIB_LOG.md): no slab mesh
+    // scoring, so neither Geant4 nor Celeritas pays per-step scoring in the
+    // slab -- closer to the beamline run, which scores only at the detector
+    // boundary. Edep/NeutFlux CSVs are then empty.
+    const char* nomesh = std::getenv("G4FLUKA_NOMESH");
+    if (!(nomesh && *nomesh && *nomesh != '0')) {
+        auto* sdSlab = new MeshSD("SlabMesh_SD", edepSpec, neutSpec);
+        sdMgr->AddNewDetector(sdSlab);
+        fSlabLV->SetSensitiveDetector(sdSlab);
+    } else {
+        G4cout << "*** g4fluka: G4FLUKA_NOMESH -- slab mesh scoring off (timing only) ***" << G4endl;
+    }
 
 #ifdef G4FLUKA_BOUNDARY_SD
     // Celeritas build: slab-exit spectra scored from the DSTREG side (see

@@ -3,6 +3,7 @@
 #include "MeshSD.hh"
 #include "DetectorConstruction.hh"
 #include "PrimaryGeneratorAction.hh"
+#include "BeamlineMode.hh"
 
 #include "G4Run.hh"
 #include "G4RunManager.hh"
@@ -30,6 +31,7 @@ MeshSD* GetSlabMeshSD()
 // no built-in "/control/setenv" macro command to set one from a .mac file.
 std::string BuildRunTag()
 {
+    if (BeamlineMode::Enabled()) return BeamlineMode::Tag();
     auto* rm = G4RunManager::GetRunManager();
     auto* det = dynamic_cast<const DetectorConstruction*>(rm->GetUserDetectorConstruction());
     auto* gen = dynamic_cast<const PrimaryGeneratorAction*>(rm->GetUserPrimaryGeneratorAction());

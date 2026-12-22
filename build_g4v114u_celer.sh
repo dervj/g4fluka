@@ -66,7 +66,7 @@ apptainer exec -B /cvmfs -B "$TOP" "$IMAGE" bash -c "
   INC=\$(for d in \$FLUKAInterface_INCLUDE_DIR; do printf -- ' -I%s' \$d; done)
   CXXFLAGS=\"\$(geant4-config --cflags) -std=c++17 -O2 -DG4FLUKA_BATCH -DG4_USE_FLUKA \
     $CELDEFS -Iinclude \$INC\"
-  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//')\"
+  LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//') \$(ls \$(dirname \$(command -v geant4-config))/../lib/libxerces-c-3*.so | head -1)\"  # xerces: GDML (beamline mode)
   for f in src/*.cc g4fluka.cc; do
     o=$OUT/\$(basename \${f%.cc}).o
     g++ \$CXXFLAGS -c \$f -o \$o &
