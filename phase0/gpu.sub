@@ -3,7 +3,7 @@
 # g4fluka/phase0/:
 #   condor_submit gpu.sub JOBLIST=jobs/<campaign>_gpu.txt
 # Job-list columns: CAMPAIGN TAG PART EMEV SEED1 SEED2 PASSES COMMIT [MAT THICK]
-# (PASSES = KIND:PEREVENT:NEVENTS[:SLOTS] joined by '+'; see run_gpu_job.sh)
+# (PASSES = KIND:PEREVENT:NEVENTS[:SLOTS[:ROUTE[:CUT]]] joined by '+'; see run_gpu_job.sh)
 #
 # Inputs from OSDF, staged from celeritas/gpu_pkg/ (names carry md5 prefixes
 # because OSDF caches by name):

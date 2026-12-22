@@ -1,0 +1,4 @@
+ceilv100 gW200k_s1 gamma 200 7201 8201 g4:100:200:::c100.nomesh+g4:100:200:::c100.nomesh.k6+gpu:1000:100::6:c100.nomesh+g4:100:200:::c100.nomesh 81811b4+gcut2+k6flag Tungsten 50
+ceilv100 gW200k_s2 gamma 200 7202 8202 g4:100:200:::c100.nomesh+g4:100:200:::c100.nomesh.k6+gpu:1000:100::6:c100.nomesh+g4:100:200:::c100.nomesh 81811b4+gcut2+k6flag Tungsten 50
+ceilv100 gW200k_s3 gamma 200 7203 8203 g4:100:200:::c100.nomesh+g4:100:200:::c100.nomesh.k6+gpu:1000:100::6:c100.nomesh+g4:100:200:::c100.nomesh 81811b4+gcut2+k6flag Tungsten 50
+ceilv100 gW200k_s4 gamma 200 7204 8204 g4:100:200:::c100.nomesh+g4:100:200:::c100.nomesh.k6+gpu:1000:100::6:c100.nomesh+g4:100:200:::c100.nomesh 81811b4+gcut2+k6flag Tungsten 50

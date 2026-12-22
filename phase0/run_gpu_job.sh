@@ -5,7 +5,7 @@
 # Usage: run_gpu_job.sh <tag> <particle> <E_MeV> <seed1> <seed2> <passes> [material [thick_cm]]
 #   material/thick: slab (default Tungsten 50).
 #   passes: list joined by "+" (HTCondor job lists split on commas) of
-#     KIND:PEREVENT:NEVENTS[:SLOTS[:ROUTE]], KIND one of
+#     KIND:PEREVENT:NEVENTS[:SLOTS[:ROUTE[:FLAGS]]], KIND one of
 #       g4    plain Geant4 (CELER_DISABLE=1)
 #       host  Celeritas on this node's CPU (CELER_DISABLE_DEVICE=1; default 2024 slots)
 #       gpu   Celeritas on the GPU (default 65536 slots)
@@ -13,6 +13,23 @@
 #     ROUTE = CelerRouter threshold T in MeV (gamma and e- below T, e+ below
 #     T-1, to Celeritas; "inf" = no energy rule); empty = router default (6 MeV).
 #     SLOTS may be empty to keep the default, e.g. gpu:1000:100::6.
+#     FLAGS = dot-separated list (e.g. c100.at.nomesh), each one of:
+#       at      /celer/device/actionTimes true (per-action GPU timers in
+#               celeritas.out.json; adds synchronisation)
+#       nosd    /celer/detector/enabled false (Celeritas returns no hits to
+#               Geant4 scoring: upper bound on the cost of hit callbacks)
+#       nomesh  G4FLUKA_NOMESH=1 (no slab mesh scorer, for Geant4 and
+#               Celeritas alike; only the exit scorer remains, as in the
+#               beamline run; needs a binary with that opt-in)
+#       k6      G4FLUKA_KILLBELOW_MEV=6,6,5 (router mimic: sub-threshold e+-/gamma
+#               killed; on a g4 pass its time over the plain g4 pass = 1 - f,
+#               so the speed-up ceiling is measured on the same node)
+#       c100    FLUKA BIB-production e+-/gamma thresholds (LineBuilder
+#     lattice_v_0p8_EU_BIB_.inp, EMFCUT 100 keV): production cuts 100 keV
+#     (set after /run/initialize; before it the physics list resets them),
+#     /process/em/lowestElectronEnergy 100 keV, de-excitation respecting cuts,
+#     and G4FLUKA_GAMMACUT_KEV=100 (needs a binary with that opt-in; photons
+#     handed to Celeritas are not killed below 100 keV). E.g. gpu:1000:100::6:c100.
 #     e.g. g4:1:2000+host:100:20+gpu:1:2000+gpu:1000:10:262144+gpu:1000:100::6
 #   Every pass: unified config v114f (interface_allhad c0h0, NRESP71, capture
 #   XS pr119, FLUKA photonuclear, general gamma process off), CelerRouter on,
@@ -50,7 +67,7 @@ export G4FLUKA_CAPXS=pr119 G4FLUKA_PHOTONUC=fluka
 
 TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
 for spec in ${PASSES//[,+]/ }; do
-  IFS=: read -r kind pe nev slots route <<< "$spec"
+  IFS=: read -r kind pe nev slots route cut <<< "$spec"
   [[ -n $pe && -n $nev ]] || fail "bad pass spec $spec" 2
   slotset=$slots
   case $kind in
@@ -66,6 +83,21 @@ for spec in ${PASSES//[,+]/ }; do
       || rmev=$(awk -v t="$route" 'BEGIN{e=t-1; if (e<0) e=0; printf "%g,%g,%g", t, t, e}')
     ENV+=(G4FLUKA_CELER_ROUTE_MEV=$rmev)
   fi
+  PRE=""; POST=""
+  for flag in ${cut//./ }; do
+    name+=_$flag
+    case $flag in
+      c100)
+        PRE+=$'/cuts/setLowEdge 100 keV\n/process/em/lowestElectronEnergy 100 keV\n'
+        POST+=$'/run/setCutForAGivenParticle gamma 1 nm\n/run/setCutForAGivenParticle e- 1 nm\n/run/setCutForAGivenParticle e+ 1 nm\n/process/em/deexcitationIgnoreCut false\n'
+        ENV+=(G4FLUKA_GAMMACUT_KEV=100) ;;
+      at)     PRE+=$'/celer/device/actionTimes true\n' ;;
+      nosd)   PRE+=$'/celer/detector/enabled false\n' ;;
+      nomesh) ENV+=(G4FLUKA_NOMESH=1) ;;
+      k6)     ENV+=(G4FLUKA_KILLBELOW_MEV=6,6,5) ;;  # router mimic: kill sub-threshold e+-/gamma (g4 passes; ceiling)
+      *) fail "unknown flag $flag in $spec" 2 ;;
+    esac
+  done
   [[ -d $TOP/work/$name ]] && name+=_n${nev}   # same KIND/PEREVENT/SLOTS twice
   D=$TOP/work/$name; mkdir -p "$D"; cd "$D"
   cat > run.mac <<MAC
@@ -76,8 +108,10 @@ for spec in ${PASSES//[,+]/ }; do
 /random/setSeeds $S1 $S2
 /celer/maxNumTracks $slots
 /celer/maxInitializers $((slots*8))
+$PRE
 /run/initialize
 /process/had/particle_hp/use_NRESP71_model true
+$POST
 /beam/particle $PART
 /beam/energy $E MeV
 /beam/perEvent $pe
@@ -102,6 +136,13 @@ MAC
   esac
   if [[ -n $route && $kind != g4 ]]; then
     grep -q "celer-router\] thresholds (MeV): gamma ${rmev%%,*}," g4.log || fail "pass $name: route $rmev not applied" 4
+  fi
+  if [[ .${cut:-}. == *.c100.* ]]; then
+    grep -q "Lowest e+e- kinetic energy *100 keV" g4.log || fail "pass $name: e+- cut not applied" 4
+    grep -q "De-excitation module ignores cuts *0" g4.log || fail "pass $name: de-excitation still ignores cuts" 4
+  fi
+  if [[ .${cut:-}. == *.nomesh.* ]]; then
+    grep -q "G4FLUKA_NOMESH -- slab mesh scoring off" g4.log || fail "pass $name: nomesh not applied" 4
   fi
   grep "\[timing\]" g4.log
   cd "$TOP"
