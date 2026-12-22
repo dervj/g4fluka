@@ -1,0 +1,3 @@
+bibval1 g4_hot_o00240_n40 g4 hot 240 40
+bibval1 g4_hot_o01160_n40 g4 hot 1160 40
+bibval1 g4_hot_o01280_n40 g4 hot 1280 40

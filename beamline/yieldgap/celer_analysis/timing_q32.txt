@@ -1,0 +1,16 @@
+jobs complete in every arm: offsets [0, 25, 50, 75]
+  offset          tcut           tk6      tcelerS2  tkillcelerS2            tk6/tcut       tcelerS2/tcut   tkillcelerS2/tcut
+       0          50.5          19.7          48.4          19.5               0.391               0.959               0.385
+      25          44.6          17.8          43.4          17.8               0.399               0.974               0.399
+      50          41.7          16.7          40.1          16.5               0.401               0.963               0.396
+      75          74.2          23.2          59.3          23.7               0.312               0.800               0.319
+  pooled          52.7          19.3          47.8          19.3               0.367               0.907               0.367
+  tk6/tcut: job mean 0.376 ± 0.021
+  tcelerS2/tcut: job mean 0.924 ± 0.041
+  tkillcelerS2/tcut: job mean 0.375 ± 0.019
+
+FLUKA (Q23): 99.5 ± 7.2 s per unbiased decay
+  FLUKA / tcut: 1.89
+  FLUKA / tk6: 5.14
+  FLUKA / tcelerS2: 2.08
+  FLUKA / tkillcelerS2: 5.14

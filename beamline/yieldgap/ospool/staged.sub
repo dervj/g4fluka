@@ -1,0 +1,5 @@
+# written by stage_bibval.sh 2026-12-01T15:32:35-06:00 -- included by bibval.sub
+G4BIN_NAME = g4fluka114us_011778d7c1b6
+CELLIB_NAME = celeritas_0.7.0_g4v1142_cpu_8f9b097e47bb.tar.gz
+FLUKAEXE_NAME = fluka_bibval_94a0ab73674d
+INPUTS_NAME = bibval_inputs_4a78d7f9bf27.tar.gz

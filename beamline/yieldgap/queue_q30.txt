@@ -1,0 +1,29 @@
+# Q30 validation: Celeritas on (patched ORANGE safety), bibval1 decay lists
+celerS_hot prim_hot6k.csv 0 40
+celerS_hot prim_hot6k.csv 40 40
+celerS_hot prim_hot6k.csv 80 40
+celerS_hot prim_hot6k.csv 120 40
+celerS_hot prim_hot6k.csv 160 40
+celerS_hot prim_hot6k.csv 200 40
+celerS_hot prim_hot6k.csv 240 40
+celerS_hot prim_hot6k.csv 280 40
+celerS_cold prim_cold.csv 0 40
+celerS_cold prim_cold.csv 40 40
+celerS_cold prim_cold.csv 80 40
+# Q32 timing: unbiased paired decays (src_all.csv), timers off
+tcut src_all.csv 0 25
+tk6 src_all.csv 0 25 G4FLUKA_KILLBELOW_MEV=6,6,5
+tcelerS src_all.csv 0 25
+tkillcelerS src_all.csv 0 25 CELER_KILL_OFFLOAD=1
+tcut src_all.csv 25 25
+tk6 src_all.csv 25 25 G4FLUKA_KILLBELOW_MEV=6,6,5
+tcelerS src_all.csv 25 25
+tkillcelerS src_all.csv 25 25 CELER_KILL_OFFLOAD=1
+tcut src_all.csv 50 25
+tk6 src_all.csv 50 25 G4FLUKA_KILLBELOW_MEV=6,6,5
+tcelerS src_all.csv 50 25
+tkillcelerS src_all.csv 50 25 CELER_KILL_OFFLOAD=1
+tcut src_all.csv 75 25
+tk6 src_all.csv 75 25 G4FLUKA_KILLBELOW_MEV=6,6,5
+tcelerS src_all.csv 75 25
+tkillcelerS src_all.csv 75 25 CELER_KILL_OFFLOAD=1

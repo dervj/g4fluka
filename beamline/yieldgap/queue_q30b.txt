@@ -1,0 +1,33 @@
+# v1/v2 ORANGE safety check, cold decays 0-4
+cdiagv1celer prim_cold.csv 0 5 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls/g4fluka G4FLUKA_CELER_DIAG=1
+cdiagv2celer prim_cold.csv 0 5 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka G4FLUKA_CELER_DIAG=1
+# Q32 timing: unbiased paired decays (src_all.csv), timers off
+tcelerS2 src_all.csv 0 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tk6 src_all.csv 0 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka G4FLUKA_KILLBELOW_MEV=6,6,5
+tkillcelerS2 src_all.csv 0 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka CELER_KILL_OFFLOAD=1
+tcut src_all.csv 25 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tcelerS2 src_all.csv 25 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tk6 src_all.csv 25 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka G4FLUKA_KILLBELOW_MEV=6,6,5
+tkillcelerS2 src_all.csv 25 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka CELER_KILL_OFFLOAD=1
+tcut src_all.csv 50 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tcelerS2 src_all.csv 50 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tk6 src_all.csv 50 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka G4FLUKA_KILLBELOW_MEV=6,6,5
+tkillcelerS2 src_all.csv 50 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka CELER_KILL_OFFLOAD=1
+tcut src_all.csv 75 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tcelerS2 src_all.csv 75 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+tk6 src_all.csv 75 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka G4FLUKA_KILLBELOW_MEV=6,6,5
+tkillcelerS2 src_all.csv 75 25 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka CELER_KILL_OFFLOAD=1
+# Q30 cold with safety v2
+celerS2_cold prim_cold.csv 0 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_cold prim_cold.csv 40 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_cold prim_cold.csv 80 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+# Q30 hot extension with safety v2 (+ o0 repeat for the v1/v2 check)
+celerS2_hot prim_hot6k.csv 320 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 360 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 400 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 440 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 480 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 520 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 560 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 600 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+celerS2_hot prim_hot6k.csv 0 40 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka

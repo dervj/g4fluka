@@ -1,0 +1,6 @@
+# decay 438 (photon burst in bibval1 G4, decay index 438 of prim_hot6k.csv) replayed 20x: Celeritas off vs on.
+# Offsets 0 and 10 into prim_d438x20.csv only change the seeds.
+d438g4 prim_d438x20.csv 0 10 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+d438celer prim_d438x20.csv 0 10 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+d438g4 prim_d438x20.csv 10 10 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
+d438celer prim_d438x20.csv 10 10 G4BIN=/scratch/jdervan/flukastudy/g4fluka/build_g4v114u_celer_bls2/g4fluka
