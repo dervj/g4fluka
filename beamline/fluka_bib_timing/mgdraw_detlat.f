@@ -1,5 +1,10 @@
 *                                                                      *
 *=== mgdraw ===========================================================*
+*
+*  Credit: the DET_LAT entry scoring (end region looked up by name,
+*  entry test, kinetic energy at entry) is adapted from Daniele
+*  Calzolari's mgdraw_in_noz_area.f (mucoll-mdi-simulation-lattice-0.8,
+*  CERN GitLab). Needs his part_info.inc from the same package.
 *                                                                      *
       SUBROUTINE MGDRAW ( ICODE, MREG )
 

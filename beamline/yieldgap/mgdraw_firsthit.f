@@ -3,6 +3,10 @@
 *
 *=== mgdraw_firsthit ===================================================*
 *
+*  Credit: structure follows Daniele Calzolari's mgdraw_in_noz_area.f
+*  (mucoll-mdi-simulation-lattice-0.8, CERN GitLab); needs his
+*  part_info.inc from the same package.
+*
 *  BIB yield-gap study, single-particle SR test (CELERITAS_BIB_LOG.md Q25).
 *  BXDRAW writes every crossing from a vacuum region into a non-vacuum
 *  region (FirstHit_hits.txt):

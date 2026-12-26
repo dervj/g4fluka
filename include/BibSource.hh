@@ -1,7 +1,11 @@
 #pragma once
-// BibSource -- Geant4 port of D. Calzolari's FLUKA BIB source
-// (bib_daniele/mucoll-mdi-simulation-lattice-0.8/src/exe_decay_and_scoring/
-// source_linopt_muondec_v0.f; g4fluka/phase0/CELERITAS_BIB_LOG.md Q19).
+// BibSource -- Geant4 port of Daniele Calzolari's FLUKA BIB source
+// (source_linopt_muondec_v0.f in his mucoll-mdi-simulation-lattice-0.8
+// package, CERN GitLab, src/exe_decay_and_scoring/; validation in
+// g4fluka/phase0/CELERITAS_BIB_LOG.md Q19-Q20).
+// Credit: the sampling algorithm below is his; the Config defaults are the
+// beam settings of his production input; the trajectory file (TRAJb.dat) is
+// his and is not in this repo.
 //
 // Per primary (one muon decay):
 //  1. decay point: trajectory point sampled uniformly in path length s from

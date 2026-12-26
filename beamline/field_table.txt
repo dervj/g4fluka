@@ -1,3 +1,4 @@
+# Magnet settings from Daniele Calzolari's FLUKA BIB input (LineBuilder lattice v0.8, mucoll-mdi-simulation-lattice-0.8, CERN GitLab)
 # from /scratch/jdervan/flukastudy/bib_daniele/mucoll-mdi-simulation-lattice-0.8/fluka_inputs/lattice_v_0p8_EU_BIB_.inp
 # FIELD name type K core_mm ux uy uz target m00 m01 m02 m03 m10 ... m23
 FIELD SOL CONSTANT 5 0 0 0 1 IP100 1 0 0 0 0 1 0 0 0 0 1 0

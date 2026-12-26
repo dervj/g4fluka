@@ -14,10 +14,12 @@
 *          ekin_GeV,dx,dy,dz
 *  SOURCE WHAT(1) = number of data lines to skip (offset).
 *  Sets AGESAMP = muon age at the decay point and ZSAMP = decay z, as
-*  D. Calzolari's source_linopt_muondec_v0.f, so the MGDRAW time
+*  Daniele Calzolari's source_linopt_muondec_v0.f, so the MGDRAW time
 *  ATRACK + AGESAMP - AGECROS is relative to the bunch crossing. Stack
 *  initialisation copied from that routine. Neutrinos are not loaded
 *  (FLUKA does not transport them).
+*  Credit: Daniele Calzolari (mucoll-mdi-simulation-lattice-0.8, CERN
+*  GitLab); needs his part_info.inc and usrglo.f from that package.
 *
 *=======================================================================*
       SUBROUTINE SOURCE ( NOMORE )

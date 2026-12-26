@@ -1,3 +1,4 @@
+# Region names from Daniele Calzolari's FLUKA BIB input (LineBuilder lattice v0.8, mucoll-mdi-simulation-lattice-0.8, CERN GitLab)
 # 357 regions, 84 vacuum, 19 vacuum with field flag
 BP_VAC 1
 D1av8vi 1

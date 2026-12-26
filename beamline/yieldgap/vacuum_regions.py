@@ -25,5 +25,7 @@ idx = {r: i for i, r in enumerate(regions)}
 for m_, a, b, st, f in assign:
     for i in range(idx[a], idx[b] + 1, st): mat[regions[i]] = m_; fld[regions[i]] = f
 vac = [r for r in regions if mat.get(r) == "VACUUM"]
+print("# Region names from Daniele Calzolari's FLUKA BIB input (LineBuilder lattice v0.8, "
+      "mucoll-mdi-simulation-lattice-0.8, CERN GitLab)")
 print(f"# {len(regions)} regions, {len(vac)} vacuum, {sum(1 for r in vac if fld[r])} vacuum with field flag")
 for r in vac: print(r, int(fld[r] != 0))

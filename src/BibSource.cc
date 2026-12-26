@@ -1,3 +1,4 @@
+// BibSource -- Geant4 port of Daniele Calzolari's FLUKA BIB source; see BibSource.hh.
 #include "BibSource.hh"
 
 #include "G4DecayProducts.hh"

@@ -1,4 +1,5 @@
 {
+ "credit": "Magnet settings from Daniele Calzolari's FLUKA BIB input (LineBuilder lattice v0.8, mucoll-mdi-simulation-lattice-0.8, CERN GitLab)",
  "source": "/scratch/jdervan/flukastudy/bib_daniele/mucoll-mdi-simulation-lattice-0.8/fluka_inputs/lattice_v_0p8_EU_BIB_.inp",
  "fields": [
   {

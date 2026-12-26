@@ -31,6 +31,9 @@ Output JSON: {"fields": [...], "field_regions": [...], "lattices": {...}}
 with each field's 4x4 global->field matrix in mm.
 """
 import json
+
+CREDIT = ("Magnet settings from Daniele Calzolari's FLUKA BIB input (LineBuilder lattice v0.8, "
+          "mucoll-mdi-simulation-lattice-0.8, CERN GitLab)")
 import re
 import sys
 
@@ -183,13 +186,13 @@ def main():
             "mode": f["mode"], "target": f["from"], "rot": f["rot"],
             "global_to_field_mm": M.tolist(),
         })
-    json.dump({"source": src, "fields": out_fields, "field_regions": field_regions,
+    json.dump({"credit": CREDIT, "source": src, "fields": out_fields, "field_regions": field_regions,
                "lattices": lattices, "n_regions": len(regions)}, open(dst, "w"), indent=1)
     # Plain-text copy for the C++ reader (BeamlineField.cc): one FIELD line
     # per field (name type K core_mm ux uy uz target then the 3x4 global->field
     # matrix, mm, row-major) and one REGION line per field-carrying region.
     with open(dst.rsplit(".", 1)[0] + ".txt", "w") as f:
-        f.write(f"# from {src}\n# FIELD name type K core_mm ux uy uz target m00 m01 m02 m03 m10 ... m23\n")
+        f.write(f"# {CREDIT}\n# from {src}\n# FIELD name type K core_mm ux uy uz target m00 m01 m02 m03 m10 ... m23\n")
         for x in out_fields:
             d = x["const_dir"] or [0.0, 0.0, 0.0]
             M = np.array(x["global_to_field_mm"])[:3, :].ravel()
