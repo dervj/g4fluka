@@ -75,3 +75,9 @@ celeritas/src-*/
 celeritas/build-*/
 celeritas/install-*/
 celeritas/*.log
+# FLUKA inputs derived from Daniele's (non-public) production input:
+# regenerate with beamline/make_fluka_inputs.py <lattice_v_0p8_EU_BIB_.inp>
+beamline/fluka_bib_timing/bibtime.inp
+beamline/fluka_src_ref/bibsrc.inp
+beamline/yieldgap/list_sr*.inp
+beamline/yieldgap/fh_sr*.inp
