@@ -1,0 +1,4 @@
+# written by stage_bibval_celer.sh 2026-12-26T16:24:38-06:00 -- included by bibval.sub when CELER is defined
+G4BIN_NAME = g4fluka114ucb_c005ac5e2a52
+CELLIB_NAME = celeritas_0.7.0_g4v1142_cpu_safety2_7ac9f5d386e3.tar.gz
+INPUTS_NAME = bibval_inputs_4a78d7f9bf27.tar.gz

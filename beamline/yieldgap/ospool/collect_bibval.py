@@ -7,7 +7,10 @@ here = os.path.dirname(os.path.abspath(__file__))
 camp = sys.argv[1]
 runs = os.path.join(os.path.dirname(here), "runs")
 ok, missing, failed = 0, [], []
-for line in open(f"{here}/jobs/{camp}_g4.txt").read().split("\n") + open(f"{here}/jobs/{camp}_fluka.txt").read().split("\n"):
+joblists = [p for p in (f"{here}/jobs/{camp}_{c}.txt" for c in ("g4", "fluka", "celer", "celergpu")) if os.path.exists(p)]
+if not joblists:
+    sys.exit(f"no job lists jobs/{camp}_{{g4,fluka,celer,celergpu}}.txt")
+for line in [l for p in joblists for l in open(p).read().split("\n")]:
     if not line.strip():
         continue
     _, tag, code, stratum, off, n = line.split()

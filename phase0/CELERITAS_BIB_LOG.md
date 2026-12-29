@@ -1296,3 +1296,77 @@ Near, 640 paired decays:
   dominated by one or two decays (Celeritas late n > 1 MeV 5.85 MeV/decay against 0.00).
   **Still not tested.** This needs the far sample size of `bibval1` (400) or more, which is
   handoff step 6 (OSPool, ask first).
+
+**Q37. On the full OSPool validation sample, does Celeritas match FLUKA and Celeritas off at
+DET_LAT, and was the bibval1 energy ratio 1.12 a fluctuation?** (2026-12-27; campaign
+`bibval1c`, OSPool cluster 44691680, 52 jobs, all exit 0; same inputs tarball, decay lists and
+seeds as `bibval1`; `ospool/analyze_bibval.py bibval1 --include-local --arm bibval1c_celer`
+→ `ospool/results/bibval1c_analysis.txt`; burst checks `results/bibval1c_{robust,bootdrop}.{py,txt}`)
+
+Paired on 1680 near + 400 far decays, unbiased per muon decay (W_hot = 0.2291):
+
+| per decay | FLUKA | G4 + int | + Celeritas | Celer/FLUKA [68%] | Celer/G4 [68%] | G4/FLUKA [68%] |
+|---|---|---|---|---|---|---|
+| all times, total E (MeV) | 24.1 | 26.9 | 25.2 | 1.05 [0.94, 1.17] | 0.94 [0.83, 1.07] | 1.12 [1.00, 1.24] |
+| in time, total E | 17.6 | 20.3 | 19.2 | 1.09 [0.95, 1.25] | 0.95 [0.81, 1.11] | 1.16 [1.01, 1.31] |
+| n count | 7.59 | 7.55 | 7.83 | 1.03 [0.99, 1.07] | 1.04 [0.98, 1.10] | 0.99 [0.94, 1.05] |
+| γ count | 6.39 | 6.66 | 5.85 | 0.91 [0.83, 1.02] | 0.88 [0.80, 0.96] | 1.04 [0.93, 1.18] |
+| near, total E | 88.6 | 106.9 | 96.3 | 1.09 [0.96, 1.21] | 0.90 [0.79, 1.04] | 1.21 [1.08, 1.34] |
+| far, total E | 4.89 | 3.17 | 4.12 | 0.84 [0.63, 1.16] | 1.30 [0.96, 1.78] | 0.65 [0.46, 0.91] |
+
+- **The 12% (Q28) was mostly fluctuation.** A second G4-side shower sample on the same
+  decays gives 1.05 overall, and both strata move toward FLUKA (near 1.21 → 1.09, far
+  0.65 → 0.84) instead of keeping the opposite split. Dropping the decays that are top 3 in
+  any code: near total E Celer/FLUKA 1.02, G4/FLUKA 1.12. Far: 3 decays carry 26–40% of each
+  code's energy; counts without them agree (γ 1.03–1.09). Caveat: both arms share the FLUKA
+  sample, so a FLUKA fluctuation would appear in both.
+- **Near in-time neutron energy is 1.28 in both arms** (Celer/G4 1.00; 1.13–1.16 without the
+  top-3 decays). Both arms have it, so it is either the shared FLUKA sample or common to both
+  G4 setups; not resolved.
+- **Near photons: Celer/G4 0.91 [0.86, 0.95] once bursts are removed** (γ count; stable from
+  dropping the top 3 to the top 20 per code; decay 438 is again the largest G4 burst). Celeritas
+  is the one closer to FLUKA: Celer/FLUKA 1.07 [1.03, 1.12] against G4/FLUKA 1.18–1.20. The
+  deficit is in-time photons (late 0.96), flat in energy (0.84–0.91 per bin, 5–20 MeV 0.91 on
+  only ~1400 photons). G4 origins of these photons: eBrem 70%, annihilation 17% in RW/LW, as in
+  Q34. Not yet explained.
+- **Handover losses do not look like the cause.** 37,159 e± (22 per near decay, 129 MeV per
+  decay, each ≤ 6 MeV) fail ORANGE initialisation and are killed (Q33), all 3–20+ m from the
+  IP inside quadrupoles (IQF115 58%, IQF1A13 25%); G4 DET_LAT photons have no quadrupole
+  origins in the top volumes. Solenoid: both codes use a uniform 5 T in IP100, so not a field
+  difference.
+- Runtime: median job 54 min (40 decays); jobs on two slow glidein hosts took 3–5 h.
+
+**Q38. Does Celeritas run the beamline on a GPU, and does it match CPU Celeritas?** (2026-12-27;
+handoff step 5. Device black-hole kill `include/CelerBlackHole.hh` + `src/CelerBeamline.cu`;
+CUDA Celeritas with patch 0002 `celeritas/build_celeritas_v114_cuda_safety2.sh`; binary
+`KIND=cuda build_g4v114u_celer_bl.sh` → `build_g4v114u_celer_blcuda`; OSPool arm `celergpu`,
+campaign `bibval1g`, cluster 44721923: near 0–159 + far 0–79, 6 jobs, 65536 slots, all on
+V100-SXM2-16GB with Xeon Gold 6148 hosts; `ospool/results/bibval1g_{gpu_vs_cpu,analysis}.txt`)
+
+- **It runs.** 6/6 jobs exit 0; every job's log shows Celeritas on the GPU, the black-hole tables
+  on the device, 7 black holes, solenoid field, Celeritas SD entries into DET_LAT; device kill
+  tallies come back to the host. The CPU rebuild with the shared executor is bit-identical to
+  `bls2` on decay 6; the CUDA binary in CPU mode gives the same DET_LAT hits as the CPU build.
+- **GPU vs CPU Celeritas, same decays** (different RNG streams and slot counts, so statistical):
+
+| | near, 160 decays: GPU/CPU [68%] | far, 80 decays: GPU/CPU [68%] |
+|---|---|---|
+| all times, total E | 1.02 [0.81, 1.24] | 0.69 [0.44, 0.89] |
+| in time, γ E | 1.00 [0.86, 1.17] | 0.84 [0.52, 1.13] |
+| n count | 0.94 [0.88, 0.99] | 0.91 [0.77, 1.05] |
+| γ count | 0.97 [0.86, 1.11] | 0.80 [0.57, 1.01] |
+
+  Near agrees. Far is burst-dominated as always (Q37); on these 80 far decays CPU Celeritas was
+  1.62× FLUKA in energy and the GPU arm 0.79× FLUKA, so the GPU arm is not the outlier.
+  Unbiased GPU/FLUKA on these decays: energy 1.05 [0.85, 1.25], n count 1.03, γ count 1.35
+  (the far γ burst again).
+- **Handover losses are silent on the GPU.** The CPU build logs each ORANGE initialisation
+  failure (9009 on these 240 decays); the device build logs none, the tracks are still killed by
+  the tracking cut. Counting them on the GPU needs the action diagnostic (G4FLUKA_CELER_DIAG=1).
+- **Time, rough** (different CPUs per arm, not a clean measurement): event loop per job, GPU node
+  over the CPU-Celeritas job on the same decays, 2.3–3.5× (vs EPYC 7452: 2.3; vs Haswell
+  E5-2698 v3: 3.1–3.5). Per decay on V100 + Xeon 6148: near 18.8 s, far 29.9 s, unbiased
+  27.4 s on this sample. Consistent with the ×2.7 ceiling (Q32) and V100 ≈ 90% of it (Q35); the
+  clean same-node number is the Perlmutter throughput test.
+- Open: the CUDA binary aborted once in 15 local CPU-mode runs (glibc sysmalloc assertion during
+  Geant4 physics setup; valgrind clean); no failure on the 6 GPU jobs.

@@ -81,3 +81,8 @@ beamline/fluka_bib_timing/bibtime.inp
 beamline/fluka_src_ref/bibsrc.inp
 beamline/yieldgap/list_sr*.inp
 beamline/yieldgap/fh_sr*.inp
+
+# OSPool staging copies of binaries/tarballs (regenerate via stage_bibval*.sh;
+# the staged*.txt/.sub name files are kept)
+beamline/yieldgap/ospool/stage_celer/
+beamline/yieldgap/ospool/stage_celergpu/

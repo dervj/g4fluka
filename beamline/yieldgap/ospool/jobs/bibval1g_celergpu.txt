@@ -1,0 +1,6 @@
+bibval1g celergpu_hot_o00000_n40 celergpu hot 0 40
+bibval1g celergpu_hot_o00040_n40 celergpu hot 40 40
+bibval1g celergpu_hot_o00080_n40 celergpu hot 80 40
+bibval1g celergpu_hot_o00120_n40 celergpu hot 120 40
+bibval1g celergpu_cold_o00000_n40 celergpu cold 0 40
+bibval1g celergpu_cold_o00040_n40 celergpu cold 40 40

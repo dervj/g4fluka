@@ -1,0 +1,4 @@
+# written by stage_bibval_celer.sh (KIND=cuda) 2026-12-27T19:06:02-06:00 -- included by bibval.sub when CELERGPU is defined
+G4BIN_NAME = g4fluka114ucbg_cd1546f39546
+CELLIB_NAME = celeritas_0.7.0_g4v1142_cuda_safety2_13ec7eacca13.tar.gz
+INPUTS_NAME = bibval_inputs_4a78d7f9bf27.tar.gz

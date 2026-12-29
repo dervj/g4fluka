@@ -3,9 +3,19 @@
 # Submit from beamline/yieldgap/ospool/ after `stage_bibval.sh --osdf`:
 #   condor_submit bibval.sub JOBLIST=jobs/<campaign>_g4.txt
 #   condor_submit bibval.sub JOBLIST=jobs/<campaign>_fluka.txt FLUKA=1
+# Celeritas arm (after `stage_bibval_celer.sh --osdf`; staged_celer.sub):
+#   condor_submit bibval.sub JOBLIST=jobs/<campaign>_celer.txt CELER=1
+# Celeritas GPU arm (after `KIND=cuda stage_bibval_celer.sh --osdf`; staged_celergpu.sub):
+#   condor_submit bibval.sub JOBLIST=jobs/<campaign>_celergpu.txt CELERGPU=1
 # Job-list columns: CAMPAIGN TAG CODE STRATUM OFFSET N (make_bibval_jobs.py).
 # Staged file names (md5-prefixed) come from staged.sub, written by stage_bibval.sh.
-include : staged.sub
+if defined CELERGPU
+  include : staged_celergpu.sub
+elif defined CELER
+  include : staged_celer.sub
+else
+  include : staged.sub
+endif
 OSDF     = osdf:///ospool/uc-shared/project/futurecolliders/jdervan/flukastudy
 G4BIN    = $(OSDF)/$(G4BIN_NAME)
 CELLIB   = $(OSDF)/$(CELLIB_NAME)
@@ -21,6 +31,15 @@ if defined FLUKA
   SITE_REQ       = (HAS_SINGULARITY =?= true)
   MEM_MB         = 2048
   request_disk   = 8GB
+elif defined CELERGPU
+  # CUDA build: runs in the image it was built in; FP64 GPUs only (Celeritas in double precision)
+  +SingularityImage = "/cvmfs/singularity.opensciencegrid.org/htc/rocky:9-cuda-12.6.0"
+  CODE_INPUTS    = $(G4BIN), $(CELLIB), $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
+  SITE_REQ       = (HAS_SINGULARITY =?= true) && (HAS_CVMFS_sft_cern_ch =?= true) \
+                   && regexp("V100|A100|H100", TARGET.GPUs_DeviceName)
+  MEM_MB         = 12288
+  request_disk   = 4GB
+  request_gpus   = 1
 else
   CODE_INPUTS    = $(G4BIN), $(CELLIB), $(OSDF)/fluka_runtime_4-5.2_core.tar.gz
   SITE_REQ       = (HAS_SINGULARITY =?= true) && (HAS_CVMFS_sft_cern_ch =?= true)

@@ -3,7 +3,7 @@
 # (CELERITAS_BIB_LOG.md Q26+; ospool/README.md): FLUKA vs matched G4 + interface,
 # both replaying the same muon-decay e+ list, DET_LAT entries with origin tags.
 #
-# Usage: run_bibval_job.sh <tag> <code g4|fluka> <stratum hot|cold> <offset> <n>
+# Usage: run_bibval_job.sh <tag> <code g4|celer|fluka> <stratum hot|cold> <offset> <n>
 #   stratum hot  = prim_hot6k.csv  (decay z >= -50 m, 22.91% of decays)
 #   stratum cold = prim_cold.csv   (decay z <  -50 m)
 #   offset/n     = first data line / number of decays of that list
@@ -14,6 +14,14 @@
 #         G4FLUKA_BEAMLINE_SYNRAD=1 (FLUKA SYRASTEP twin), STUCKKILL=15, ORIGIN=1.
 #         Same macro and environment as yieldgap/run_g4.sh. Runs in osgvo-el9 with
 #         LCG_110a from CVMFS (bibval.sub).
+# celer : as g4, with Celeritas ON (host CPU, router 6/6/5 MeV, 64 slots): binary
+#         build_g4v114u_celer_bls2 + Celeritas install-0.7.0-g4v1142-cpu-safety2
+#         (staged_celer.sub, stage_bibval_celer.sh). Same seeds as g4; the Geant4
+#         random sequence diverges at the first track handed to Celeritas.
+# celergpu: as celer, Celeritas on the GPU (65536 slots, 524288 initializers): binary
+#         build_g4v114u_celer_blcuda (device black-hole kill) + install-0.7.0-g4v1142-
+#         cuda-safety2 (staged_celergpu.sub, KIND=cuda stage_bibval_celer.sh). Runs in
+#         htc/rocky:9-cuda-12.6.0 on a V100/A100/H100 (bibval.sub CELERGPU=1).
 # fluka : yieldgap/fluka_list_org.x (source_list + mgdraw_origin + stuprf_origin +
 #         usrglo), production input variant yieldgap/list_sron.inp (SR on), as
 #         yieldgap/run_fluka.sh org sron.
@@ -51,29 +59,33 @@ TIMEFORMAT=$'Elapsed (wall) %R s\nUser time %U s\nSystem time %S s'
   echo "host $(hostname) date $(date -Is)"; grep -m1 "model name" /proc/cpuinfo
   echo "inputs_md5 $(md5sum bibval_inputs_*.tar.gz | cut -c1-12)"; } > "$OUT/provenance.txt"
 
-if [[ $CODE == g4 ]]; then
+if [[ $CODE == g4 || $CODE == celer || $CODE == celergpu ]]; then
+  if [[ $CODE == celergpu ]]; then nvidia-smi > "$OUT/nvidia-smi.txt" 2>&1 || site_fail "nvidia-smi failed on $(hostname)"; fi
   set +u; source "$LCGVIEW/setup.sh" > /dev/null 2>&1 || site_fail "cannot source LCG_110a on $(hostname)"; set -u
   tar xzf fluka_runtime_*_core.tar.gz || site_fail "cannot unpack FLUKA runtime"
-  tar xzf celeritas_*_cpu_*.tar.gz || site_fail "cannot unpack Celeritas libraries"
+  tar xzf celeritas_*.tar.gz || site_fail "cannot unpack Celeritas libraries"
   [[ -e g4fluka ]] || mv g4fluka*_* g4fluka
   chmod +x g4fluka
   echo "binary_md5 $(md5sum g4fluka | cut -c1-12)" >> "$OUT/provenance.txt"
   export LD_LIBRARY_PATH="$TOP/celeritas/lib64:$LD_LIBRARY_PATH"
   export PATH="$TOP/fluka/bin:$PATH" FLUKA_PATH="$TOP/fluka" FLUKADATA="$TOP/fluka/data"
   export G4FLUKA_PHYSLIST=interface_allhad G4FLUKA_COALESCE=0 G4FLUKA_HEAVYFRAG=0 G4FLUKA_CAPXS=pr119 G4FLUKA_PHOTONUC=fluka
-  export CELER_DISABLE=1 G4FLUKA_GAMMACUT_KEV=100 G4FLUKA_BEAMLINE_DUMP_S=600
+  [[ $CODE == g4 ]] && export CELER_DISABLE=1
+  export G4FLUKA_GAMMACUT_KEV=100 G4FLUKA_BEAMLINE_DUMP_S=600
   export G4FLUKA_BEAMLINE_SYNRAD=1 G4FLUKA_BEAMLINE_STUCKKILL=15 G4FLUKA_BEAMLINE_ORIGIN=1
   export G4FLUKA_BEAMLINE_PRIMARIES=$TOP/inputs/$PRIM G4FLUKA_BEAMLINE_PRIM_OFFSET=$OFF
   export G4FLUKA_BEAMLINE_GDML=$TOP/inputs/mucoll_mdi_lattice_v0p8.gdml
   export G4FLUKA_BEAMLINE_FIELD=$TOP/inputs/field_table.txt
   export G4FLUKA_BEAMLINE_TRAJ=$TOP/inputs/TRAJb.dat
+  SLOTS="/celer/maxNumTracks 64"
+  [[ $CODE == celergpu ]] && SLOTS=$'/celer/maxNumTracks 65536\n/celer/maxInitializers 524288'
   cd work
   cat > run.mac <<MAC
 /control/verbose 2
 /process/em/UseGeneralProcess false
 /cuts/setLowEdge 100 keV
 /process/em/lowestElectronEnergy 100 keV
-/celer/maxNumTracks 64
+$SLOTS
 /run/initialize
 /process/had/particle_hp/use_NRESP71_model true
 /run/setCutForAGivenParticle gamma 1 nm
@@ -88,7 +100,7 @@ MAC
   cp run.mac time.txt "$OUT/" 2>/dev/null
   [[ $rc == 0 ]] || { tail -n 40 g4.log g4.err; fail "g4fluka exited $rc" 3; }
   # Prove the configuration from the logs.
-  chk() { grep -q -- "$1" "$2" || fail "config check failed: '$1' not in $2" 4; }
+  chk() { grep -qF -- "$1" "$2" || fail "config check failed: '$1' not in $2" 4; }
   chk "Geant4 version Name: geant4-11-04-patch-02" g4.log
   chk "FLUKA inelastic swapped in for" g4.log
   chk "G4FLUKA_PHOTONUC=fluka -- photonNuclear from the FLUKA interface" g4.log
@@ -99,7 +111,22 @@ MAC
   chk "14 fields in 14 lattice cells" g4.log
   grep -q "Lowest e+e- kinetic energy *100 keV" g4.log || fail "config check failed: e+- 100 keV" 4
   grep -q "De-excitation module ignores cuts *0" g4.log || fail "config check failed: de-excitation cuts" 4
-  chk "Disabling Celeritas offloading" g4.err
+  if [[ $CODE == g4 ]]; then
+    chk "Disabling Celeritas offloading" g4.err
+  else
+    if [[ $CODE == celergpu ]]; then
+      chk "Activating Celeritas version 0.7.0 on GPU" g4.err
+      chk "[celer-beamline] black-hole tables on the device" g4.log
+    else
+      chk "Activating Celeritas version 0.7.0 on CPU" g4.err
+    fi
+    chk "Universe 'wl': 0 of 211 volumes without a safety distance" g4.err   # ORANGE patch 0002
+    chk "celer-router active -- e-/e+/gamma to Celeritas only below 6 / 6 / 5 MeV" g4.log
+    chk "[celer-beamline] uniform field (0, 0, 5) T in BP_VAC_lv" g4.log
+    chk "Celeritas entries into DET_LAT_lv via sensitive detector" g4.log
+    nbh=$(grep -c "^\[celer-beamline\] black hole " g4.log)
+    [[ $nbh == 7 ]] || fail "config check failed: $nbh black holes in Celeritas, want 7" 4
+  fi
   [[ -s RunTiming_BIB_mu+.csv ]] || fail "no RunTiming (run incomplete)" 3
   nev=$(grep -E '^[0-9]' RunTiming_BIB_mu+.csv | head -1 | cut -d, -f1)
   [[ $nev == "$N" ]] || fail "RunTiming reports $nev events, want $N" 3
@@ -108,7 +135,8 @@ MAC
   [[ $(wc -l < BIB_hits_BIB_mu+.csv) == $(wc -l < BIB_origin_BIB_mu+.csv) ]] || fail "hits/origin line mismatch" 3
   cp BIB_hits_BIB_mu+.csv BIB_decays_BIB_mu+.csv BIB_origin_BIB_mu+.csv BIB_hardroot_BIB_mu+.csv \
      BIB_synrad_BIB_mu+.csv RunTiming_BIB_mu+.csv "$OUT/"
-  grep -E "STUCKKILL killed|\[timing\]" g4.log > "$OUT/summary.txt"
+  grep -E "STUCKKILL killed|\[timing\]|\[celer-router\]|\[celer-beamline\]" g4.log > "$OUT/summary.txt"
+  [[ -s celeritas.out.json ]] && gzip -c celeritas.out.json > "$OUT/celeritas.out.json.gz"
 elif [[ $CODE == fluka ]]; then
   tar xzf fluka_runtime_*_full.tar.gz || site_fail "cannot unpack FLUKA runtime on $(hostname)"
   export LD_LIBRARY_PATH="$TOP/fluka/rtlib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

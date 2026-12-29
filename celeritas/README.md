@@ -6,7 +6,7 @@ patches. The build scripts expect the source trees next to them:
 | Tree | Contents | Used by |
 |---|---|---|
 | `src-0.7.0/` | v0.7.0 + `patches/0001-*` | `build_celeritas.sh` (G4 11.2.0), `build_celeritas_v114.sh` (CPU), `build_celeritas_v114_cuda.sh` |
-| `src-0.7.0-safety/` | `src-0.7.0` + `patches/0002-*` | `build_celeritas_v114_safety2.sh` (beamline, CPU) |
+| `src-0.7.0-safety/` | `src-0.7.0` + `patches/0002-*` | `build_celeritas_v114_safety2.sh` (beamline, CPU), `build_celeritas_v114_cuda_safety2.sh` (beamline, GPU) |
 
 ```bash
 git clone --branch v0.7.0 https://github.com/celeritas-project/celeritas src-0.7.0
@@ -27,9 +27,10 @@ Run the scripts from this directory (they also check that the trees are patched)
   Urban MSC takes about 7× more e⁻ steps. Required for the beamline.
   `phase0/CELERITAS_BIB_LOG.md` Q31.
 
-**Not yet built with 0002:** the CUDA build. `build_celeritas_v114_cuda.sh` still
-uses `src-0.7.0`; a GPU beamline run needs a CUDA variant on `src-0.7.0-safety`.
+**CUDA with 0002:** `build_celeritas_v114_cuda_safety2.sh` (2026-12-27) builds
+`src-0.7.0-safety` with CUDA for the GPU beamline runs (`phase0/CELERITAS_BIB_LOG.md`
+Q38). `build_celeritas_v114_cuda.sh` still uses `src-0.7.0` (slabs).
 
 The g4fluka side: `../build_g4v114u_celer.sh` (slabs) and
-`../build_g4v114u_celer_bl.sh` (beamline). Point their `CEL=` at the matching
-install prefix.
+`../build_g4v114u_celer_bl.sh` (beamline; `KIND=cuda` for the GPU build). Point
+their `CEL=` at the matching install prefix.

@@ -3,8 +3,10 @@
 #include "CelerBeamline.hh"
 
 #include "BeamlineMode.hh"
+#include "CelerBlackHole.hh"
 
 #include <corecel/sys/ActionRegistry.hh>
+#include <corecel/sys/Device.hh>
 #include <geocel/GeantGeoParams.hh>
 #include <celeritas/global/ActionInterface.hh>
 #include <celeritas/global/ActionLauncher.hh>
@@ -28,67 +30,16 @@
 
 namespace
 {
-// per black-hole volume (index into gNames): [gamma, e-, e+] tracks killed and kinetic energy (MeV)
-struct Tally {
-    std::array<long long, 3> n{};
-    std::array<double, 3> e{};
-};
+using g4fluka_celer::BlackHoleRef;
 std::vector<std::string> gNames;
-std::vector<Tally> gTally;
-
-// Celeritas canonical VolumeId -> index into gNames + 1 (0: not a black hole). Host only.
+// Celeritas canonical VolumeId -> index into gNames + 1 (0: not a black hole)
 std::vector<int> gSlot;
-
-struct BlackHoleExecutor {
-    const int* slot;
-    std::size_t nslot;
-    Tally* tally;
-
-    void operator()(celeritas::CoreTrackView& track) const
-    {
-        auto sim = track.sim();
-        if (sim.status() != celeritas::TrackStatus::alive) return;
-        auto geo = track.geometry();
-        if (geo.is_outside()) return;
-        const celeritas::VolumeId v = geo.volume_id();
-        if (!v || v.unchecked_get() >= nslot) return;
-        const int s = slot[v.unchecked_get()];
-        if (s == 0) return;
-        auto par = track.particle();
-        const double q = par.charge().value();
-        const int ip = q == 0 ? 0 : (q < 0 ? 1 : 2);
-        Tally& t = tally[s - 1];
-        ++t.n[ip];
-        t.e[ip] += par.energy().value();  // MeV
-        // Kill in this step: no along-step (no movement, no MSC/eloss), and
-        // the tracking cut as the post-step action (deposits the energy
-        // locally and sets the status to killed). Step length stays zero, so
-        // the pre-step point the SD sees is the volume entry.
-        sim.along_step_action({});
-        sim.post_step_action(track.tracking_cut_action());
-    }
-};
-
-class BlackHoleAction final : public celeritas::CoreStepActionInterface, public celeritas::ConcreteAction
-{
-public:
-    explicit BlackHoleAction(celeritas::ActionId id)
-        : celeritas::ConcreteAction(id, "g4fluka-black-hole", "kill tracks inside FLUKA black-hole volumes")
-    {}
-
-    void step(const celeritas::CoreParams& params, celeritas::CoreState<celeritas::MemSpace::host>& state) const final
-    {
-        celeritas::launch_core(this->label(), params, state,
-                               celeritas::make_active_track_executor(
-                                   params.ptr<celeritas::MemSpace::native>(), state.ptr(),
-                                   BlackHoleExecutor{gSlot.data(), gSlot.size(), gTally.data()}));
-    }
-    void step(const celeritas::CoreParams&, celeritas::CoreState<celeritas::MemSpace::device>&) const final
-    {
-        throw std::runtime_error("g4fluka-black-hole: no device implementation (CPU Celeritas only)");
-    }
-    celeritas::StepActionOrder order() const final { return celeritas::StepActionOrder::user_pre; }
-};
+// per black-hole volume i and particle p (0 gamma, 1 e-, 2 e+): tracks killed
+// and kinetic energy (MeV), index 3 * i + p; host tables, and copies on the
+// device when Celeritas runs there (summed in Report)
+std::vector<unsigned long long> gCount;
+std::vector<double> gEnergy;
+BlackHoleRef gDevice;
 
 bool Flag(const char* name)
 {
@@ -96,6 +47,25 @@ bool Flag(const char* name)
     return v && *v && std::strcmp(v, "0") != 0;
 }
 }  // namespace
+
+namespace g4fluka_celer
+{
+void BlackHoleAction::step(const celeritas::CoreParams& params,
+                           celeritas::CoreState<celeritas::MemSpace::host>& state) const
+{
+    celeritas::launch_core(this->label(), params, state,
+                           celeritas::make_active_track_executor(params.ptr<celeritas::MemSpace::native>(),
+                                                                 state.ptr(), BlackHoleExecutor{host_}));
+}
+#ifndef G4FLUKA_CELERITAS_CUDA
+void BlackHoleAction::step(const celeritas::CoreParams&, celeritas::CoreState<celeritas::MemSpace::device>&) const
+{
+    throw std::runtime_error("g4fluka-black-hole: no device implementation (build without G4FLUKA_CELERITAS_CUDA)");
+}
+BlackHoleRef UploadDevice(const int*, std::size_t, std::size_t) { return {}; }
+void DownloadDevice(const BlackHoleRef&, std::size_t, unsigned long long*, double*) {}
+#endif
+}  // namespace g4fluka_celer
 
 bool CelerBeamline::Active()
 {
@@ -107,7 +77,6 @@ void CelerBeamline::AddUserActions(const celeritas::CoreParams& params)
     auto geo = celeritas::global_geant_geo().lock();
     if (!geo) throw std::runtime_error("g4fluka-black-hole: no Geant4 geometry registered with Celeritas");
     gNames.clear();
-    gTally.clear();
     gSlot.clear();
     for (const G4LogicalVolume* lv : BeamlineMode::BlackHoleVolumes()) {
         const celeritas::VolumeId id = geo->geant_to_id(*lv);
@@ -118,9 +87,16 @@ void CelerBeamline::AddUserActions(const celeritas::CoreParams& params)
         G4cout << "[celer-beamline] black hole " << lv->GetName() << " -> Celeritas volume " << id.unchecked_get()
                << G4endl;
     }
-    gTally.resize(gNames.size());
+    const std::size_t ntally = 3 * gNames.size();
+    gCount.assign(ntally, 0);
+    gEnergy.assign(ntally, 0.0);
+    const BlackHoleRef host{gSlot.data(), gSlot.size(), gCount.data(), gEnergy.data()};
+    if (celeritas::device()) {
+        gDevice = g4fluka_celer::UploadDevice(gSlot.data(), gSlot.size(), ntally);
+        G4cout << "[celer-beamline] black-hole tables on the device" << G4endl;
+    }
     auto& reg = *params.action_reg();
-    reg.insert(std::make_shared<BlackHoleAction>(reg.next_id()));
+    reg.insert(std::make_shared<g4fluka_celer::BlackHoleAction>(reg.next_id(), host, gDevice));
     G4cout << "[celer-beamline] black-hole action added (" << gNames.size() << " volumes, order user_pre)" << G4endl;
     // G4FLUKA_CELER_DIAG=1: post-step action counts by particle and steps per
     // track (celeritas.out.json); timing diagnostic only
@@ -134,11 +110,19 @@ void CelerBeamline::AddUserActions(const celeritas::CoreParams& params)
 void CelerBeamline::Report()
 {
     const char* kN[3] = {"gamma", "e-", "e+"};
+    std::vector<unsigned long long> n(gCount);
+    std::vector<double> e(gEnergy);
+    if (gDevice.count) {
+        std::vector<unsigned long long> dn(n.size());
+        std::vector<double> de(e.size());
+        g4fluka_celer::DownloadDevice(gDevice, n.size(), dn.data(), de.data());
+        for (std::size_t k = 0; k < n.size(); ++k) n[k] += dn[k], e[k] += de[k];
+    }
     for (std::size_t i = 0; i < gNames.size(); ++i)
         for (int p = 0; p < 3; ++p)
-            if (gTally[i].n[p])
-                G4cout << "[celer-beamline] killed in " << gNames[i] << ": " << kN[p] << " " << gTally[i].n[p]
-                       << " tracks, " << gTally[i].e[p] << " MeV" << G4endl;
+            if (n[3 * i + p])
+                G4cout << "[celer-beamline] killed in " << gNames[i] << ": " << kN[p] << " " << n[3 * i + p]
+                       << " tracks, " << e[3 * i + p] << " MeV" << G4endl;
     BeamlineMode::ReportCelerEntries();
 }
 #endif

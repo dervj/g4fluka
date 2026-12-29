@@ -142,11 +142,51 @@ python3 analyze_bibval.py bibval1 --include-local
 python3 ../analyze_origin.py bibval1_fluka_hot,bibval1_g4_hot   # origin / hard-root tables
 ```
 
+## Celeritas arm: `bibval1c` (prepared 2026-12-26)
+
+Handoff step 6 of `phase0/CELERITAS_BEAMLINE_HANDOFF.md`: G4 + interface + Celeritas
+directly against FLUKA, on the decays of `bibval1`.
+
+- **Same decays, inputs and seeds** as `bibval1`: `stage_bibval_celer.sh` reuses the
+  bibval1 inputs tarball (`bibval_inputs_4a78d7f9bf27`), so GDML, field table and decay
+  lists are byte-identical. Seeds depend only on stratum and offset, as before.
+- **Near decays 0–1679 and far 0–399** (52 jobs × 40), including near 0–79, which
+  bibval1 ran locally. The whole arm uses one binary; the local Celeritas runs of
+  Q30–Q36 mixed patch v1 and v2.
+- **Binary** `g4fluka114ucb_c005ac5e2a52` = `build_g4v114u_celer_bls2` (the Q30–Q36
+  binary; source unchanged since except comments), with the Celeritas libraries
+  `install-0.7.0-g4v1142-cpu-safety2` (ORANGE patch 0002). Celeritas on the host CPU,
+  router 6/6/5 MeV, 64 slots.
+- **Independent shower sample.** Celeritas cannot change DET_LAT output in expectation
+  (Q30), and the Geant4 random sequence diverges at the first track handed to
+  Celeritas. So besides Celeritas vs FLUKA, this arm is a second Geant4-side sample
+  of the same e⁺, which tests how much of the bibval1 energy ratio (1.12) and its
+  near/far split is shower-to-shower fluctuation.
+- **Job checks** (exit 4 otherwise): everything of the g4 arm except "Celeritas
+  disabled", plus Celeritas 0.7.0 active on CPU, patch 0002 active (0 of 211 world
+  volumes without safety), router 6/6/5, solenoid field in Celeritas, Celeritas
+  DET_LAT SD, 7 black holes in Celeritas. The summary keeps the `[celer-router]` and
+  `[celer-beamline]` counters, and `celeritas.out.json` is kept.
+- **Cost:** about 48 CPU s per unbiased decay (Q32) → about 28 CPU-h, 35–60 min per
+  job. Memory as the g4 arm (8 GB requested).
+
+```bash
+cd g4fluka/beamline/yieldgap/ospool
+./stage_bibval_celer.sh --osdf               # copies 2 new files (~56 MB) to /ospool/.../flukastudy
+./make_bibval_jobs.py bibval1c --codes celer --hot 0:1680 --cold 0:400
+condor_submit bibval.sub JOBLIST=jobs/bibval1c_celer.txt CELER=1
+# when done:
+./collect_bibval.py bibval1c
+```
+
+Analysis: pair `bibval1c_celer_{hot,cold}` with `bibval1_fluka_*` and `bibval1_g4_*`
+(near 0–79: `fl_sron`, `g4_sr1sk15`), recombined with W_hot = 0.2291.
+
 ## Not covered by this campaign
 
-- **Celeritas on.** These are CPU Geant4 runs with Celeritas disabled. Whether
-  offloading e±/γ below 5–6 MeV changes DET_LAT output needs a separate GPU check
-  (host-Celeritas or GPU jobs on a subset of decays; ask first).
+- **Celeritas on a GPU.** The `bibval1c` arm runs Celeritas on the host CPU, which
+  has the same physics as the GPU build (slab check: 1.000). GPU jobs need the CUDA
+  build with patch 0002 and a device black-hole action (handoff step 5).
 - **μ⁻ beam and other BIB sources** (pairs, halo): the campaign is μ⁺ decays only,
   as in the FLUKA production input.
 - **The timing redo** (Q21/Q23 with SR + STUCKKILL=15) runs locally, as handoff

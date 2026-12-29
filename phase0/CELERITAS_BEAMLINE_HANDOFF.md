@@ -13,6 +13,7 @@ Paths are relative to `/scratch/jdervan/flukastudy/g4fluka/` unless absolute.
 - **Question 1:** yes. On 320 paired near decays the DET_LAT output matches Celeritas off within statistics (n count 1.10 [1.02, 1.17], γ count 0.86 [0.74, 1.02]; spectra same). Far stratum (120 decays) inconclusive.
 - **Question 2 (host):** per unbiased decay, G4 + int 52.7 s, + host Celeritas 47.8 s (×1.10), Geant4-side floor with the real router 19.3 s → GPU ceiling ×2.7; FLUKA 99.5 s. ORANGE track initialisation (18–25 µs per handed-over track) limits host Celeritas.
 - **Open, ask first:** step 5 (GPU: needs the patch in the CUDA build, a CUDA black-hole kernel, beamline staging) and step 6 (OSPool Celeritas arm of `bibval1`). Queued locally: v2 far 0–119 and near 320–679 (`beamline/yieldgap/queue_q30b.txt`).
+- **2026-12-26:** v2 runs analysed (log Q36: near 640 OK, far untested). Step 6 submitted 2026-12-26 (OSPool cluster 44691680, user-approved): campaign `bibval1c` (52 jobs, near 0–1679 + far 0–399, same inputs tarball and seeds as `bibval1`), `ospool/stage_bibval_celer.sh`, `run_bibval_job.sh` code `celer`, `analyze_bibval.py --arm bibval1c_celer`; README section "Celeritas arm". Smoke tests in the job image: near 0–1 bit-identical to the local run, far 0–1 OK, near 6 and 322 wrote Celeritas SD entries with origin lines; all checks pass. **2026-12-27: step 5 done (log Q38): GPU beamline runs, near matches CPU Celeritas; cluster 44721923.**
 
 ## Why
 
