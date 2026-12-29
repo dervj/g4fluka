@@ -36,11 +36,17 @@
 //                              scored entry, BIB_origin_*.csv (same order as BIB_hits)
 //   G4FLUKA_BEAMLINE_SYNRAD=1  synchrotron radiation (BeamlineSynRad.hh);
 //                              per-event photon summary in BIB_synrad_*.csv
+//   G4FLUKA_BEAMLINE_CUTS=<file>  per-region gamma/e-/e+ transport thresholds
+//                              (FLUKA EMFCUT twin; BeamlineCuts.hh), Geant4 and Celeritas
+//   G4FLUKA_BEAMLINE_BLACKHOLES=<glob>,...  FlukaRegion globs that are the black
+//                              holes instead of the GDML FlukaBlackHole=1 volumes
+//                              ('+' prefix: in addition to them)
 //   G4FLUKA_BEAMLINE_TRACE=N   write the first N steps to BIB_trace.csv
 //                              (flushed per step; geometry debugging; positions mm,
 //                              energy MeV, last field = G4StepStatus)
-// Geometry: every volume with GDML aux FlukaBlackHole=1 kills tracks that
-// enter it (FLUKA BLCKHOLE); entries into the scored region are written first.
+// Geometry: every volume with GDML aux FlukaBlackHole=1 (or matching
+// G4FLUKA_BEAMLINE_BLACKHOLES) kills tracks that enter it (FLUKA BLCKHOLE);
+// entries into the scored region are written first.
 // Celeritas (CPU build, CELER_DISABLE unset): a Celeritas action kills its
 // tracks inside the black holes, and a sensitive detector on the scored volume
 // writes their entries to BIB_hits (decay 0 with one decay per event, else -1;

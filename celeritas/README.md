@@ -16,6 +16,8 @@ cp -a src-0.7.0 src-0.7.0-safety
 ```
 
 Run the scripts from this directory (they also check that the trees are patched).
+`cmake-stubs/` (FindMotif, FindEXPAT, g4vg-no-tests) works around LCG_110a's Geant4 config in the
+EL9 images. `../beamline/framework/build.sh celeritas` does the clone, patches and build in one step.
 
 ## Patches
 

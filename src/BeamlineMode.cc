@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "BeamlineMode.hh"
 
+#include "BeamlineCuts.hh"
 #include "BeamlineField.hh"
 #ifdef G4FLUKA_CELERITAS
 #include "CelerBeamline.hh"
@@ -43,6 +44,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+
+#include <fnmatch.h>
 
 namespace
 {
@@ -401,6 +404,7 @@ void BeamlineMode::EndRun(const std::string& tag)
     if (gHits) std::fclose(gHits);
     if (gDecayFile) std::fclose(gDecayFile);
     gHits = gDecayFile = nullptr;
+    BeamlineCuts::Report();
     gTag = tag;
     WriteTime();
 }
@@ -412,13 +416,28 @@ G4VPhysicalVolume* BeamlineDetector::Construct()
     gGdml.SetOverlapCheck(false);
     gGdml.Read(file, false);
     const std::string score = Env("G4FLUKA_BEAMLINE_SCORE", "DET_LAT");
+    // G4FLUKA_BEAMLINE_BLACKHOLES=<glob>,... (FlukaRegion names): these regions
+    // are the black holes instead of the GDML FlukaBlackHole=1 volumes; with a
+    // leading '+', in addition to them
+    std::string bhSpec = Env("G4FLUKA_BEAMLINE_BLACKHOLES");
+    const bool bhAdd = !bhSpec.empty() && bhSpec[0] == '+';
+    if (bhAdd) bhSpec.erase(0, 1);
+    std::vector<std::string> bhGlobs;
+    {
+        std::stringstream bs(bhSpec);
+        for (std::string g; std::getline(bs, g, ',');)
+            if (!g.empty()) bhGlobs.push_back(g);
+    }
     for (const G4LogicalVolume* lv : *G4LogicalVolumeStore::GetInstance()) {
         std::string region, bh;
         for (const auto& a : gGdml.GetVolumeAuxiliaryInformation(const_cast<G4LogicalVolume*>(lv))) {
             if (a.type == "FlukaRegion") region = a.value;
             if (a.type == "FlukaBlackHole") bh = a.value;
         }
-        if (bh == "1") gBlackHoles.insert(lv);
+        bool isBh = bh == "1" && (bhGlobs.empty() || bhAdd);
+        for (const auto& g : bhGlobs)
+            if (!region.empty() && fnmatch(g.c_str(), region.c_str(), 0) == 0) isBh = true;
+        if (isBh) gBlackHoles.insert(lv);
         if (region == score) {
             if (gScoreLV) G4Exception("BeamlineDetector", "score2", FatalException, ("two volumes for " + score).c_str());
             gScoreLV = lv;
@@ -439,6 +458,10 @@ G4VPhysicalVolume* BeamlineDetector::Construct()
     G4cout << "*** g4fluka: beamline mode -- " << file << "; " << gBlackHoles.size()
            << " black-hole volumes; entries recorded into " << score
            << (gBlackHoles.count(gScoreLV) ? " (black hole)" : "") << " ***" << G4endl;
+    if (!bhGlobs.empty())
+        G4cout << "*** g4fluka: black holes from G4FLUKA_BEAMLINE_BLACKHOLES=" << Env("G4FLUKA_BEAMLINE_BLACKHOLES")
+               << (bhAdd ? " (added to the GDML ones)" : " (GDML FlukaBlackHole tags ignored)") << " ***" << G4endl;
+    BeamlineCuts::Configure(gGdml);
     return gGdml.GetWorldVolume();
 }
 
@@ -591,6 +614,10 @@ void BeamlinePrimaryGenerator::GeneratePrimaries(G4Event* evt)
 void BeamlineTrackingAction::PreUserTrackingAction(const G4Track* track)
 {
     TrackingAction::PreUserTrackingAction(track);
+    // region thresholds at creation (FLUKA discards a particle produced below the
+    // cutoff of its region): stopped before its first step
+    if (BeamlineCuts::Active() && track->GetVolume())
+        BeamlineCuts::Apply(const_cast<G4Track*>(track), track->GetVolume()->GetLogicalVolume());
     const int ev = CurrentEvent();
     if (ev != gRootEvent) {
         gRoot.clear();
@@ -802,6 +829,8 @@ void BeamlineSteppingAction::UserSteppingAction(const G4Step* step)
             return;
         }
     }
+    if (pv && t->GetTrackStatus() == fAlive && BeamlineCuts::Active() && BeamlineCuts::Apply(t, pv->GetLogicalVolume()))
+        return;
 
     if (gGammaCut > 0. && t->GetDefinition() == G4Gamma::Definition() && t->GetTrackStatus() == fAlive
         && t->GetKineticEnergy() < gGammaCut)

@@ -2,10 +2,19 @@ cmake_minimum_required(VERSION 3.16)
 project(G4FlukaComparison)
 
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CUDA_STANDARD 17)
 
-# Find Geant4 — adjust the path if needed
-find_package(Geant4 REQUIRED ui_all vis_all)
+# Batch build (no UI/vis; the beamline framework and all OSPool/Perlmutter jobs):
+# only needs Geant4 with GDML. Interactive builds keep ui_all vis_all.
+set(G4FLUKA_BATCH OFF CACHE BOOL "Batch-only executable (no UI/vis)")
+if(G4FLUKA_BATCH)
+    find_package(Geant4 REQUIRED gdml)
+    add_definitions(-DG4FLUKA_BATCH)
+else()
+    find_package(Geant4 REQUIRED ui_all vis_all gdml)
+endif()
 include(${Geant4_USE_FILE})
+set(G4FLUKA_PROBES ON CACHE BOOL "Also build the xsprobe/gnxsprobe cross-section probes")
 
 #----------------------------------------------------------------------------
 # FLUKA.CERN interface (optional): swaps neutronInelastic/protonInelastic
@@ -46,13 +55,19 @@ set(G4FLUKA_LEAN OFF CACHE BOOL "Compile out diagnostic tallies (timing benchmar
 # Implies the lean build; slab-exit spectra move to BoundarySD on DSTREG,
 # because offloaded tracks never reach SteppingAction. Use its own build dir
 # (build_celer*), with Celeritas_DIR pointing at a Celeritas >= 0.7 install
-# built against the same Geant4.
+# built against the same Geant4. A CUDA Celeritas (CELERITAS_USE_CUDA) also
+# compiles src/CelerBeamline.cu, the device side of the beamline black-hole
+# kill (CelerBlackHole.hh), for Celeritas's CMAKE_CUDA_ARCHITECTURES.
 set(G4FLUKA_CELERITAS OFF CACHE BOOL "Offload EM to Celeritas")
 if(G4FLUKA_CELERITAS)
     message(STATUS "G4FLUKA_CELERITAS=ON : EM offload to Celeritas (implies G4FLUKA_LEAN)")
     set(G4FLUKA_LEAN ON CACHE BOOL "Compile out diagnostic tallies (timing benchmark)" FORCE)
-    find_package(Celeritas 0.7 REQUIRED)
+    find_package(Celeritas 0.7 REQUIRED)  # enables CUDA when Celeritas has it
     add_definitions(-DG4FLUKA_CELERITAS -DG4FLUKA_BOUNDARY_SD)
+    if(CELERITAS_USE_CUDA)
+        message(STATUS "Celeritas has CUDA (${CMAKE_CUDA_ARCHITECTURES}): device black-hole kernel")
+        add_definitions(-DG4FLUKA_CELERITAS_CUDA)
+    endif()
 endif()
 if(G4FLUKA_LEAN)
     message(STATUS "G4FLUKA_LEAN=ON : diagnostic tallies compiled out")
@@ -68,15 +83,27 @@ endif()
 # Sources
 file(GLOB SOURCES ${PROJECT_SOURCE_DIR}/src/*.cc)
 
+if(G4FLUKA_CELERITAS AND CELERITAS_USE_CUDA)
+    list(APPEND SOURCES ${PROJECT_SOURCE_DIR}/src/CelerBeamline.cu)
+endif()
+
+if(G4FLUKA_BATCH)
+    # no UI or vis libraries (as geant4-config --libs-without-gui): LCG's EL9
+    # G4interfaces needs Motif (libXm), absent there, and the vis drivers need it
+    list(FILTER Geant4_LIBRARIES EXCLUDE REGEX
+         "G4(interfaces|vis_management|ToolsSG|FR|RayTracer|Tree|VRML|GMocren|modeling|OpenGL|OpenInventor|Qt3D|Vtk)")
+endif()
+
 add_executable(g4fluka g4fluka.cc ${SOURCES})
 target_link_libraries(g4fluka ${Geant4_LIBRARIES})
 if(G4FLUKA_CELERITAS)
-    # celeritas_target_link_libraries handles CUDA device linking when
-    # Celeritas was built with CUDA; plain linking otherwise
+    # Celeritas::accel = Geant4 integration (TrackingManagerIntegration); it
+    # pulls in celeritas/orange/geocel/corecel. celeritas_target_link_libraries
+    # handles CUDA device linking when Celeritas was built with CUDA.
     if(COMMAND celeritas_target_link_libraries)
-        celeritas_target_link_libraries(g4fluka Celeritas::G4)
+        celeritas_target_link_libraries(g4fluka Celeritas::accel)
     else()
-        target_link_libraries(g4fluka Celeritas::G4)
+        target_link_libraries(g4fluka Celeritas::accel)
     endif()
 endif()
 if(G4_USE_FLUKA)
@@ -102,6 +129,7 @@ foreach(_mac ${MACROS})
 endforeach()
 
 # Cross-section probe (neutron in W, native vs FLUKA-interface data sets)
+if(G4FLUKA_PROBES)
 add_executable(xsprobe probe/xsprobe.cc ${SOURCES})
 target_link_libraries(xsprobe ${Geant4_LIBRARIES})
 if(G4_USE_FLUKA)
@@ -113,4 +141,5 @@ target_link_libraries(gnxsprobe ${Geant4_LIBRARIES})
 if(G4_USE_FLUKA)
     target_link_libraries(gnxsprobe ${FLUKAInterface_LIBRARIES}
         -L$ENV{FLUKA_LIB_DIR} -lgeometry -ldata -lmath -ltool -lz -lpthread)
+endif()
 endif()

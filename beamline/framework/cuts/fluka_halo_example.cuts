@@ -1,0 +1,12 @@
+# fluka_halo_example.cuts -- EXAMPLE of a region-dependent table, after the FLUKA
+# input's PHYSICS_HALO variant (EMFCUT HIGHCUT 5 MeV on OUTERr..@LASTREG, LOWCUT
+# 100 keV on IP100 and DET_LAT..DET_CHAM, PROD-CUT 100 keV in INERM180/BORETH).
+# FLUKA region ranges (A..B in input order) have no glob equivalent: the IP
+# regions are listed by name here; check them against the FLUKA input before use.
+# Production thresholds stay global in Geant4 (the table minimum, 100 keV).
+# selector          gamma  e-    e+    [keV]; later lines override earlier ones
+*                   5000   5000  5000
+region:IP100        100    100   100
+region:DET_*        100    100   100
+material:INERM180   100    100   100
+material:BORETH     100    100   100

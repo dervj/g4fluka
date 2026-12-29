@@ -5,7 +5,7 @@
 # as a volume-restricted uniform field, and the plain-Geant4 diagnostic
 # G4FLUKA_BEAMLINE_MAGNET_FIELDFREE_MEV. With CELER_DISABLE=1 and that variable
 # unset the run is the syn2 run.
-# Recompiles BeamlineMode.o, BeamlineField.o, CelerBeamline.o and g4fluka.o; every
+# Recompiles BeamlineMode.o, BeamlineField.o, BeamlineCuts.o, CelerBeamline.o and g4fluka.o; every
 # other object is copied from build_g4v114u_celer_syn2 (none of them includes Celeritas
 # headers). OUT=<dir> builds elsewhere; CEL=<install> picks the Celeritas install.
 # The bibval1c binary is OUT=build_g4v114u_celer_bls2 CEL=<..>/install-0.7.0-g4v1142-cpu-safety2.
@@ -15,7 +15,7 @@
 # ORANGE only, no G4VG) inside the htc/rocky:9-cuda-12.6.0 image, defines
 # G4FLUKA_CELERITAS_CUDA and compiles src/CelerBeamline.cu (device black-hole kill)
 # with nvcc for sm_70/80/90 (V100, A100, H100). Default OUT build_g4v114u_celer_blcuda.
-# GPU jobs run in that image.
+# GPU jobs run in that image. Superseded 2026-12-29 by beamline/framework/build.sh (CMake).
 set -euo pipefail
 cd "$(dirname "$0")"
 TOP=$(cd .. && pwd)
@@ -53,7 +53,7 @@ apptainer exec -B /cvmfs -B "$TOP" "$IMAGE" bash -c "
   INC=\$(for d in \$FLUKAInterface_INCLUDE_DIR; do printf -- ' -I%s' \$d; done)
   CXXFLAGS=\"\$(geant4-config --cflags) -std=c++17 -O2 -DG4FLUKA_BATCH -DG4_USE_FLUKA $CELDEFS -Iinclude \$INC\"
   LIBS=\"\$(geant4-config --libs-without-gui | sed 's/ -lG4interfaces//') \$(ls \$(dirname \$(command -v geant4-config))/../lib/libxerces-c-3*.so | head -1)\"
-  for f in src/BeamlineMode.cc src/BeamlineField.cc src/CelerBeamline.cc g4fluka.cc; do
+  for f in src/BeamlineMode.cc src/BeamlineField.cc src/BeamlineCuts.cc src/CelerBeamline.cc g4fluka.cc; do
     g++ \$CXXFLAGS -c \$f -o $OUT/\$(basename \${f%.cc}).o &
   done
   wait

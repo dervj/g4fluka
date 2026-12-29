@@ -1370,3 +1370,35 @@ V100-SXM2-16GB with Xeon Gold 6148 hosts; `ospool/results/bibval1g_{gpu_vs_cpu,a
   clean same-node number is the Perlmutter throughput test.
 - Open: the CUDA binary aborted once in 15 local CPU-mode runs (glibc sysmalloc assertion during
   Geant4 physics setup; valgrind clean); no failure on the 6 GPU jobs.
+
+**Q39. Can the beamline + Celeritas setup be built and run as a configurable framework, portable
+to Perlmutter, and does it reproduce the validated binaries?** (2026-12-29; plan step 3,
+framework hardening. `beamline/framework/` (README), `CMakeLists.txt`, `include/BeamlineCuts.hh`)
+
+- **Build.** One CMake build replaces the incremental shell chain (`build_g4v114u_celer_*.sh`,
+  which copy objects between build dirs): `beamline/framework/build.sh [--kind cpu|gpu]
+  interface celeritas g4fluka`. CMake fixes: batch option without UI/vis libraries (LCG's EL9
+  `G4interfaces` and the vis drivers need Motif), `gdml` component, `Celeritas::accel` (the old
+  `Celeritas::G4` target does not exist in 0.7), `src/CelerBeamline.cu` compiled when Celeritas
+  has CUDA (sm_70/80/90 from the Celeritas config). The FLUKA interface we use is byte-identical
+  to Geant4 11.4.2's own `FlukaCern/FlukaInterface` example, so the build takes it from there;
+  `celeritas/cmake-stubs/` (Motif/EXPAT stubs for LCG's Geant4 config) is now in the repo.
+- **Run.** `beamline/framework/run_bib.sh <config.cfg> [KEY=VALUE ...]`: all paths and switches
+  from a config (`configs/matched.cfg`, `bibval_near.cfg`), site profiles for the stack
+  (`sites/local.sh` apptainer + LCG_110a, `ospool.sh`, `perlmutter.sh` template, untested),
+  config checks derived from the inputs (black holes counted from the GDML, fields from the
+  table, ORANGE safety line for any volume count) instead of the hard-coded 7 / 14.
+- **Identity.** CMake CPU binary + `run_bib.sh`, decay 6 of the near list, CPU Celeritas: hits,
+  origin, hardroot, decays, SR and kill tallies bit-identical to `bls3` (OSPool mock job). The
+  CMake CUDA binary in CPU mode: also bit-identical (origin included). The CUDA kernel path was
+  not rerun on a GPU after the cut-table change.
+- **Region cuts** (`G4FLUKA_BEAMLINE_CUTS`, FLUKA EMFCUT twin): rules by FlukaRegion /
+  FlukaMaterial / volume glob, γ/e⁻/e⁺ kinetic thresholds; Geant4 stops a particle at creation
+  (FLUKA discards it at production) or after a step below its volume's value; Celeritas applies
+  the same table in the black-hole kernel (rows with +inf = black holes). Black holes can also be
+  set by region glob (`G4FLUKA_BEAMLINE_BLACKHOLES`). Test with the example PHYSICS_HALO-like
+  table (5 MeV everywhere, 100 keV in IP100/DET_*/INERM180/BORETH), decay 6: Geant4 only stops
+  0.70 M γ, 0.60 M e⁻, 0.09 M e⁺, 394 DET_LAT entries; with CPU Celeritas the kernel kills
+  0.60 M γ, 0.57 M e⁻, 0.04 M e⁺, 388 entries (default 100 keV: 439). Without the at-creation
+  kill Geant4 gave 340 entries (sub-threshold particles stepped into the IP region first).
+- Not touched: the bibval OSPool scripts (validated record), near-decay weighting (on hold).

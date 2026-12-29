@@ -1,0 +1,7 @@
+# fluka_decay.cuts -- FLUKA BIB input, PHYSICS_DECAY variant (the production and
+# validation setting): EMFCUT -1E-4 1E-4 on all regions, i.e. 100 keV kinetic for
+# e+- and photons everywhere. Same as GLOBAL_CUT_KEV=100 in Geant4; with this
+# table Celeritas also stops photons below 100 keV (without it Celeritas tracks
+# them to its own cutoff and they are only dropped at scoring).
+# selector   gamma  e-   e+    [keV]
+*            100    100  100

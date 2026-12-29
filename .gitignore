@@ -86,3 +86,4 @@ beamline/yieldgap/fh_sr*.inp
 # the staged*.txt/.sub name files are kept)
 beamline/yieldgap/ospool/stage_celer/
 beamline/yieldgap/ospool/stage_celergpu/
+build_bib*/

@@ -11,7 +11,10 @@
 //   every alive track whose current volume is a black hole: the along-step
 //   action is cleared and the post-step action set to the tracking cut, so the
 //   track is killed in the first step it starts inside the volume, with zero
-//   step length. Host (CPU) state only; a device version needs a CUDA kernel.
+//   step length. The same action applies the region thresholds of
+//   BeamlineCuts.hh (kill when the kinetic energy is below the volume's value),
+//   one table: black holes are rows with an infinite threshold
+//   (CelerBlackHole.hh). Host and, in a CUDA build, device (CelerBeamline.cu).
 // * DET_LAT entries. The pre-step point of that first step is the entry point
 //   (energy, position, direction, time), i.e. what BeamlineSteppingAction
 //   writes for a Geant4 track at its crossing step. BeamlineMode attaches a

@@ -1,5 +1,6 @@
 #pragma once
-// CelerBlackHole -- the per-track black-hole kill of CelerBeamline.hh, shared by
+// CelerBlackHole -- the per-track volume kill of CelerBeamline.hh (black holes and
+// the region thresholds of BeamlineCuts.hh), shared by
 // the host action (src/CelerBeamline.cc, g++) and the device action
 // (src/CelerBeamline.cu, nvcc; only in a CUDA build, G4FLUKA_CELERITAS_CUDA).
 // Celeritas headers only, no Geant4, so it compiles in both.
@@ -14,11 +15,14 @@
 namespace g4fluka_celer
 {
 // What the kernel needs, all in the memory space it runs in.
-//   slot[v]: Celeritas canonical VolumeId v -> black-hole index + 1 (0: not one)
-//   count[3 * i + p], energy[3 * i + p]: black hole i, p = 0 gamma, 1 e-, 2 e+
+//   slot[v]: Celeritas canonical VolumeId v -> kill-table row + 1 (0: none)
+//   cut[3 * i + p]: row i, p = 0 gamma, 1 e-, 2 e+: kill below this kinetic
+//     energy (MeV); +inf for a black hole, 0 for no threshold
+//   count[3 * i + p], energy[3 * i + p]: tracks killed and their energy (MeV)
 struct BlackHoleRef {
     const int* slot{nullptr};
     std::size_t nslot{0};
+    const double* cut{nullptr};
     unsigned long long* count{nullptr};
     double* energy{nullptr};  // MeV
 };
@@ -39,8 +43,10 @@ struct BlackHoleExecutor {
         auto par = track.particle();
         const double q = par.charge().value();
         const int k = 3 * (s - 1) + (q == 0 ? 0 : (q < 0 ? 1 : 2));
+        const double e = par.energy().value();
+        if (!(e < ref.cut[k])) return;
         celeritas::atomic_add(ref.count + k, 1ull);
-        celeritas::atomic_add(ref.energy + k, static_cast<double>(par.energy().value()));
+        celeritas::atomic_add(ref.energy + k, e);
         // Kill in this step: no along-step (no movement, no MSC/eloss), and the
         // tracking cut as the post-step action (deposits the energy locally and
         // sets the status to killed). Step length stays zero, so the pre-step
@@ -56,7 +62,7 @@ class BlackHoleAction final : public celeritas::CoreStepActionInterface, public 
 {
 public:
     BlackHoleAction(celeritas::ActionId id, BlackHoleRef host, BlackHoleRef device)
-        : celeritas::ConcreteAction(id, "g4fluka-black-hole", "kill tracks inside FLUKA black-hole volumes"),
+        : celeritas::ConcreteAction(id, "g4fluka-black-hole", "kill tracks in FLUKA black holes and below region thresholds"),
           host_(host), device_(device)
     {}
     void step(const celeritas::CoreParams& params, celeritas::CoreState<celeritas::MemSpace::host>& state) const final;
@@ -67,9 +73,10 @@ private:
     BlackHoleRef host_, device_;
 };
 
-// Device memory for the kill tables (CelerBeamline.cu). Without a CUDA build:
-// Upload returns an empty ref (and the device step throws), Download is a no-op.
-BlackHoleRef UploadDevice(const int* slot, std::size_t nslot, std::size_t ntally);
+// Device memory for the kill tables (CelerBeamline.cu), ntally = 3 * rows. Without
+// a CUDA build: Upload returns an empty ref (and the device step throws), Download
+// is a no-op.
+BlackHoleRef UploadDevice(const int* slot, std::size_t nslot, const double* cut, std::size_t ntally);
 void DownloadDevice(const BlackHoleRef& dev, std::size_t ntally, unsigned long long* count, double* energy);
 }  // namespace g4fluka_celer
 #endif
