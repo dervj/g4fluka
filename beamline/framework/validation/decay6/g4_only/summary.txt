@@ -1,0 +1,6 @@
+[timing] event_loop nevents=1 cpu_s=93.48886 wall_s=96.014373893 warm_nevents=0 warm_cpu_s=0 warm_wall_s=0 primaries_per_event=1
+*** g4fluka: STUCKKILL killed 11 tracks, kinetic energy 8.4455337632117 MeV in total ***
+[celer-router] thresholds (MeV): gamma 6, e- 6, e+ 5
+[celer-router] gamma: to_celeritas 0 geant4_tracked 0 demoted 0 energy_to_celeritas_MeV 0
+[celer-router] e-: to_celeritas 0 geant4_tracked 0 demoted 0 energy_to_celeritas_MeV 0
+[celer-router] e+: to_celeritas 0 geant4_tracked 0 demoted 0 energy_to_celeritas_MeV 0

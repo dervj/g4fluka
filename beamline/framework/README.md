@@ -13,6 +13,7 @@ low-energy e⁻/e⁺/γ on the CPU or on a GPU. This is the configuration valida
 | `configs/*.cfg` | Run configurations (bash `KEY=VALUE`) |
 | `cuts/*.cuts` | Per-region γ/e⁻/e⁺ thresholds (the twin of FLUKA's EMFCUT) |
 | `sites/*.sh` | How to get the software stack on a machine (container, setup) |
+| `validation/` | Per-decay reference of the validated arms (`ref_perdecay.csv`), `compare.py` for new runs, decay-6 identity references |
 
 ## Build
 
@@ -105,7 +106,7 @@ How the table is applied:
 |---|---|
 | `local` | The cluster this was developed on: apptainer, the OSPool images, LCG_110a from CVMFS. Tested. |
 | `ospool` | Inside an OSPool job, where HTCondor has already started the image. |
-| `perlmutter` | Template, not yet tested. See the comments in the file. |
+| `perlmutter` | Template, not yet tested (shifter + CVMFS LCG_110a). See the comments in the file and `phase0/PERLMUTTER_HANDOFF.md`. |
 
 A site only has to provide Geant4 11.4.2, gcc ≤ 13 and cmake, plus CUDA 12 for GPU builds.
 
@@ -117,6 +118,13 @@ A site only has to provide Geant4 11.4.2, gcc ≤ 13 and cmake, plus CUDA 12 for
 | Host Celeritas vs FLUKA | 1.05 ± 0.12 | Q37 |
 | GPU vs CPU Celeritas | Near decays agree (energy 1.02, counts 0.94–0.97) | Q38 |
 | CMake build + `run_bib.sh` vs the shell-built binaries | Bit-identical on near decay 6 (CPU binary and CUDA binary in CPU mode) | Q39 |
+
+To check a new site or build: replay the validation decays with `configs/bibval_near.cfg` /
+`bibval_far.cfg` (`PRIM_OFFSET` in steps of 40, `N=40`: same decays and seeds as the OSPool jobs)
+and run `validation/compare.py <run dirs>`. It pairs decays with the FLUKA, G4 + interface, CPU and
+GPU Celeritas arms (`validation/ref_perdecay.csv`, from `export_reference.py`) and prints ratios,
+identity flags and s per decay. On the LCG_110a stack, decay 6 must reproduce
+`validation/decay6/` byte for byte.
 
 ## Credits
 

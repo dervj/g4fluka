@@ -11,6 +11,7 @@
 #   BIB_SETUP_GPU   extra commands for CUDA builds/runs (e.g. PATH to nvcc)
 #   BIB_BINDS       directories always bound into the container (apptainer)
 #   BIB_CMAKE_MODULES  extra CMake module dir for the Geant4 config (stubs), or empty
+#   BIB_SHIFTER_OPTS, BIB_SHIFTER_OPTS_GPU  extra shifter options for CPU / GPU (shifter only)
 
 BIB_FW=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BIB_REPO=$(cd "$BIB_FW/../.." && pwd)
@@ -40,7 +41,10 @@ $script"
       [[ $kind == gpu ]] && args+=(--nv)
       apptainer exec "${args[@]}" "$img" bash -c "$full" ;;
     shifter)
-      shifter --image="$img" ${BIB_SHIFTER_OPTS:-} bash -c "$full" ;;
+      local sopt=${BIB_SHIFTER_OPTS:-}
+      [[ $kind == gpu ]] && sopt=${BIB_SHIFTER_OPTS_GPU:-$sopt}
+      # shellcheck disable=SC2086
+      shifter --image="$img" $sopt bash -c "$full" ;;
     none)
       bash -c "$full" ;;
     *) echo "bib: unknown BIB_CONTAINER=$BIB_CONTAINER" >&2; return 2 ;;

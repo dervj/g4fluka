@@ -1,0 +1,12 @@
+run_bib.sh 2026-12-29T14:24:24-06:00 on ap23.uc.osg-htc.org site /scratch/jdervan/flukastudy/g4fluka/beamline/framework/sites/local.sh
+repo 8de3960+dirty
+model name	: AMD EPYC 7543 32-Core Processor
+binary_md5 709ec2096a6e
+input 2ffde5c622b3 /tmp/claude-14557/s/816640672129/scratchpad/mock_celer/p6cuda/inputs/mucoll_mdi_lattice_v0p8.gdml
+input 0236314dcb6a /scratch/jdervan/flukastudy/g4fluka/beamline/field_table.txt
+input abfb66937ac4 /tmp/claude-14557/s/816640672129/scratchpad/mock_celer/p6cuda/inputs/TRAJb.dat
+input 595391e63111 /scratch/jdervan/flukastudy/g4fluka/beamline/yieldgap/prim_hot6k.csv
+celeritas off n 1 seed 6 offset 6 global_cut_keV 100
+Elapsed (wall) 203.165 s
+User time 159.449 s
+System time 4.961 s

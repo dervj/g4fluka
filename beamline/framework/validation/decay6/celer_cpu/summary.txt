@@ -1,0 +1,21 @@
+[celer-beamline] uniform field (0, 0, 5) T in BP_VAC_lv LW_lv RW_lv LBb_lv RBb_lv DET_CHAM_lv; quad/dipole volumes field-free in Celeritas
+[celer-beamline] black hole AIR_000_lv -> Celeritas volume 66
+[celer-beamline] black hole AIR_031_lv -> Celeritas volume 187
+[celer-beamline] black hole AIR_032_lv -> Celeritas volume 188
+[celer-beamline] black hole CCENTRAL_lv -> Celeritas volume 2
+[celer-beamline] black hole CENTRAL_lv -> Celeritas volume 0
+[celer-beamline] black hole DET_LAT_lv -> Celeritas volume 343
+[celer-beamline] black hole OUTACCEL_lv -> Celeritas volume 1
+[celer-beamline] black-hole action added (7 volumes, order user_pre)
+[timing] event_loop nevents=1 cpu_s=64.739093 wall_s=65.309786903 warm_nevents=0 warm_cpu_s=0 warm_wall_s=0 primaries_per_event=1
+*** g4fluka: STUCKKILL killed 1 tracks, kinetic energy 11.091863691134 MeV in total ***
+[celer-router] thresholds (MeV): gamma 6, e- 6, e+ 5
+[celer-router] gamma: to_celeritas 565616 geant4_tracked 118880 demoted 19297 energy_to_celeritas_MeV 717447.32143587
+[celer-router] e-: to_celeritas 573802 geant4_tracked 74847 demoted 71733 energy_to_celeritas_MeV 696176.81822412
+[celer-router] e+: to_celeritas 94963 geant4_tracked 61512 demoted 58758 energy_to_celeritas_MeV 332221.12388219
+[celer-beamline] killed in DET_LAT_lv: gamma 96 tracks, 125.6132625967 MeV
+[celer-beamline] entries written by Celeritas SD: gamma 89, 125.19079137237 MeV
+[celer-beamline] entries written by Celeritas SD: e- 0, 0 MeV
+[celer-beamline] entries written by Celeritas SD: e+ 0, 0 MeV
+[celer-beamline] entries written by Celeritas SD: other 0, 0 MeV
+[celer-beamline] SD calls from Geant4 tracks (ignored) 0, photons below the cut (not written) 7
